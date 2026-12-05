@@ -43,7 +43,9 @@ async def _ensure_default_admin():
         from passlib.context import CryptContext
         pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-        password = secrets.token_urlsafe(16)
+        # 优先用外部注入的密码（CI 需要可复现），否则随机生成
+        injected = (getattr(settings, "admin_initial_password", "") or "").strip()
+        password = injected or secrets.token_urlsafe(16)
 
         admin = User(
             username="admin",
@@ -55,10 +57,22 @@ async def _ensure_default_admin():
         db.add(admin)
         await db.commit()
 
+        # 先打日志：容器里 /app/data 可能是只读挂载或属主不对，
+        # 写文件失败不能让密码彻底丢失（CI 里就踩过这个坑）
+        print(f"[RedScope] 已创建管理员 admin，初始密码: {password}", flush=True)
+        print("[RedScope] 登录后请立即修改密码", flush=True)
+
         password_file = "/app/data/init-password"
-        os.makedirs(os.path.dirname(password_file), exist_ok=True)
-        with open(password_file, "w") as f:
-            f.write(f"RedScope 管理员初始密码\n用户名: admin\n密码: {password}\n\n请登录后立即修改密码！\n")
+        try:
+            os.makedirs(os.path.dirname(password_file), exist_ok=True)
+            with open(password_file, "w") as f:
+                f.write(
+                    f"RedScope 管理员初始密码\n用户名: admin\n密码: {password}\n\n请登录后立即修改密码！\n"
+                )
+            os.chmod(password_file, 0o600)
+            print(f"[RedScope] 密码同时写入 {password_file}（权限 600）", flush=True)
+        except Exception as e:
+            print(f"[RedScope] 密码文件写入失败（不影响登录，用上面的密码）: {e}", flush=True)
 
         from backend.core.error_handler import logger
         logger.info("="*50)

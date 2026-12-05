@@ -7,6 +7,7 @@ from backend.config import get_settings
 settings = get_settings()
 
 PUBLIC_PATHS = {
+    "/health",
     "/api/health",
     "/api/v1/health",
     "/api/auth/login",
@@ -50,7 +51,6 @@ async def auth_middleware(request: Request, call_next):
         request.state.username = payload.get("username", "")
         request.state.role = payload.get("role", "viewer")
         request.state.token_type = payload.get("type", "user")
-        request.state.tenant_id = payload.get("tenant_id")
     except JWTError:
         raise HTTPException(status_code=401, detail="Token无效或已过期，请重新登录")
 

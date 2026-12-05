@@ -10,10 +10,6 @@ from backend.models.operational import (
     Checklist, ChecklistResult, Payload, TestNote, TaskAssignment,
     WorkSession, Screenshot, TerminalRecording, RiskAcceptance, ProjectTemplate, SystemSetting,
 )
-from backend.models.tenant import Tenant, TenantUser
-from backend.models.redblue import RedBlueExercise, ScoreEntry
-from backend.models.workflow import WorkOrder, WorkOrderComment
-from backend.models.client import ClientAccount
 
 __all__ = [
     "User", "Team", "TeamMember",
@@ -26,8 +22,4 @@ __all__ = [
     "CleanupItem", "Loot", "AuditLog", "Report",
     "Checklist", "ChecklistResult", "Payload", "TestNote", "TaskAssignment",
     "WorkSession", "Screenshot", "TerminalRecording", "RiskAcceptance", "ProjectTemplate", "SystemSetting",
-    "Tenant", "TenantUser",
-    "RedBlueExercise", "ScoreEntry",
-    "WorkOrder", "WorkOrderComment",
-    "ClientAccount",
 ]

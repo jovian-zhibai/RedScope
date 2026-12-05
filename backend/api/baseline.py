@@ -51,7 +51,7 @@ class BaselineRunRequest(BaseModel):
 
 
 @router.post("/baselines/{baseline_key}/run")
-async def run_baseline_check(baseline_key: str, req: BaselineRunRequest = BaselineRunRequest(), request: Request = None, db: AsyncSession = Depends(get_db)):
+async def run_baseline_check(baseline_key: str, req: BaselineRunRequest | None = None, request: Request = None, db: AsyncSession = Depends(get_db)):  # type: ignore[assignment]
     if request and request.state.role not in ("admin", "leader", "engineer"):
         raise HTTPException(403, "无权限执行基线扫描")
     baseline = ALL_BASELINES.get(baseline_key)
@@ -64,7 +64,7 @@ async def run_baseline_check(baseline_key: str, req: BaselineRunRequest = Baseli
         "status": "manual_mode",
         "message": "请在目标主机上逐项执行以下检查命令，将结果填入平台",
         "baseline": baseline["name"],
-        "target": req.target,
+        "target": req.target_host if req else "",
         "checks": [
             {
                 "id": item.id,

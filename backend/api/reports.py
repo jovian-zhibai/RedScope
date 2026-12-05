@@ -126,8 +126,11 @@ async def generate_report(project_id: int, req: ReportGenerateRequest, _=Depends
     )
     db.add(report)
     await db.flush()
+    rid = report.id
+    # 必须先提交再投递任务：worker 拿到 id 后立刻查库，未提交就查不到（QueryError）
+    await db.commit()
 
     from backend.tasks.report_task import generate_report_task
-    generate_report_task.delay(report.id, project_id)
+    generate_report_task.delay(rid, project_id)
 
-    return {"id": report.id, "status": "generating", "message": "报告生成任务已提交"}
+    return {"id": rid, "status": "generating", "message": "报告生成任务已提交"}

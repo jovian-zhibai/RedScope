@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     notify_channel: str = "wecom"
 
     allow_public_registration: bool = False
+    # 留空则首次启动随机生成；CI/自动化部署可注入固定值，避免从日志里捞密码
+    admin_initial_password: str = ""
 
     model_config = {"env_file": ".env", "extra": "ignore"}
 

@@ -92,6 +92,9 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      # CI 用它固定管理员密码；生产留空则随机生成
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
     volumes:
       - scan_output:/app/output
       - ./plugins:/app/plugins
@@ -125,12 +128,15 @@ services:
       dockerfile: docker/Dockerfile.backend
     command: celery -A backend.tasks.celery_app worker -l info -c 4
     environment:
-      DATABASE_URL: postgresql+psycopg2://redscope:${DB_PASSWORD}@db:5432/redscope
+      DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       ENVIRONMENT: ${ENVIRONMENT:-production}
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      # CI 用它固定管理员密码；生产留空则随机生成
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
     volumes:
       - scan_output:/app/output  # rw needed for _run_local fallback; Docker scans go through scan-runner
       - ./plugins:/app/plugins:ro
@@ -157,6 +163,8 @@ services:
       context: .
       dockerfile: docker/Dockerfile.frontend
     ports:
+      # 只绑本机。要从别的机器访问（联调/演示）临时改成 "3000:80"，
+      # 用完立刻改回来——这个平台里有凭据和扫描能力，不该长期对外。
       - "127.0.0.1:3000:80"
     depends_on:
       - backend

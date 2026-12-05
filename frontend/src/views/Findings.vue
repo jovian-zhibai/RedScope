@@ -120,25 +120,75 @@
           </div>
         </div>
 
-        <div v-if="detailFinding.evidence" style="margin-top: 16px;">
-          <h4 style="margin-bottom: 8px; color: var(--rs-text-primary);">证据</h4>
-          <div v-if="detailFinding.evidence.request" style="margin-bottom: 8px;">
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin-bottom: 4px;">HTTP 请求</div>
-            <pre style="font-size: 11px; background: var(--rs-bg-secondary); padding: 10px; border-radius: 6px; overflow: auto; max-height: 200px; white-space: pre-wrap; word-break: break-all; border-left: 3px solid var(--rs-accent);">{{ detailFinding.evidence.request }}</pre>
+        <div style="margin-top: 16px; border: 1px solid var(--rs-border); border-radius: 6px; padding: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h4 style="margin: 0; color: var(--rs-text-primary);">整改复测</h4>
+            <el-tag :type="detailFinding.retest_result === 'fixed' ? 'success' : detailFinding.retest_result === 'still' ? 'danger' : 'info'" size="small">
+              {{ detailFinding.retest_result === 'fixed' ? '复测通过' : detailFinding.retest_result === 'still' ? '仍存在' : '未复测' }}
+            </el-tag>
           </div>
-          <div v-if="detailFinding.evidence.response" style="margin-bottom: 8px;">
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin-bottom: 4px;">HTTP 响应</div>
-            <pre style="font-size: 11px; background: var(--rs-bg-secondary); padding: 10px; border-radius: 6px; overflow: auto; max-height: 200px; white-space: pre-wrap; word-break: break-all; border-left: 3px solid var(--rs-warning);">{{ detailFinding.evidence.response }}</pre>
+          <div v-if="detailFinding.retested_at" style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 6px;">
+            上次复测：{{ detailFinding.retested_at.slice(0, 19).replace('T', ' ') }}
           </div>
-          <div v-if="detailFinding.evidence.curl_command">
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin-bottom: 4px;">cURL 命令</div>
-            <pre style="font-size: 11px; background: var(--rs-bg-secondary); padding: 10px; border-radius: 6px; overflow: auto; white-space: pre-wrap; word-break: break-all; border-left: 3px solid var(--rs-success); cursor: pointer;" @click="navigator.clipboard.writeText(detailFinding.evidence.curl_command)">{{ detailFinding.evidence.curl_command }}</pre>
+
+          <div style="margin-top: 10px;">
+            <el-input v-model="retestForm.curl" type="textarea" :rows="2" placeholder="复测用的命令（可留空）" />
+            <el-input v-model="retestForm.response" type="textarea" :rows="2" placeholder="复测输出 / 关键证据（可留空）" style="margin-top: 6px" />
+            <el-input v-model="retestForm.note" placeholder="结论说明，比如：参数化查询已生效" style="margin-top: 6px" />
           </div>
-          <div v-if="detailFinding.evidence.raw_log">
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin-bottom: 4px;">原始日志</div>
-            <pre style="font-size: 11px; background: var(--rs-bg-secondary); padding: 10px; border-radius: 6px; overflow: auto; max-height: 200px; white-space: pre-wrap;">{{ detailFinding.evidence.raw_log }}</pre>
+          <div style="margin-top: 10px;">
+            <el-button size="small" type="success" :loading="retesting" @click="doRetest('fixed')">复测通过（已修复）</el-button>
+            <el-button size="small" type="danger" :loading="retesting" @click="doRetest('still')">仍然存在</el-button>
           </div>
-          <pre v-if="!detailFinding.evidence.request && !detailFinding.evidence.response && !detailFinding.evidence.curl_command && !detailFinding.evidence.raw_log" style="font-size: 11px; background: var(--rs-bg-secondary); padding: 10px; border-radius: 6px; overflow: auto; max-height: 200px;">{{ JSON.stringify(detailFinding.evidence, null, 2) }}</pre>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h4 style="margin: 0; color: var(--rs-text-primary);">取证记录</h4>
+            <el-button size="small" type="primary" plain @click="showEvidenceForm = !showEvidenceForm">
+              {{ showEvidenceForm ? '收起' : '+ 添加' }}
+            </el-button>
+          </div>
+
+          <div v-if="showEvidenceForm" style="border: 1px solid var(--rs-border); border-radius: 6px; padding: 12px; margin-bottom: 12px;">
+            <div style="font-size: 11px; color: var(--rs-text-secondary); margin-bottom: 6px;">
+              复现命令（在你自己的终端跑，平台不代为请求）
+            </div>
+            <el-input
+              v-model="evidenceForm.curl" type="textarea" :rows="4"
+              placeholder='curl -i -X POST http://target/api -H "Content-Type: application/json" -d @payload.json'
+            />
+            <div style="font-size: 11px; color: var(--rs-text-secondary); margin: 10px 0 6px;">响应或关键输出</div>
+            <el-input v-model="evidenceForm.response" type="textarea" :rows="4" placeholder="粘贴状态码、响应体或命令输出" />
+            <div style="font-size: 11px; color: var(--rs-text-secondary); margin: 10px 0 6px;">说明</div>
+            <el-input v-model="evidenceForm.note" placeholder="这条证据证明了什么" />
+            <div style="margin-top: 10px;">
+              <el-button size="small" type="primary" :loading="savingEvidence" @click="saveEvidence">保存</el-button>
+            </div>
+          </div>
+
+          <div v-if="evidenceItems.length">
+            <div v-for="(it, i) in evidenceItems" :key="i" class="ev-item">
+              <div class="ev-head">
+                <span class="ev-ts">{{ it.ts }}</span>
+                <span v-if="it.note" class="ev-note">{{ it.note }}</span>
+                <el-button size="small" text type="danger" @click="removeEvidence(i)">删除</el-button>
+              </div>
+              <div v-if="it.curl" class="ev-label">命令</div>
+              <pre v-if="it.curl" class="ev-pre cmd" @click="copyText(it.curl)">{{ it.curl }}</pre>
+              <div v-if="it.response" class="ev-label">输出</div>
+              <pre v-if="it.response" class="ev-pre">{{ it.response }}</pre>
+            </div>
+          </div>
+          <div v-else style="font-size: 12px; color: var(--rs-text-secondary);">
+            还没有取证记录。报告里的"复现步骤"主要靠这里。
+          </div>
+
+          <!-- 兼容旧的单对象结构 -->
+          <div v-if="legacyEvidence" style="margin-top: 12px;">
+            <div class="ev-label">旧格式证据</div>
+            <pre class="ev-pre">{{ JSON.stringify(legacyEvidence, null, 2) }}</pre>
+          </div>
         </div>
       </div>
     </el-drawer>
@@ -204,6 +254,82 @@ const findingScreenshots = ref([])
 const uploadHeaders = computed(() => ({ Authorization: `Bearer ${localStorage.getItem('token')}` }))
 const aiGenerating = ref(false)
 const rescanning = ref(false)
+
+// ── 整改复测 ──
+const retesting = ref(false)
+const retestForm = ref({ curl: '', response: '', note: '' })
+
+async function doRetest(result) {
+  retesting.value = true
+  try {
+    const res = await api.post(`/projects/${pid}/findings/${detailFinding.value.id}/retest`, {
+      result,
+      curl: retestForm.value.curl,
+      response: retestForm.value.response,
+      note: retestForm.value.note,
+    })
+    ElMessage.success(result === 'fixed' ? '已标记为复测通过' : '已标记为仍然存在')
+    retestForm.value = { curl: '', response: '', note: '' }
+    detailFinding.value = await api.get(`/projects/${pid}/findings/${detailFinding.value.id}`)
+    if (res.fix_status) detailFinding.value.fix_status = res.fix_status
+    load()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '复测记录失败')
+  } finally { retesting.value = false }
+}
+
+// ── 取证记录 ──
+const showEvidenceForm = ref(false)
+const savingEvidence = ref(false)
+const evidenceForm = ref({ curl: '', response: '', note: '' })
+
+const evidenceItems = computed(() => {
+  const ev = detailFinding.value?.evidence
+  if (!ev || typeof ev !== 'object') return []
+  return Array.isArray(ev.items) ? ev.items : []
+})
+
+const legacyEvidence = computed(() => {
+  const ev = detailFinding.value?.evidence
+  if (!ev || typeof ev !== 'object') return null
+  if (Array.isArray(ev.items)) return null
+  return Object.keys(ev).length ? ev : null
+})
+
+async function saveEvidence() {
+  const { curl, response, note } = evidenceForm.value
+  if (!curl.trim() && !response.trim() && !note.trim()) {
+    ElMessage.warning('至少填一项')
+    return
+  }
+  savingEvidence.value = true
+  try {
+    await api.post(`/projects/${pid}/findings/${detailFinding.value.id}/evidence`, {
+      type: 'manual', curl, response, note,
+    })
+    ElMessage.success('已保存')
+    evidenceForm.value = { curl: '', response: '', note: '' }
+    showEvidenceForm.value = false
+    // 重新拉详情，拿最新的 evidence
+    detailFinding.value = await api.get(`/projects/${pid}/findings/${detailFinding.value.id}`)
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '保存失败')
+  } finally { savingEvidence.value = false }
+}
+
+async function removeEvidence(index) {
+  try {
+    await api.delete(`/projects/${pid}/findings/${detailFinding.value.id}/evidence/${index}`)
+    detailFinding.value = await api.get(`/projects/${pid}/findings/${detailFinding.value.id}`)
+    ElMessage.success('已删除')
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '删除失败')
+  }
+}
+
+function copyText(t) {
+  navigator.clipboard.writeText(t).then(() => ElMessage.success('已复制'))
+}
 
 const rescanFinding = async (findingId) => {
   rescanning.value = true
@@ -358,3 +484,17 @@ const batchMarkFP = async () => {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.ev-item { border-left: 3px solid var(--rs-border, #263040); padding: 8px 12px; margin-bottom: 10px; }
+.ev-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.ev-ts { font-size: 11px; color: var(--rs-text-secondary); font-family: ui-monospace, monospace; }
+.ev-note { font-size: 12px; color: var(--rs-text-primary); flex: 1; }
+.ev-label { font-size: 11px; color: var(--rs-text-secondary); margin: 6px 0 4px; }
+.ev-pre {
+  font-size: 11px; background: var(--rs-bg-secondary, #11151c); padding: 8px 10px;
+  border-radius: 4px; overflow: auto; max-height: 180px; white-space: pre-wrap;
+  word-break: break-all; margin: 0; font-family: ui-monospace, monospace;
+}
+.ev-pre.cmd { border-left: 3px solid var(--rs-success, #22c55e); cursor: pointer; }
+</style>

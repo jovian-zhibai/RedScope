@@ -1,0 +1,197 @@
+<template>
+  <div class="api-diff">
+    <div class="page-head">
+      <h2>API 业务逻辑越权</h2>
+      <span class="hint">同一请求换不同身份，比对返回差异——BOLA / BFLA 只能这么测</span>
+    </div>
+
+    <div class="card" style="padding: 20px">
+      <el-form label-width="90px">
+        <el-form-item label="请求">
+          <el-select v-model="method" style="width: 110px; margin-right: 8px">
+            <el-option v-for="m in ['GET','POST','PUT','DELETE','PATCH']" :key="m" :label="m" :value="m" />
+          </el-select>
+          <el-input v-model="url" placeholder="http://target/api/users/1001" style="width: calc(100% - 130px)" />
+        </el-form-item>
+        <el-form-item label="公共 Header">
+          <el-input v-model="commonHeaders" type="textarea" :rows="2"
+            placeholder='{"Content-Type":"application/json"}（所有身份都带）' />
+        </el-form-item>
+        <el-form-item label="请求体">
+          <el-input v-model="body" type="textarea" :rows="2" placeholder='{"id":1001}' />
+        </el-form-item>
+      </el-form>
+
+      <div class="id-head">
+        <span>身份（至少两个）</span>
+        <el-button size="small" :disabled="identities.length >= 8" @click="addIdentity">+ 添加</el-button>
+      </div>
+
+      <div v-for="(idn, i) in identities" :key="i" class="id-row">
+        <el-input v-model="idn.label" placeholder="身份名" style="width: 150px" />
+        <el-input v-model="idn.headers" type="textarea" :rows="1"
+          placeholder='{"Authorization":"Bearer xxx"}' style="flex: 1" />
+        <el-button size="small" text type="danger" :disabled="identities.length <= 2" @click="identities.splice(i, 1)">删</el-button>
+      </div>
+
+      <div style="margin-top: 16px">
+        <el-button type="primary" :loading="running" @click="run">开始对比</el-button>
+        <span class="sub">平台会代发请求，云元数据与 127.0.0.1 被禁止</span>
+      </div>
+    </div>
+
+    <div v-if="result" style="margin-top: 16px">
+      <div v-if="result.error" class="card" style="padding: 16px">
+        <el-alert type="warning" :title="result.error" :closable="false" show-icon />
+      </div>
+
+      <template v-else>
+        <div class="card verdict" :class="'v-' + result.verdict" style="padding: 18px 20px">
+          <div class="v-head">
+            <b>{{ verdictLabel(result.verdict) }}</b>
+            <el-tag size="small" :type="confType(result.confidence)">置信度 {{ result.confidence }}</el-tag>
+          </div>
+          <div class="v-explain">{{ result.explain }}</div>
+          <div class="v-url">{{ result.method }} {{ result.url }}</div>
+          <div style="margin-top: 12px"><ImportToProject source="api_diff" :payload="result" /></div>
+        </div>
+
+        <div v-if="Object.keys(result.shared_ids || {}).length" class="card" style="padding: 16px 20px; margin-top: 12px">
+          <h4>跨身份出现的 ID</h4>
+          <div class="sub" style="margin-bottom: 8px">同一个 ID 被多个身份的响应同时返回，通常是越权的第一信号。</div>
+          <div v-for="(who, id) in result.shared_ids" :key="id" class="shared">
+            <code>{{ id }}</code> → {{ who.join('、') }}
+          </div>
+        </div>
+
+        <div class="card" style="padding: 16px 20px; margin-top: 12px">
+          <h4>逐身份结果</h4>
+          <el-table :data="result.results" size="small" style="width: 100%">
+            <el-table-column prop="label" label="身份" width="140" />
+            <el-table-column label="状态码" width="90">
+              <template #default="{ row }">
+                <el-tag :type="row.status >= 200 && row.status < 300 ? 'success' : row.status >= 400 ? 'danger' : 'info'" size="small">
+                  {{ row.status || 'ERR' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="length" label="长度" width="90" />
+            <el-table-column label="响应体指纹" width="130">
+              <template #default="{ row }"><code class="mono">{{ row.body_hash || '-' }}</code></template>
+            </el-table-column>
+            <el-table-column label="响应预览" min-width="240">
+              <template #default="{ row }">
+                <span class="preview">{{ (row.body || '').slice(0, 160) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="" width="70">
+              <template #default="{ row }">
+                <el-button size="small" text @click="showBody(row)">全文</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <div class="card" style="padding: 14px 20px; margin-top: 12px">
+          <span class="sub">{{ result.note }}</span>
+        </div>
+      </template>
+    </div>
+
+    <el-dialog v-model="bodyVisible" :title="bodyTitle" width="760px">
+      <pre class="raw">{{ bodyText }}</pre>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import api from '../stores/api'
+import ImportToProject from '../components/ImportToProject.vue'
+
+const method = ref('GET')
+const url = ref('')
+const commonHeaders = ref('')
+const body = ref('')
+const running = ref(false)
+const result = ref(null)
+const bodyVisible = ref(false)
+const bodyText = ref('')
+const bodyTitle = ref('')
+
+const identities = ref([
+  { label: '身份 A', headers: '' },
+  { label: '身份 B', headers: '' },
+])
+
+function addIdentity() {
+  if (identities.value.length >= 8) return
+  identities.value.push({ label: `身份 ${String.fromCharCode(65 + identities.value.length)}`, headers: '' })
+}
+
+function parseJson(s, fallback = {}) {
+  if (!s || !s.trim()) return fallback
+  try { return JSON.parse(s) } catch { throw new Error('Header 不是合法 JSON') }
+}
+
+const VERDICT = {
+  bola_suspect: '疑似对象级越权（BOLA）',
+  identical: '所有身份返回一致',
+  bfla_protected: '权限分层生效',
+  all_denied: '全部被拒',
+  review: '需要人工确认',
+  server_error: '服务端异常',
+  unknown: '结果不典型',
+}
+const verdictLabel = (v) => VERDICT[v] || v
+const confType = (c) => ({ high: 'danger', medium: 'warning', low: 'info', info: 'success' }[c] || '')
+
+async function run() {
+  if (!url.value.trim()) { ElMessage.warning('先填目标 URL'); return }
+  running.value = true
+  result.value = null
+  try {
+    const ids = identities.value.map(x => {
+      if (!x.label?.trim()) throw new Error('身份名不能为空')
+      return { label: x.label.trim(), headers: parseJson(x.headers) }
+    })
+    result.value = await api.post('/tools/api-diff', {
+      url: url.value.trim(),
+      method: method.value,
+      headers: parseJson(commonHeaders.value),
+      body: body.value,
+      identities: ids,
+    })
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || e.message || '对比失败')
+  } finally { running.value = false }
+}
+
+function showBody(row) {
+  bodyText.value = row.body || '(空)'
+  bodyTitle.value = `${row.label} 的响应`
+  bodyVisible.value = true
+}
+</script>
+
+<style scoped>
+.api-diff { max-width: 1100px; }
+.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }
+.id-head { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; font-size: 13px; color: var(--rs-text-secondary); }
+.id-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
+.verdict { border-left: 4px solid var(--rs-border); }
+.v-bola_suspect { border-left-color: var(--rs-danger, #f85149); }
+.v-identical { border-left-color: var(--rs-warning, #d29922); }
+.v-bfla_protected { border-left-color: var(--rs-success, #22c55e); }
+.v-head { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 8px; }
+.v-explain { font-size: 13px; line-height: 1.7; }
+.v-url { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); margin-top: 8px; }
+.shared { font-size: 13px; margin: 4px 0; }
+.shared code { background: var(--rs-bg-secondary); padding: 1px 6px; border-radius: 3px; }
+.mono { font-family: ui-monospace, monospace; font-size: 11px; }
+.preview { font-family: ui-monospace, monospace; font-size: 11px; color: var(--rs-text-secondary); }
+h4 { margin: 0 0 8px; font-size: 14px; }
+.raw { background: #11151c; color: #d0d7de; padding: 14px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 460px; overflow: auto; }
+</style>

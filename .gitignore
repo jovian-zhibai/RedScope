@@ -26,3 +26,10 @@ scan_output/
 output/
 backups/
 *.sql.gz
+
+# 本地联调用，不提交
+docker-compose.override.yml
+
+# 运行时生成的凭据，绝不入库
+data/init-password
+data/*.key

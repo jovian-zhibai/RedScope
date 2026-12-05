@@ -11,7 +11,6 @@ const routes = [
   { path: '/projects/:id/findings', name: 'Findings', component: () => import('../views/Findings.vue'), meta: { title: '漏洞管理' } },
   { path: '/projects/:id/operations', name: 'Operations', component: () => import('../views/Operations.vue'), meta: { title: '作战管理' } },
   { path: '/projects/:id/testing', name: 'ManualTesting', component: () => import('../views/ManualTesting.vue'), meta: { title: '手工测试' } },
-  { path: '/projects/:id/redblue', name: 'RedBlue', component: () => import('../views/RedBlue.vue'), meta: { title: '红蓝对抗' } },
   { path: '/projects/:id/llm-test', name: 'LLMTest', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM安全测试' } },
 
   // 全局视图
@@ -23,13 +22,20 @@ const routes = [
   { path: '/redblue', redirect: '/projects' },
   { path: '/testing', redirect: '/projects' },
 
+  { path: '/shell', name: 'ShellGenerator', component: () => import('../views/ShellGenerator.vue'), meta: { title: '反弹 Shell' } },
+  { path: '/alert-triage', name: 'AlertTriage', component: () => import('../views/AlertTriage.vue'), meta: { title: '告警分析' } },
+  { path: '/mobile-scan', name: 'MobileScan', component: () => import('../views/MobileScan.vue'), meta: { title: '移动应用' } },
+  { path: '/api-diff', name: 'ApiDiff', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API 越权' } },
+  { path: '/log-analysis', name: 'LogAnalysis', component: () => import('../views/LogAnalysis.vue'), meta: { title: '日志分析' } },
+  { path: '/ai-scan', name: 'AIScan', component: () => import('../views/AIScan.vue'), meta: { title: 'AI 暴露面' } },
+  { path: '/cicd', name: 'CicdAudit', component: () => import('../views/CicdAudit.vue'), meta: { title: '供应链检测' } },
+
   // 智能
   { path: '/ai', name: 'AIAssistant', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI 助手' } },
   { path: '/knowledge', name: 'Knowledge', component: () => import('../views/Knowledge.vue'), meta: { title: '漏洞情报' } },
 
   // 系统
   { path: '/plugins', name: 'Plugins', component: () => import('../views/Plugins.vue'), meta: { title: '工具管理' } },
-  { path: '/workflow', name: 'Workflow', component: () => import('../views/Workflow.vue'), meta: { title: '工单管理' } },
   { path: '/baseline', name: 'Baseline', component: () => import('../views/Baseline.vue'), meta: { title: '基线合规' } },
   { path: '/users', redirect: '/settings' },
   { path: '/tenants', redirect: '/settings' },
@@ -39,7 +45,6 @@ const routes = [
 
   // 独立页面
   { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { title: '登录', noAuth: true, noLayout: true } },
-  { path: '/portal', name: 'ClientPortal', component: () => import('../views/ClientPortal.vue'), meta: { title: '客户门户', noAuth: true, noLayout: true } },
 
   // ═══ V2 新版界面 ═══
   {
@@ -54,12 +59,18 @@ const routes = [
       { path: 'projects/:id/findings', name: 'FindingsDetailV2', component: () => import('../views/Findings.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'projects/:id/operations', name: 'OperationsDetailV2', component: () => import('../views/Operations.vue'), meta: { title: 'OPERATIONS' } },
       { path: 'projects/:id/testing', name: 'TestingDetailV2', component: () => import('../views/ManualTesting.vue'), meta: { title: 'MANUAL TESTING' } },
-      { path: 'projects/:id/redblue', name: 'RedBlueDetailV2', component: () => import('../views/RedBlue.vue'), meta: { title: 'RED vs BLUE' } },
       { path: 'projects/:id/llm-test', name: 'LLMTestDetailV2', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM SECURITY' } },
       { path: 'scanning', name: 'ScanningV2', component: () => import('../views/ScansGlobal.vue'), meta: { title: 'SCAN OPERATIONS' } },
       { path: 'vulns', name: 'VulnsV2', component: () => import('../views/VulnsGlobal.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'assets', name: 'AssetsV2', component: () => import('../views/AssetsGlobal.vue'), meta: { title: 'ASSETS' } },
       { path: 'ai', name: 'AIV2', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI ASSISTANT' } },
+      { path: 'alert-triage', name: 'AlertTriageV2', component: () => import('../views/AlertTriage.vue'), meta: { title: 'ALERT TRIAGE' } },
+      { path: 'mobile-scan', name: 'MobileScanV2', component: () => import('../views/MobileScan.vue'), meta: { title: 'MOBILE' } },
+      { path: 'api-diff', name: 'ApiDiffV2', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API DIFF' } },
+      { path: 'log-analysis', name: 'LogAnalysisV2', component: () => import('../views/LogAnalysis.vue'), meta: { title: 'LOG ANALYSIS' } },
+      { path: 'ai-scan', name: 'AIScanV2', component: () => import('../views/AIScan.vue'), meta: { title: 'AI EXPOSURE' } },
+      { path: 'cicd', name: 'CicdAuditV2', component: () => import('../views/CicdAudit.vue'), meta: { title: 'SUPPLY CHAIN' } },
+      { path: 'shell', name: 'ShellGeneratorV2', component: () => import('../views/ShellGenerator.vue'), meta: { title: 'SHELL GEN' } },
       { path: 'knowledge', name: 'KnowledgeV2', component: () => import('../views/Knowledge.vue'), meta: { title: 'INTEL' } },
       { path: 'plugins', name: 'PluginsV2', component: () => import('../views/Plugins.vue'), meta: { title: 'ENGINES' } },
       { path: 'settings', name: 'SettingsV2', component: () => import('../views/Settings.vue'), meta: { title: 'SETTINGS' } },
