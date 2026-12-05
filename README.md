@@ -1,241 +1,250 @@
 # RedScope
 
-**渗透测试一体化工作台** — 从资产发现到漏洞利用到报告输出，覆盖渗透测试和安服工作的完整生命周期。
+**红队攻防平台** —— 从资产测绘到漏洞利用到报告交付，覆盖一次完整攻防项目的全流程。
 
-> **声明：本工具仅限已获书面授权的安全测试使用。未经授权对他人系统进行测试属违法行为。**
+蓝队工具（日志分析 / 告警分析 / 基线核查）在里面的作用不是「顺便做安全运维」，而是**让红队知道自己会怎么被发现**：不会读日志就不知道哪些动作留痕，不算基线就不知道对方哪些配置其实已经挡住了你。攻防是一枚硬币的两面。
+
+> ⚠️ 本工具仅限**已获书面授权**的安全测试使用。未经授权对他人系统进行测试属违法行为。
+
+---
+
+## 它能干什么
+
+七个工具，每个都对应安服现场一个具体动作：
+
+| 工具 | 解决什么问题 |
+|---|---|
+| **AI 应用暴露面** | Ollama / Langflow / Open WebUI / Qdrant / vLLM 这类 AI 服务默认不带认证，端口一开就裸奔。传统资产测绘的指纹库还没收录它们 |
+| **CI/CD 供应链** | `pull_request_target` 检出 PR 代码、第三方 action 不锁 SHA、`${{ }}` 直接进 `run:` —— 2024 年以来的高发入口 |
+| **日志分析** | 客户给一份 access.log，从里面找出注入、WebShell、扫描、爆破的痕迹 |
+| **告警分析** | 客户给几千条 WAF/EDR 告警，判断哪些真要查、哪些可以关 |
+| **API 业务逻辑越权** | BOLA / BFLA 任何 DAST 都测不出来，只能换身份对比返回差异 |
+| **TLS / 国密识别** | 现场先确认目标是标准 TLS 还是国密通道，再决定带什么工具去 |
+| **小程序 / APP** | 上传 APK 或 wxapkg，提 API 域名、硬编码密钥、权限、加固特征 |
+| **反弹 Shell** | 18 种模板 + 监听命令，每条带「什么时候用它、会怎么失败」 |
+
+### 闭环
+
+```
+扫（七个工具）→ 导入为漏洞（自动聚合 + 去重）
+        → 贴取证（命令 + 输出）
+        → 客户说改完了 → 批量标记待复测
+        → 按队列逐条打 → 记录结论
+        → 生成 Word 报告（漏洞详情 + 取证记录 + 整改复核表）
+```
+
+工具结果**按现场需要聚合**：5 条 SQL 注入日志 = 1 条漏洞（含 5 次命中的证据），不是 5 条。重复导入同一个扫描结果不会翻倍（按 `title + vuln_type` 去重）。
+
+---
+
+## 快速开始
+
+前置：**Docker**（含 compose v2）。不需要本机装 Python 或 Node。
+
+```bash
+git clone https://github.com/jovian-zhibai/RedScope.git
+cd RedScope
+
+# 生成配置（四个密钥必须自己填，别用示例值）
+cat > .env <<EOF
+ENVIRONMENT=development
+DB_PASSWORD=$(openssl rand -hex 16)
+REDIS_PASSWORD=$(openssl rand -hex 16)
+SECRET_KEY=$(openssl rand -hex 32)
+RUNNER_SECRET=$(openssl rand -hex 20)
+ALLOW_PUBLIC_REGISTRATION=false
+EOF
+
+docker compose up -d --build
+```
+
+**拿初始密码**（只在首次启动、库里没有管理员时生成一次）：
+
+```bash
+docker logs redscope-backend-1 2>&1 | grep 初始密码
+# 或者读文件
+cat data/init-password
+```
+
+打开 **http://127.0.0.1:3000**，用 `admin` + 上面的密码登录，**登录后立即改密码**。
+
+### 端口只绑本机
+
+前端默认 `127.0.0.1:3000`。要从别的机器访问（联调、演示、从虚拟机打），临时改 `docker-compose.yml`：
+
+```yaml
+ports:
+  - "3000:80"        # 原来是 "127.0.0.1:3000:80"
+```
+
+**用完改回来。** 平台里存着扫描能力和凭据，不该长期对外。
+
+### 常用命令
+
+```bash
+docker compose ps                    # 状态
+docker compose logs -f backend       # 跟后端日志
+docker compose down                  # 停（保留数据）
+docker compose down -v               # 停并清空数据库（谨慎）
+```
+
+### 前端 V2 界面
+
+登录后访问 `/v2/dashboard` 是重构后的界面，左侧菜单分四组。七个新工具都在「工具」组里。旧界面（`/`）保留，两套共存。
+
+---
 
 ## 架构
 
 ```
-用户 → 前端(3000) → Nginx → Backend(8000) → Scan Runner(9090) → Docker daemon
-                                ↕                    ↕
-                            PostgreSQL             docker.sock
-                              Redis
-                              Celery
-
-安全隔离：
-  Backend 永远碰不到 Docker daemon
-  Scan Runner 是唯一有权操作 Docker 的进程
-  Backend 被攻破不会导致宿主机失陷
+浏览器 → 前端(Nginx:3000) → Backend(FastAPI:8000) → Scan Runner(:9090) → docker.sock
+                                  ↕                        ↕
+                             PostgreSQL / Redis       扫描容器（隔离执行）
+                                  ↕
+                              Celery Worker
 ```
 
-## 功能概览
+**信任边界**：Backend 和 Celery Worker 都碰不到 Docker daemon，只有 Scan Runner 持有 `docker.sock`。Backend 被攻破不等于宿主机失陷。
 
-### 核心渗透测试
+**为什么这么设计**：平台自己要跑扫描工具（nmap / nuclei / sqlmap），这些二进制一旦有解析漏洞就是 RCE。把它们关进独立容器，主服务不持有高权限句柄。
 
-| 模块 | 能力 |
-|------|------|
-| **项目管理** | 实战/靶场/研究三种模式，多租户隔离，项目克隆，项目模板 |
-| **边界管理** | 白名单/黑名单，越界阻断，授权过期检查，云厂商报备提醒，研究模式禁公网 |
-| **资产测绘** | 子域名发现，端口扫描，指纹识别，API发现，CSV/Nessus导入 |
-| **漏洞扫描** | 8种工具插件化（Nmap/Nuclei/Subfinder/Httpx/SQLMap/Dirsearch/Afrog/Fscan），隔离式执行，多引擎编排，DAG流水线 |
-| **漏洞管理** | 详情抽屉，批量操作，筛选器，软删除，多引擎共识评分，风险接受函 |
-| **手工测试** | 4套内置Checklist，Payload武器库，测试笔记，协同防撞车 |
-| **报告生成** | Word报告自动生成，AI辅助写作，AI修复路线图，合规标准对标 |
+---
 
-### AI 能力（配置 LLM_API_KEY 即可用）
-
-| 功能 | 说明 |
-|------|------|
-| **AI 安全对话** | 聊天式安全顾问，可关联项目上下文 |
-| **智能扫描推荐** | 根据资产指纹推荐工具和 Nuclei 模板 |
-| **攻击路径推导** | 从漏洞+已控主机推导攻击链，自动存入 AttackChain 表 |
-| **自然语言查询** | 中文查数据（如「所有未修复的严重漏洞」） |
-| **AI 报告总结** | 自动生成渗透测试报告总结章节 |
-| **AI 修复路线图** | 本周/本月/季度分级修复建议 |
-| **LLM 安全测试** | OWASP LLM Top 10 自动化测试 |
-| **Session 摘要** | 工作 Session 结束时 AI 自动生成日报 |
-
-### 作战管理
-
-| 模块 | 能力 |
-|------|------|
-| **代理隧道** | 代理节点管理，链式代理，自动路由，隧道命令生成器 |
-| **凭据管理** | 多类型凭据加密存储（PBKDF2+Fernet），密码复用检测 |
-| **Shell 管理** | 已控主机看板，权限跟踪 |
-| **攻击时间线** | 自动记录+手动打点，ATT&CK 自动映射，热力图 |
-| **战后清理** | 自动生成清理清单，逐项勾选确认 |
-| **工作 Session** | 按时段记录扫描/测试/截图，AI 生成日报摘要 |
-| **截图管理** | 拖拽上传，自动关联漏洞/资产/Session |
-| **终端录制** | 记录命令序列，保存为可复用 Playbook |
-
-### 协同与运维
-
-| 模块 | 能力 |
-|------|------|
-| **红蓝对抗** | 护网计分板，攻防得分，实时排名 |
-| **工单审批** | 创建→审批→执行→复核→结项全流程 |
-| **多租户** | 租户隔离（Project.tenant_id），用户上限控制 |
-| **客户门户** | 独立登录，查看漏洞（隐藏攻击细节），申请复测，风险接受 |
-| **漏洞情报** | NVD/CNVD 多源聚合，手动触发抓取，武器化阶段追踪 |
-| **基线合规** | 等保三级 29 项检查模板，可选目标主机执行 |
-| **用户管理** | 管理员角色/禁用，个人设置，修改密码 |
-| **通知告警** | 企业微信/钉钉/飞书/Slack/Telegram Webhook，严重漏洞即时推送 |
-| **网络拓扑** | ECharts 力导向图，可视化攻击路径 |
-| **全局搜索** | 项目/漏洞/资产/情报四维度实时搜索 |
-| **Prometheus** | /metrics 端点，可接入 Grafana 监控 |
-
-## 安全特性
-
-| 层面 | 措施 |
-|------|------|
-| **架构隔离** | Scan Runner 独立服务，Backend 零 Docker 导入，docker.sock 仅 Runner 可见 |
-| **认证** | JWT + 密码强度校验，WebSocket 路径前缀校验，多租户 token |
-| **授权** | RBAC 四级角色（admin/leader/engineer/viewer），项目归属+租户校验 |
-| **输入净化** | 目标白名单正则+危险字符黑名单，subprocess_exec 列表参数 |
-| **数据加密** | 凭据/代理密码 PBKDF2+Fernet 加密，100K 迭代 |
-| **XXE 防护** | XML 解析使用安全 XMLParser |
-| **SSRF 防护** | 内网地址过滤（10.x/172.16.x/192.168.x/127.x/169.254.x） |
-| **LLM 安全** | AI 查询字段白名单+操作符白名单，防 prompt injection |
-| **客户隔离** | 客户门户 token 绑定 project_id + is_active 检查 |
-| **扫描安全** | 镜像精确白名单（8 个），并发信号量+计数双重限制 |
-| **配置安全** | 生产环境强制 SECRET_KEY>=32 位，开发密钥打印警告 |
-| **运行时** | 非 root 容器（backend+scanner），read-only+cap-drop=ALL，三级限流 |
-| **审计** | 操作审计落库（AuditLog 表），error_id 追踪 |
-| **网络** | Nginx HSTS+CSP（无 unsafe-eval）+X-Frame-Options，端口绑定 127.0.0.1 |
-| **软删除** | Project/Asset/Finding 支持软删除（deleted_at），统计自动排除 |
-| **分页保护** | page_size 上限 100，防 OOM |
-
-## 快速开始
-
-### 环境要求
-
-- Docker 20.10+
-- Docker Compose 2.0+
-- 磁盘空间 >= 10GB
-- 内存 >= 4GB
-
-### 一键启动
+## 测试
 
 ```bash
-# 1. 克隆项目
-git clone https://github.com/jovian-zhibai/RedScope.git
-cd RedScope
-
-# 2. 配置环境变量
-cp .env.example .env
-# 编辑 .env，设置 SECRET_KEY、DB_PASSWORD 等
-# SECRET_KEY 生成: python3 -c "import secrets; print(secrets.token_urlsafe(48))"
-
-# 3. 启动（后端会自动运行数据库迁移）
-docker compose up -d --build
-
-# 4. 打开浏览器
-# 访问 http://localhost:3000
-# 首次使用请注册账号
+# 全栈起来之后
+python3 scripts/e2e_smoke.py
 ```
 
-### 访问地址
+33 项冒烟：登录 → 建项目 → 七个工具 → 结果入库 → 取证 → 复测 → 报告生成与内容核验。
 
-| 服务 | 地址 |
-|------|------|
-| 前端界面 | http://localhost:3000 |
-| API 文档 | http://localhost:8000/docs |
-| 客户门户 | http://localhost:3000/portal |
-| Prometheus | http://localhost:8000/metrics |
+CI 跑的是同一套（`.github/workflows/ci.yml`）：
+
+| job | 内容 |
+|---|---|
+| **static** | `compileall` + 前端构建 + 专门 grep「pydantic 模型在默认参数处实例化」这个坑（语法合法，导入期才炸） |
+| **e2e** | `docker compose build && up` → 等健康检查 → 跑 33 项冒烟 → 失败导全量日志 → 上传生成的 Word 报告 |
+
+---
+
+## 安全边界：哪些不做
+
+这几条是有意为之，不是没做完：
+
+| 不做 | 原因 |
+|---|---|
+| 取证不让后端代发请求 | 平台部署在客户内网，一个「代发 HTTP」的接口就是 SSRF 跳板。命令自己在终端跑，回执贴回来 |
+| API 越权禁打云元数据 | `169.254.169.254`、`100.100.100.200`、回环地址一律拒绝代发 |
+| 不自动封禁、不自动处置 | 误操作代价太大，一个人维护的项目不该有这个能力 |
+| 不接 WAF / EDR 的 API | 要维护 N 个厂商适配器，个人项目撑不住。导出的 CSV / JSON 直接喂就行 |
+| 国密只识别不解密 | 解密要写 MITM 代理接 GmSSL，是独立工程 |
+| 小程序 / APP 只做静态 | 抓包要真机 + pinning 绕过 + Frida，都是本地工具链的事 |
+
+### 已实现的安全措施
+
+| 层面 | 措施 |
+|---|---|
+| 架构隔离 | Scan Runner 独立服务，Backend 零 Docker 导入 |
+| 认证 | JWT，WebSocket 路径前缀校验 |
+| 授权 | RBAC 四级角色（admin/leader/engineer/viewer）+ 项目归属校验 |
+| 输入净化 | 目标白名单正则 + 危险字符黑名单，`subprocess_exec` 列表参数 |
+| 数据加密 | 凭据/代理密码 PBKDF2 + Fernet 加密 |
+| XXE 防护 | XML 解析使用安全 XMLParser |
+| 扫描安全 | 镜像精确白名单，并发信号量 + 计数双重限制 |
+| 配置安全 | 生产环境强制 `SECRET_KEY >= 32` 位，默认值直接拒绝启动 |
+| 运行时 | 非 root 容器，`read-only` + `cap-drop=ALL`，三级限流 |
+| 审计 | 操作落库（AuditLog），错误带 `error_id` 可追溯 |
+| 网络 | Nginx HSTS + CSP + X-Frame-Options，端口默认绑 127.0.0.1 |
+| 软删除 | Project / Asset / Finding 支持 `deleted_at`，统计自动排除 |
+| 分页保护 | `page_size` 上限 100，防 OOM |
+
+---
 
 ## 项目结构
 
 ```
-redscope/
-├── backend/                        # 后端 (Python 3.12 + FastAPI)
-│   ├── main.py                     # 入口，20个API路由 + 4层中间件 + 全局搜索
-│   ├── config.py                   # 配置管理（CORS环境变量化，密钥强度校验）
-│   ├── database.py                 # 异步数据库连接
-│   ├── database_sync.py            # 同步数据库连接（Celery 共用）
-│   ├── api/                        # 20个API模块
-│   │   ├── auth.py                 #   注册/登录/改密/用户管理/项目克隆
-│   │   ├── projects.py             #   项目CRUD（租户隔离，N+1优化）
-│   │   ├── sessions.py             #   工作Session/截图/录制/模板/风险接受
-│   │   ├── wiring.py               #   核心能力（匹配/去重/评分/OPSEC/AI接口）
-│   │   └── ...
-│   ├── core/                       # 核心模块
-│   │   ├── rbac.py                 #   角色权限 + 项目归属 + 租户校验
-│   │   ├── ssrf_filter.py          #   SSRF 内网地址过滤
-│   │   ├── pipeline_executor.py    #   DAG 流水线（含环检测）
-│   │   └── ...
-│   ├── ai/                         # AI 能力
-│   │   ├── assistant.py            #   安全对话/扫描推荐/攻击路径/自然语言查询
-│   │   ├── report_writer.py        #   AI 报告写作
-│   │   └── llm_security_test.py    #   LLM OWASP Top 10 测试
-│   ├── models/                     # 12个模型文件，40+张表
-│   ├── tasks/                      # Celery 异步任务
-│   ├── parsers/                    # 8种工具解析器
-│   ├── tests/                      # pytest 测试
-│   └── migrations/                 # Alembic 数据库迁移
-├── scan-runner/                    # 扫描执行服务（唯一有 Docker 权限）
-├── frontend/                       # 前端 (Vue 3 + Element Plus)
-│   └── src/
-│       ├── views/                  # 22个页面
-│       ├── components/             # ECharts 拓扑/终端/边界管理
-│       ├── __tests__/              # vitest 测试
-│       └── router/                 # 路由守卫（JWT过期检查）
-├── plugins/builtin/                # 8个预置工具插件
-├── pipelines/                      # 3套扫描流水线预设
+RedScope/
+├── backend/                        # Python 3.12 + FastAPI
+│   ├── main.py                     # 入口，路由注册
+│   ├── config.py                   # 配置 + 生产环境密钥强度校验
+│   ├── database.py                 # 异步连接 + 首次启动建管理员
+│   ├── database_sync.py            # 同步连接（Celery 共用，走 psycopg2）
+│   ├── api/
+│   │   ├── auth.py                 #   登录 / 用户管理
+│   │   ├── projects.py             #   项目 CRUD
+│   │   ├── findings.py             #   漏洞 + 取证 + 复测
+│   │   ├── reports.py              #   报告生成与下载
+│   │   ├── scan_ingest.py          #   工具结果 → 漏洞（闭环）
+│   │   ├── ai_scan.py              #   AI 暴露面（18 指纹）
+│   │   ├── cicd_audit.py           #   CI/CD 供应链（8 规则）
+│   │   ├── log_analysis.py         #   日志分析（11 规则）
+│   │   ├── alert_triage.py         #   告警分析（降噪排序）
+│   │   ├── api_logic.py            #   API 越权对比
+│   │   ├── tls_probe.py            #   TLS / 国密识别
+│   │   ├── mobile_scan.py          #   APK / wxapkg 静态分析
+│   │   └── tools.py                #   反弹 Shell（18 模板）
+│   ├── core/
+│   │   ├── rbac.py                 #   角色 + 项目归属
+│   │   ├── report_generator.py     #   Word 报告（含整改复核表）
+│   │   ├── baseline_scanner.py     #   4 套基线 + 自动判定
+│   │   └── ssrf_filter.py          #   内网地址过滤
+│   ├── models/                     # SQLAlchemy 模型
+│   ├── tasks/                      # Celery（扫描、报告生成）
+│   └── parsers/                    # 扫描工具输出解析器
+├── scan-runner/                    # 唯一持有 docker.sock 的服务
+├── frontend/                       # Vue 3 + Element Plus
+│   └── src/views/                  # V1 + V2 两套界面
+├── plugins/builtin/                # 预置扫描工具插件（YAML）
+├── pipelines/                      # 扫描流水线预设
 ├── docker/
-│   ├── Dockerfile.backend          # 多阶段构建，非root，entrypoint自动迁移
-│   ├── Dockerfile.scanner          # 非root
-│   ├── nginx.conf                  # HSTS + CSP + /metrics 代理
-│   ├── entrypoint.sh               # 启动前自动 alembic upgrade
-│   └── build_offline_package.sh    # 离线部署包（含10个镜像）
+│   ├── Dockerfile.backend          # 多阶段构建，非 root
+│   ├── Dockerfile.scanner          # 非 root
+│   └── nginx.conf                  # HSTS + CSP + 反代（resolver + $request_uri）
 ├── scripts/
-│   ├── backup.sh                   # PostgreSQL 自动备份（保留30份）
-│   ├── restore.sh                  # 数据库恢复
-│   └── cleanup_scan_output.sh      # 扫描产出自动清理
-├── docker-compose.yml              # 6个服务编排
-├── alembic.ini                     # 数据库迁移配置
-├── Makefile                        # make setup/dev/test/migrate/backup
-└── .env.example
+│   ├── e2e_smoke.py                # 33 项冒烟（CI 与本地通用）
+│   ├── backup.sh                   # PostgreSQL 备份（保留 30 份）
+│   └── restore.sh                  # 恢复
+├── .github/workflows/ci.yml        # static + e2e 两个 job
+└── docker-compose.yml              # 6 个服务编排
 ```
 
 ## 技术栈
 
 | 层面 | 技术 |
-|------|------|
-| 后端框架 | Python 3.12 + FastAPI |
-| 数据库 | PostgreSQL 16 + Alembic 迁移 |
+|---|---|
+| 后端 | Python 3.12 + FastAPI + SQLAlchemy 2.0（async） |
+| 数据库 | PostgreSQL 16（`Base.metadata.create_all` 建表，未用 alembic 迁移） |
 | 缓存/队列 | Redis 7 + Celery |
-| 前端框架 | Vue 3 + Element Plus + ECharts |
-| 终端模拟 | @xterm/xterm + WebSocket |
-| 报告生成 | python-docx + WeasyPrint |
-| 凭据加密 | cryptography (PBKDF2 + Fernet) |
-| AI 能力 | DeepSeek / 通义千问 / OpenAI 兼容接口 |
+| 前端 | Vue 3 + Element Plus + ECharts |
+| 终端 | @xterm/xterm + WebSocket |
+| 报告 | python-docx |
+| 凭据加密 | cryptography（PBKDF2 + Fernet） |
+| AI 能力 | DeepSeek / 通义千问 / 任意 OpenAI 兼容接口 |
 | 可观测性 | Prometheus + 结构化日志 |
-| 测试 | pytest + vitest |
-| 容器化 | Docker（多阶段构建）+ Docker Compose |
+| 容器化 | Docker 多阶段构建 + Compose |
+
+---
 
 ## 开发
 
 ```bash
-# 使用 Makefile（推荐）
-make setup       # 安装全部依赖
-make dev          # 启动本地开发（前后端）
-make test         # 运行全部测试
-make migrate msg="add xxx"  # 创建数据库迁移
+# 后端语法检查
+python3 -m compileall -q backend
 
-# 或手动
-cd backend && pip install -r requirements.txt && uvicorn backend.main:app --reload --port 8000
-cd frontend && npm install && npm run dev
-celery -A backend.tasks.celery_app worker -l info
+# 前端构建
+cd frontend && npm install && npm run build
+
+# 改了后端代码要重建两个镜像——报告生成跑在 worker 里
+docker compose build backend celery_worker
+docker compose up -d --force-recreate --no-deps backend celery_worker
 ```
 
-## 数据库备份
-
-```bash
-# 自动备份（建议加入 crontab）
-bash scripts/backup.sh ./backups
-
-# 恢复
-bash scripts/restore.sh backups/redscope_20260625_030000.sql.gz
-```
-
-## API 版本
-
-所有 API 端点使用 `/api/v1/` 前缀。Swagger 文档: http://localhost:8000/docs
+> 只重建 `backend` 不重建 `celery_worker` 是个常见坑：接口改了没生效、报告用的还是旧逻辑。
 
 ## 添加自定义扫描工具
 
-在 `plugins/custom/` 目录下创建 YAML 文件：
+在 `plugins/custom/` 下创建 YAML：
 
 ```yaml
 plugin:
@@ -254,19 +263,19 @@ plugin:
     path: "/output/result.json"
 ```
 
-在工具管理页面点击"重新加载"即可使用。新镜像需添加到 `docker-compose.yml` 的 `ALLOWED_IMAGES` 白名单。
+在工具管理页点「重新加载」即可用。新镜像需加进 `docker-compose.yml` 的 `ALLOWED_IMAGES` 白名单。
 
-## 离线部署
+## 数据库备份
 
 ```bash
-# 在有网环境生成离线包（含全部 10 个扫描工具镜像）
-bash docker/build_offline_package.sh
-
-# 输出: redscope-offline-YYYYMMDD.tar.gz
-# 拷贝到U盘，在目标机器上：
-tar -xzf redscope-offline-*.tar.gz && cd redscope-offline-*/ && bash install.sh
+bash scripts/backup.sh ./backups                                   # 备份
+bash scripts/restore.sh backups/redscope_20260625_030000.sql.gz    # 恢复
 ```
+
+## API 文档
+
+所有端点走 `/api/v1/` 前缀。Swagger：http://localhost:8000/docs
 
 ## License
 
-Apache License 2.0 — 附中英文免责声明，详见 [LICENSE](LICENSE)。
+Apache License 2.0 — 详见 [LICENSE](LICENSE)。
