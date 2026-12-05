@@ -45,7 +45,7 @@ async def list_projects(status: str | None = None, request: Request = None, db: 
         Asset, (Asset.project_id == Project.id) & (Asset.deleted_at == None)
     ).outerjoin(
         Finding, (Finding.project_id == Project.id) & (Finding.deleted_at == None)
-    ).group_by(Project.id).order_by(Project.updated_at.desc())
+    ).where(Project.deleted_at == None).group_by(Project.id).order_by(Project.updated_at.desc())
 
     if status:
         query = query.where(Project.status == status)
@@ -100,7 +100,8 @@ async def create_project(req: ProjectCreate, request: Request, db: AsyncSession 
 @router.get("/{project_id}")
 async def get_project(project_id: int, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
     project = await db.get(Project, project_id)
-    if not project:
+    # 软删除的项目对接口层就等于不存在，否则删了还能读到
+    if not project or project.deleted_at is not None:
         raise HTTPException(404, "项目不存在")
 
     asset_count = await db.scalar(select(func.count()).where(Asset.project_id == project_id, Asset.deleted_at == None))
@@ -123,7 +124,8 @@ async def get_project(project_id: int, _=Depends(require_project), db: AsyncSess
 @router.put("/{project_id}")
 async def update_project(project_id: int, req: ProjectUpdate, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
     project = await db.get(Project, project_id)
-    if not project:
+    # 软删除的项目视为不存在
+    if not project or project.deleted_at is not None:
         raise HTTPException(404, "项目不存在")
 
     for field, value in req.model_dump(exclude_unset=True).items():
@@ -154,3 +156,28 @@ async def emergency_stop(project_id: int, _=Depends(require_project), db: AsyncS
     project.status = "paused"
     await db.flush()
     return {"status": "stopped", "message": f"已停止 {len(running_tasks)} 个扫描任务"}
+
+
+@router.delete("/{project_id}")
+async def delete_project(
+    project_id: int,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """软删除项目。
+
+    模型本来就有 deleted_at，但一直没有删除接口：项目只建不删，列表越积
+    越长。这里做软删，资产/漏洞/报告全部保留，随时可恢复。
+    """
+    if request and request.state.role not in ("admin", "leader"):
+        raise HTTPException(403, "只有管理员或组长可以删除项目")
+
+    project = await db.get(Project, project_id)
+    if not project or project.deleted_at is not None:
+        raise HTTPException(404, "项目不存在")
+
+    from datetime import datetime as _dt
+
+    project.deleted_at = _dt.now()
+    await db.commit()
+    return {"status": "deleted", "project_id": project_id, "soft": True}

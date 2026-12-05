@@ -55,6 +55,7 @@ run_suite "报告生成与导出"          python3 scripts/test_reports.py
 run_suite "基线与知识库"            python3 scripts/test_baseline_knowledge.py
 run_suite "作战模块（会话/凭据/截图/模板）" python3 scripts/test_ops.py
 run_suite "导入导出"                python3 scripts/test_import_export.py
+run_suite "写操作（改/删/批量/越权）"   python3 scripts/test_write_ops.py
 
 # 引擎：只跑本地有镜像的，缺镜像的明确跳过而不是假装失败
 say ""
