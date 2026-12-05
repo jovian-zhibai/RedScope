@@ -37,10 +37,7 @@ class RequireProjectAccess:
             if not project:
                 raise HTTPException(404, "项目不存在")
             if project.created_by != user_id:
-                # Check tenant membership
-                tenant_id = getattr(request.state, "tenant_id", None)
-                if not tenant_id or project.tenant_id != tenant_id:
-                    raise HTTPException(403, "无权访问该项目")
+                raise HTTPException(403, "无权访问该项目")
         return user_id
 
 
@@ -65,6 +62,4 @@ async def verify_project_access(request: Request, project_id: int, db) -> None:
     if not project:
         raise HTTPException(404, "项目不存在")
     if project.created_by != user_id:
-        tenant_id = getattr(request.state, "tenant_id", None)
-        if not tenant_id or project.tenant_id != tenant_id:
-            raise HTTPException(403, "无权访问该项目")
+        raise HTTPException(403, "无权访问该项目")

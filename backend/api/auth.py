@@ -8,7 +8,6 @@ from jose import jwt
 from backend.config import get_settings
 from backend.database import get_db
 from backend.models.user import User
-from backend.models.tenant import TenantUser
 
 router = APIRouter()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -48,12 +47,6 @@ def create_access_token(data: dict) -> str:
     to_encode = data.copy()
     to_encode["exp"] = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
-
-
-async def _get_user_tenant_id(db, user_id: int) -> int | None:
-    result = await db.execute(select(TenantUser).where(TenantUser.user_id == user_id))
-    tu = result.scalar_one_or_none()
-    return tu.tenant_id if tu else None
 
 
 @router.post("/register", response_model=TokenResponse)
@@ -99,8 +92,7 @@ async def login(req: LoginRequest, db: AsyncSession = Depends(get_db)):
         raise HTTPException(403, "账号已被禁用")
 
     user.last_login_at = datetime.now(timezone.utc)
-    tenant_id = await _get_user_tenant_id(db, user.id)
-    token = create_access_token({"sub": str(user.id), "username": user.username, "role": user.role, "tenant_id": tenant_id})
+    token = create_access_token({"sub": str(user.id), "username": user.username, "role": user.role})
     return TokenResponse(
         access_token=token,
         user={"id": user.id, "username": user.username, "display_name": user.display_name, "role": user.role},
@@ -353,13 +345,9 @@ async def clone_project(project_id: int, request: Request, db: AsyncSession = De
     # Verify user has access to the source project
     user_id = request.state.user_id
     role = getattr(request.state, 'role', 'viewer')
-    tenant_id = getattr(request.state, 'tenant_id', None)
     if role != 'admin':
         if project.created_by != user_id:
-            if tenant_id and project.tenant_id != tenant_id:
-                raise HTTPException(403, "无权复制该项目")
-            elif not tenant_id:
-                raise HTTPException(403, "无权复制该项目")
+            raise HTTPException(403, "无权复制该项目")
 
     new_project = Project(
         name=f"{project.name} (副本)",
@@ -369,7 +357,6 @@ async def clone_project(project_id: int, request: Request, db: AsyncSession = De
         auth_start_date=project.auth_start_date,
         auth_end_date=project.auth_end_date,
         created_by=request.state.user_id,
-        tenant_id=getattr(request.state, 'tenant_id', project.tenant_id),
     )
     db.add(new_project)
     await db.flush()

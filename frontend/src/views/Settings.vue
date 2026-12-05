@@ -107,33 +107,6 @@
         </el-dialog>
       </el-tab-pane>
 
-      <!-- 租户管理 -->
-      <el-tab-pane label="租户管理" name="tenants" v-if="isAdmin">
-        <div style="margin-top: 12px;">
-          <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
-            <el-button type="primary" size="small" @click="showCreateTenant = true">新建租户</el-button>
-          </div>
-          <el-table :data="tenants" style="width: 100%;" @row-click="selectTenant">
-            <el-table-column prop="name" label="租户名称" min-width="200" />
-            <el-table-column prop="slug" label="标识" width="120" />
-            <el-table-column prop="user_count" label="用户数" width="100" />
-            <el-table-column prop="max_users" label="上限" width="80" />
-            <el-table-column prop="is_active" label="状态" width="80"><template #default="{ row }">{{ row.is_active ? '启用' : '禁用' }}</template></el-table-column>
-          </el-table>
-        </div>
-
-        <el-dialog v-model="showCreateTenant" title="新建租户" width="480px">
-          <el-form :model="tenantForm" label-width="80px">
-            <el-form-item label="名称"><el-input v-model="tenantForm.name" /></el-form-item>
-            <el-form-item label="标识"><el-input v-model="tenantForm.slug" placeholder="英文标识" /></el-form-item>
-            <el-form-item label="用户上限"><el-input-number v-model="tenantForm.max_users" :min="1" /></el-form-item>
-          </el-form>
-          <template #footer>
-            <el-button @click="showCreateTenant = false">取消</el-button>
-            <el-button type="primary" @click="createTenant">创建</el-button>
-          </template>
-        </el-dialog>
-      </el-tab-pane>
 
       <!-- 系统日志 -->
       <el-tab-pane label="审计日志" name="logs" v-if="isAdmin">
@@ -266,23 +239,6 @@ const createUser = async () => {
   finally { creatingUser.value = false }
 }
 
-// Tenants
-const tenants = ref([])
-const showCreateTenant = ref(false)
-const tenantForm = ref({ name: '', slug: '', max_users: 50 })
-const loadTenants = async () => {
-  try { const res = await api.get('/tenants'); tenants.value = res.items || [] } catch {}
-}
-const createTenant = async () => {
-  try {
-    await api.post('/tenants', tenantForm.value)
-    showCreateTenant.value = false
-    ElMessage.success('租户已创建')
-    await loadTenants()
-  } catch (e) { ElMessage.error(e.response?.data?.detail || '创建失败') }
-}
-const selectTenant = (row) => { /* future: show tenant detail drawer */ }
-
 // Logs
 const auditLogs = ref([])
 const loadLogs = async () => {
@@ -309,7 +265,7 @@ onMounted(async () => {
   await loadCurrentUser()
   if (isAdmin.value) {
     try { sysConfig.value = await api.get('/auth/settings/system') } catch {}
-    await Promise.all([loadUsers(), loadTenants(), loadLogs()])
+    await Promise.all([loadUsers(), loadLogs()])
   }
 })
 </script>

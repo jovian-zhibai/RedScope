@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api import (
     auth, projects, scope, assets, scanning, findings, knowledge, plugins,
     reports, operational, terminal, manual_testing, baseline,
-    tenants, client_portal, redblue, workflow, wiring, sessions,
+    wiring, sessions, tools, ai_scan, cicd_audit,
 )
 
 
@@ -71,12 +71,11 @@ app.include_router(operational.router, prefix="/api/v1/projects/{project_id}/ops
 app.include_router(terminal.router, prefix="/ws", tags=["终端"])
 app.include_router(manual_testing.router, prefix="/api/v1/testing", tags=["手工测试"])
 app.include_router(baseline.router, prefix="/api/v1/baseline", tags=["基线合规"])
-app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["多租户"])
-app.include_router(client_portal.router, prefix="/api/v1/portal", tags=["客户门户"])
-app.include_router(redblue.router, prefix="/api/v1/projects/{project_id}/redblue", tags=["红蓝对抗"])
-app.include_router(workflow.router, prefix="/api/v1/workflow", tags=["工单审批"])
 app.include_router(wiring.router, prefix="/api/v1", tags=["核心能力"])
 app.include_router(sessions.router, prefix="/api/v1", tags=["工作Session"])
+app.include_router(tools.router, prefix="/api/v1/tools", tags=["工具集"])
+app.include_router(ai_scan.router, prefix="/api/v1/tools", tags=["AI 暴露面"])
+app.include_router(cicd_audit.router, prefix="/api/v1/tools", tags=["供应链检测"])
 
 
 @app.get("/api/v1/health")
@@ -116,14 +115,9 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    tenant_id = getattr(request.state, "tenant_id", None)
-
     proj_query = select(Project).order_by(Project.updated_at.desc())
     if role != "admin":
-        if tenant_id:
-            proj_query = proj_query.where((Project.tenant_id == tenant_id) | (Project.created_by == user_id))
-        else:
-            proj_query = proj_query.where(Project.created_by == user_id)
+        proj_query = proj_query.where(Project.created_by == user_id)
 
     proj_result = await db.execute(proj_query)
     projects = proj_result.scalars().all()
@@ -237,14 +231,9 @@ async def global_scans(request: Request, db: AsyncSession = Depends(get_db)):
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    tenant_id = getattr(request.state, "tenant_id", None)
-
     proj_query = select(Project.id, Project.name)
     if role != "admin":
-        if tenant_id:
-            proj_query = proj_query.where((Project.tenant_id == tenant_id) | (Project.created_by == user_id))
-        else:
-            proj_query = proj_query.where(Project.created_by == user_id)
+        proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query)
     project_map = {pid: name for pid, name in proj_result.all()}
 
@@ -283,14 +272,9 @@ async def global_findings(
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    tenant_id = getattr(request.state, "tenant_id", None)
-
     proj_query = select(Project.id, Project.name)
     if role != "admin":
-        if tenant_id:
-            proj_query = proj_query.where((Project.tenant_id == tenant_id) | (Project.created_by == user_id))
-        else:
-            proj_query = proj_query.where(Project.created_by == user_id)
+        proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query)
     project_map = {pid: name for pid, name in proj_result.all()}
 
@@ -330,14 +314,9 @@ async def global_assets(request: Request, search: str = None, db: AsyncSession =
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    tenant_id = getattr(request.state, "tenant_id", None)
-
     proj_query = select(Project.id, Project.name)
     if role != "admin":
-        if tenant_id:
-            proj_query = proj_query.where((Project.tenant_id == tenant_id) | (Project.created_by == user_id))
-        else:
-            proj_query = proj_query.where(Project.created_by == user_id)
+        proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query)
     project_map = {pid: name for pid, name in proj_result.all()}
 

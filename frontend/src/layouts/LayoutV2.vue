@@ -26,6 +26,20 @@
           <span class="v2-nav-text">资产管理</span>
         </router-link>
 
+        <div class="v2-nav-label">工具</div>
+        <router-link to="/v2/ai-scan" class="v2-nav-item">
+          <el-icon><Cpu /></el-icon>
+          <span class="v2-nav-text">AI 暴露面</span>
+        </router-link>
+        <router-link to="/v2/cicd" class="v2-nav-item">
+          <el-icon><SetUp /></el-icon>
+          <span class="v2-nav-text">供应链检测</span>
+        </router-link>
+        <router-link to="/v2/shell" class="v2-nav-item">
+          <el-icon><Promotion /></el-icon>
+          <span class="v2-nav-text">反弹 Shell</span>
+        </router-link>
+
         <div class="v2-nav-label">管理</div>
         <router-link to="/v2/projects" class="v2-nav-item" active-class="active">
           <el-icon><FolderOpened /></el-icon>
