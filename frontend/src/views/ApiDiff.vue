@@ -53,6 +53,7 @@
           </div>
           <div class="v-explain">{{ result.explain }}</div>
           <div class="v-url">{{ result.method }} {{ result.url }}</div>
+          <div style="margin-top: 12px"><ImportToProject source="api_diff" :payload="result" /></div>
         </div>
 
         <div v-if="Object.keys(result.shared_ids || {}).length" class="card" style="padding: 16px 20px; margin-top: 12px">
@@ -107,6 +108,7 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import ImportToProject from '../components/ImportToProject.vue'
 
 const method = ref('GET')
 const url = ref('')

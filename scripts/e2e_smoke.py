@@ -172,6 +172,38 @@ def main():
     }, token=TOKEN)
     step("追加证据", code == 200 and b.get("count") == 1)
 
+    # 工具结果入库：AI 暴露面 → 漏洞，重复导入要跳过
+    fake_ai = {"items": [{
+        "host": "10.0.0.5", "port": 11434, "service": "Ollama", "level": "critical",
+        "risk": "无认证，可拉取模型", "evidence": "Ollama is running",
+        "verify_path": "/api/tags", "matched_by": "body",
+    }]}
+    code, b = call("POST", f"/projects/{PID}/findings/ingest",
+                   {"source": "ai_scan", "payload": fake_ai}, token=TOKEN)
+    step("结果入库(AI)", code == 200 and b.get("created") == 1, f"created={b.get('created')}")
+
+    code, b = call("POST", f"/projects/{PID}/findings/ingest",
+                   {"source": "ai_scan", "payload": fake_ai}, token=TOKEN)
+    step("结果入库(去重)", code == 200 and b.get("created") == 0 and b.get("skipped") == 1,
+         f"created={b.get('created')} skipped={b.get('skipped')}")
+
+    # 日志分析：5 条同规则同 IP 的命中要聚合成 1 条漏洞
+    fake_log = {
+        "hits": [
+            {"rule": "sqli", "rule_name": "SQL 注入", "level": "high", "ip": "1.2.3.4",
+             "path": f"/?id={i}%20union%20select", "raw": f"log line {i}", "ts": "", "status": 200}
+            for i in range(5)
+        ],
+        "by_ip": [{"ip": "1.2.3.4", "count": 5, "total_req": 100}],
+    }
+    code, b = call("POST", f"/projects/{PID}/findings/ingest",
+                   {"source": "log_analysis", "payload": fake_log}, token=TOKEN)
+    step("结果入库(日志聚合)", code == 200 and b.get("created") == 1, f"created={b.get('created')}")
+
+    code, b = call("POST", f"/projects/{PID}/findings/ingest",
+                   {"source": "not_exist", "payload": {}}, token=TOKEN)
+    step("结果入库(未知来源)", code == 400, f"HTTP {code}")
+
     # 移动应用静态分析：造一个塞满特征的假 APK
     import io as _io, zipfile as _zip
     _buf = _io.BytesIO()

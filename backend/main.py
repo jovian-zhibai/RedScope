@@ -14,6 +14,7 @@ from backend.api import (
     auth, projects, scope, assets, scanning, findings, knowledge, plugins,
     reports, operational, terminal, manual_testing, baseline,
     wiring, sessions, tools, ai_scan, cicd_audit, log_analysis, api_logic, tls_probe, mobile_scan,
+    scan_ingest,
 )
 
 
@@ -64,6 +65,8 @@ app.include_router(scope.router, prefix="/api/v1/projects/{project_id}/scope", t
 app.include_router(assets.router, prefix="/api/v1/projects/{project_id}/assets", tags=["资产管理"])
 app.include_router(scanning.router, prefix="/api/v1/projects/{project_id}/scans", tags=["扫描任务"])
 app.include_router(findings.router, prefix="/api/v1/projects/{project_id}/findings", tags=["漏洞管理"])
+# 工具结果 → 漏洞（闭环）：挂在 findings 前缀下，复用 require_project 的项目级鉴权
+app.include_router(scan_ingest.router, prefix="/api/v1/projects/{project_id}/findings", tags=["结果入库"])
 app.include_router(knowledge.router, prefix="/api/v1/knowledge", tags=["漏洞情报"])
 app.include_router(plugins.router, prefix="/api/v1/plugins", tags=["插件管理"])
 app.include_router(reports.router, prefix="/api/v1/projects/{project_id}/reports", tags=["报告生成"])

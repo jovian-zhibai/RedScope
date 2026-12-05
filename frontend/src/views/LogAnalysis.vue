@@ -82,6 +82,7 @@
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px">
             <h4 style="margin: 0">命中明细（前 {{ result.returned }} 条）</h4>
             <el-button size="small" @click="copyReport">复制为报告表格</el-button>
+            <ImportToProject source="log_analysis" :payload="result" style="margin-left: 8px" />
           </div>
           <el-table :data="result.hits" size="small" style="width: 100%" max-height="520">
             <el-table-column label="级别" width="85">
@@ -130,6 +131,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import ImportToProject from '../components/ImportToProject.vue'
 
 const content = ref('')
 const fileName = ref('')

@@ -32,6 +32,7 @@
             {{ result.risk_count }} 项风险
           </el-tag>
           <el-tag size="small" effect="plain">{{ result.type === 'apk' ? 'APK' : '小程序包' }}</el-tag>
+          <ImportToProject source="mobile_scan" :payload="result" style="margin-left: auto" />
         </div>
         <ul class="v-list">
           <li v-for="(r, i) in result.risks" :key="i">{{ r }}</li>
@@ -125,6 +126,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import ImportToProject from '../components/ImportToProject.vue'
 
 const file = ref(null)
 const running = ref(false)

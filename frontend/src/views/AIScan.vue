@@ -64,6 +64,7 @@
 
       <div v-if="result.items.length" style="margin-top: 12px">
         <el-button size="small" @click="copyAll">复制为报告表格</el-button>
+        <ImportToProject source="ai_scan" :payload="result" />
       </div>
     </div>
 
@@ -86,6 +87,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import ImportToProject from '../components/ImportToProject.vue'
 
 const targetsText = ref('')
 const concurrency = ref(20)

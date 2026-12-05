@@ -155,11 +155,12 @@ def analyze_apk(blob: bytes) -> dict[str, Any]:
     blob_all = b"\n".join(strings)
 
     # 域名 / URL
-    urls: set[str] = set()
+    # 按出现频次排序：一次性的工具链 URL 不该挤掉业务接口
+    url_counter: Counter = Counter()
     for m in URL_RE.findall(blob_all):
         u = m.decode("utf-8", errors="replace")
         if not _is_noise(u):
-            urls.add(u)
+            url_counter[u] += 1
 
     domains: Counter = Counter()
     for m in DOMAIN_RE.findall(blob_all):
@@ -216,7 +217,7 @@ def analyze_apk(blob: bytes) -> dict[str, Any]:
         "dex_count": len(dex_files),
         "native_libs": sorted({n.split("/")[-1] for n in so_files})[:30],
         "asset_count": len(assets),
-        "urls": sorted(urls)[:40],
+        "urls": [u for u, _ in url_counter.most_common(40)],
         "domains": [{"domain": d, "hits": c} for d, c in domains.most_common(40)],
         "ips": sorted(ips)[:20],
         "secrets": uniq_secrets[:40],
@@ -299,7 +300,12 @@ def analyze_wxapkg(blob: bytes) -> dict[str, Any]:
 
     blob_all = b"\n".join(text_blob_parts)
 
-    urls = sorted({m.decode("utf-8", "replace") for m in URL_RE.findall(blob_all) if not _is_noise(m.decode())})
+    wx_url_counter: Counter = Counter()
+    for m in URL_RE.findall(blob_all):
+        u = m.decode("utf-8", "replace")
+        if not _is_noise(u):
+            wx_url_counter[u] += 1
+    urls = [u for u, _ in wx_url_counter.most_common(40)]
     domains: Counter = Counter()
     for m in DOMAIN_RE.findall(blob_all):
         d = _norm_domain(m.decode("utf-8", "replace"))
@@ -328,7 +334,7 @@ def analyze_wxapkg(blob: bytes) -> dict[str, Any]:
         "package_size": len(blob),
         "file_count": len(files),
         "appids": sorted(appids),
-        "urls": urls[:40],
+        "urls": urls,
         "domains": [{"domain": d, "hits": c} for d, c in domains.most_common(40)],
         "secrets": uniq[:40],
         "file_types": dict(Counter(("." + n.rsplit(".", 1)[-1]) if "." in n else "(无后缀)" for n, _ in files).most_common(10)),
