@@ -159,6 +159,8 @@ services:
       context: .
       dockerfile: docker/Dockerfile.frontend
     ports:
+      # 只绑本机。要从别的机器访问（联调/演示）临时改成 "3000:80"，
+      # 用完立刻改回来——这个平台里有凭据和扫描能力，不该长期对外。
       - "127.0.0.1:3000:80"
     depends_on:
       - backend

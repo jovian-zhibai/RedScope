@@ -26,3 +26,6 @@ scan_output/
 output/
 backups/
 *.sql.gz
+
+# 本地联调用，不提交
+docker-compose.override.yml
