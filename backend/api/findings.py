@@ -78,7 +78,9 @@ async def create_finding(project_id: int, req: FindingCreate, _=Depends(require_
     )
     db.add(finding)
     await db.flush()
-    return {"id": finding.id, "title": finding.title}
+    fid, ftitle = finding.id, finding.title
+    await db.commit()
+    return {"id": fid, "title": ftitle}
 
 
 @router.get("/stats")
@@ -186,7 +188,7 @@ async def append_evidence(
     # 标记 JSONB 变更（SQLAlchemy 对可变类型需要显式赋值）
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(finding, "evidence")
-    await db.flush()
+    await db.commit()
     return {"status": "ok", "count": len(items), "index": len(items) - 1}
 
 
@@ -207,7 +209,7 @@ async def delete_evidence(
     finding.evidence = ev
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(finding, "evidence")
-    await db.flush()
+    await db.commit()
     return {"status": "ok", "count": len(items)}
 
 

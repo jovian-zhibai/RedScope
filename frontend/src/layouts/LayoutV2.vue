@@ -27,6 +27,10 @@
         </router-link>
 
         <div class="v2-nav-label">工具</div>
+        <router-link to="/v2/log-analysis" class="v2-nav-item">
+          <el-icon><Document /></el-icon>
+          <span class="v2-nav-text">日志分析</span>
+        </router-link>
         <router-link to="/v2/ai-scan" class="v2-nav-item">
           <el-icon><Cpu /></el-icon>
           <span class="v2-nav-text">AI 暴露面</span>

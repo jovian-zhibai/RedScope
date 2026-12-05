@@ -92,7 +92,9 @@ async def create_project(req: ProjectCreate, request: Request, db: AsyncSession 
 
     db.add(project)
     await db.flush()
-    return {"id": project.id, "name": project.name, "mode": project.mode}
+    pid, pname, pmode = project.id, project.name, project.mode
+    await db.commit()   # 同上：建完立刻查列表/写子资源时必须已可见
+    return {"id": pid, "name": pname, "mode": pmode}
 
 
 @router.get("/{project_id}")

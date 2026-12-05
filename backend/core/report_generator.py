@@ -108,6 +108,19 @@ class ReportGenerator:
             row[2].text = asset.application or asset.server or ""
             row[3].text = asset.importance or ""
 
+    def _add_code_block(self, doc: Document, text: str):
+        """等宽字体段落，用于命令与原始输出。"""
+        p = doc.add_paragraph(style='No Spacing')
+        run = p.add_run(str(text)[:3000])
+        run.font.name = 'Consolas'
+        run.font.size = Pt(9)
+        # 段落左缩进 + 灰底，让它在报告里一眼能认出来
+        pf = p.paragraph_format
+        pf.left_indent = Inches(0.2)
+        pf.space_before = Pt(2)
+        pf.space_after = Pt(6)
+        return p
+
     def _add_findings_section(self, doc: Document):
         doc.add_heading("三、漏洞详情", level=1)
         for i, f in enumerate(self.findings, 1):
@@ -123,16 +136,38 @@ class ReportGenerator:
             if f.description:
                 doc.add_heading("漏洞描述", level=3)
                 doc.add_paragraph(f.description)
+
+            ev = f.evidence if isinstance(f.evidence, dict) else {}
+            items = ev.get("items") or []
+
+            # 复现步骤：优先用手写的 detail，没有就用取证里的第一条命令顶上
             if f.detail:
                 doc.add_heading("复现步骤", level=3)
                 doc.add_paragraph(f.detail)
+            elif items and any(it.get("curl") for it in items):
+                doc.add_heading("复现步骤", level=3)
+                doc.add_paragraph("以下命令在授权测试环境中执行，输出见下方取证记录。")
+
             if f.solution:
                 doc.add_heading("修复建议", level=3)
                 doc.add_paragraph(f.solution)
-            if f.evidence and isinstance(f.evidence, dict):
-                if f.evidence.get("request"):
-                    doc.add_heading("请求证据", level=3)
-                    doc.add_paragraph(str(f.evidence["request"])[:2000], style='No Spacing')
+
+            # 取证记录：逐条输出命令 + 原始输出
+            if items:
+                doc.add_heading("取证记录", level=3)
+                for idx, it in enumerate(items, 1):
+                    note = it.get("note") or ""
+                    doc.add_paragraph(f"证据 {idx}{('：' + note) if note else ''}", style='List Bullet')
+                    if it.get("curl"):
+                        doc.add_paragraph("命令：", style='No Spacing')
+                        self._add_code_block(doc, it["curl"])
+                    if it.get("response"):
+                        doc.add_paragraph("输出：", style='No Spacing')
+                        self._add_code_block(doc, it["response"])
+            # 兼容旧的单对象结构
+            elif ev.get("request"):
+                doc.add_heading("请求证据", level=3)
+                self._add_code_block(doc, ev["request"])
 
     def _add_statistics(self, doc: Document):
         doc.add_heading("四、漏洞统计", level=1)

@@ -92,6 +92,7 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-production}
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
     volumes:
       - scan_output:/app/output
       - ./plugins:/app/plugins
@@ -125,12 +126,13 @@ services:
       dockerfile: docker/Dockerfile.backend
     command: celery -A backend.tasks.celery_app worker -l info -c 4
     environment:
-      DATABASE_URL: postgresql+psycopg2://redscope:${DB_PASSWORD}@db:5432/redscope
+      DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       ENVIRONMENT: ${ENVIRONMENT:-production}
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
     volumes:
       - scan_output:/app/output  # rw needed for _run_local fallback; Docker scans go through scan-runner
       - ./plugins:/app/plugins:ro

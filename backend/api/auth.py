@@ -72,11 +72,15 @@ async def register(req: RegisterRequest, db: AsyncSession = Depends(get_db)):
     )
     db.add(user)
     await db.flush()
+    # 显式提交：get_db 的 commit 在响应发送之后才跑，客户端拿到 token 立刻建项目时
+    # 会因 users 行尚未可见而撞 projects.created_by 外键。
+    uid, uname, udisplay, urole = user.id, user.username, user.display_name, user.role
+    await db.commit()
 
-    token = create_access_token({"sub": str(user.id), "username": user.username, "role": user.role})
+    token = create_access_token({"sub": str(uid), "username": uname, "role": urole})
     return TokenResponse(
         access_token=token,
-        user={"id": user.id, "username": user.username, "display_name": user.display_name, "role": user.role},
+        user={"id": uid, "username": uname, "display_name": udisplay, "role": urole},
     )
 
 

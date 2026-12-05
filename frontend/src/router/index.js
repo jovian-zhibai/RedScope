@@ -23,6 +23,7 @@ const routes = [
   { path: '/testing', redirect: '/projects' },
 
   { path: '/shell', name: 'ShellGenerator', component: () => import('../views/ShellGenerator.vue'), meta: { title: '反弹 Shell' } },
+  { path: '/log-analysis', name: 'LogAnalysis', component: () => import('../views/LogAnalysis.vue'), meta: { title: '日志分析' } },
   { path: '/ai-scan', name: 'AIScan', component: () => import('../views/AIScan.vue'), meta: { title: 'AI 暴露面' } },
   { path: '/cicd', name: 'CicdAudit', component: () => import('../views/CicdAudit.vue'), meta: { title: '供应链检测' } },
 
@@ -60,6 +61,7 @@ const routes = [
       { path: 'vulns', name: 'VulnsV2', component: () => import('../views/VulnsGlobal.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'assets', name: 'AssetsV2', component: () => import('../views/AssetsGlobal.vue'), meta: { title: 'ASSETS' } },
       { path: 'ai', name: 'AIV2', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI ASSISTANT' } },
+      { path: 'log-analysis', name: 'LogAnalysisV2', component: () => import('../views/LogAnalysis.vue'), meta: { title: 'LOG ANALYSIS' } },
       { path: 'ai-scan', name: 'AIScanV2', component: () => import('../views/AIScan.vue'), meta: { title: 'AI EXPOSURE' } },
       { path: 'cicd', name: 'CicdAuditV2', component: () => import('../views/CicdAudit.vue'), meta: { title: 'SUPPLY CHAIN' } },
       { path: 'shell', name: 'ShellGeneratorV2', component: () => import('../views/ShellGenerator.vue'), meta: { title: 'SHELL GEN' } },

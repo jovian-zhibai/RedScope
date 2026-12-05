@@ -7,6 +7,7 @@ from backend.config import get_settings
 settings = get_settings()
 
 PUBLIC_PATHS = {
+    "/health",
     "/api/health",
     "/api/v1/health",
     "/api/auth/login",
