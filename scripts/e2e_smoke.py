@@ -152,6 +152,25 @@ def main():
     }, token=TOKEN)
     step("追加证据", code == 200 and b.get("count") == 1)
 
+    # API 越权对比：单身份应被拒；元数据地址应被拒；两身份打同一接口应判为一致
+    code, b = call("POST", "/tools/api-diff", {
+        "url": "http://backend:8000/api/health", "identities": [{"label": "A", "headers": {}}],
+    }, token=TOKEN)
+    step("越权对比(单身份)", code == 200 and "至少需要两个身份" in (b.get("error") or ""))
+
+    code, b = call("POST", "/tools/api-diff", {
+        "url": "http://169.254.169.254/latest/meta-data/",
+        "identities": [{"label": "A", "headers": {}}, {"label": "B", "headers": {}}],
+    }, token=TOKEN)
+    step("越权对比(元数据拦截)", code == 200 and "平台不代发" in (b.get("error") or ""))
+
+    code, b = call("POST", "/tools/api-diff", {
+        "url": "http://backend:8000/api/health",
+        "identities": [{"label": "身份A", "headers": {}}, {"label": "身份B", "headers": {}}],
+    }, token=TOKEN)
+    step("越权对比(两身份一致)", code == 200 and b.get("verdict") == "identical",
+         f"verdict={b.get('verdict')}")
+
     # 复测闭环：复测通过 → 状态变 fixed + 证据入列
     code, b = call("POST", f"/projects/{PID}/findings/{fid}/retest", {
         "result": "fixed",
