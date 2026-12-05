@@ -40,18 +40,69 @@ async def list_reports(project_id: int, _=Depends(require_project), db: AsyncSes
 
 
 @router.get("/{report_id}/download")
-async def download_report(project_id: int, report_id: int, token: str = None, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
+async def download_report(
+    project_id: int,
+    report_id: int,
+    format: str | None = None,
+    token: str = None,
+    _=Depends(require_project),
+    db: AsyncSession = Depends(get_db),
+):
+    """下载报告。format 可选 docx/html/pdf/xlsx，不同格式实时转换。
+
+    此前这个端点没有 format 参数，三种格式返回的都是同一个 docx 文件，
+    media_type 也写死成 docx —— 导出的 PDF 打不开 Word 之外的东西。
+    """
     report = await db.get(Report, report_id)
     if not report or report.project_id != project_id:
         raise HTTPException(404, "报告不存在")
     if not report.file_path or not Path(report.file_path).exists():
         raise HTTPException(404, "报告文件未生成或已被清理")
 
-    filename = f"{report.title}.{report.format or 'docx'}"
+    from backend.core.report_export import export_report
+
+    target = (format or report.format or "docx").lower()
+
+    findings = None
+    if target == "xlsx":
+        from sqlalchemy import select
+
+        from backend.models.asset import Asset
+        from backend.models.finding import Finding
+
+        rows = (
+            await db.execute(
+                select(Finding, Asset)
+                .outerjoin(Asset, Finding.asset_id == Asset.id)
+                .where(Finding.project_id == project_id)
+                .order_by(Finding.severity, Finding.id)
+            )
+        ).all()
+        findings = [
+            {
+                "title": f.title,
+                "vuln_type": f.vuln_type,
+                "severity": f.severity,
+                "cvss_score": f.cvss_score,
+                "target": (f"{a.host}:{a.port}" if a else "") or "",
+                "description": f.description,
+                "solution": f.solution,
+                "fix_status": f.fix_status,
+            }
+            for f, a in rows
+        ]
+
+    try:
+        path, media_type = export_report(report, target, findings)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    except Exception as e:
+        raise HTTPException(500, f"导出 {target} 失败: {e}")
+
     return FileResponse(
-        report.file_path,
-        filename=filename,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        str(path),
+        filename=f"{report.title}.{path.suffix.lstrip('.')}",
+        media_type=media_type,
     )
 
 

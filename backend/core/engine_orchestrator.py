@@ -46,17 +46,32 @@ class EngineOrchestrator:
                 except ValueError as e:
                     return EngineResult(plugin.name, False, error=f"输入校验失败: {e}")
 
+        # 收集目标列表：需要目标文件的插件由 runner 在共享卷里生成 targets.txt
+        targets: list[str] = []
+        for _k in ("targets", "target", "url", "domain"):
+            _v = params.get(_k)
+            if isinstance(_v, list):
+                targets.extend(str(x) for x in _v)
+            elif _v:
+                targets.append(str(_v))
+
+        # 需要目标文件的插件：模板里是 {target_file}，runner 会在共享卷里
+        # 生成 /scan_output/<job_id>/targets.txt，这里先写成 /output/targets.txt，
+        # runner 会把 /output 前缀重写到该 job 的目录。
+        if any(inp.name == "target_file" for inp in plugin.inputs):
+            params.setdefault("target_file", "/output/targets.txt")
+
         cmd_str = plugin_manager.build_command(plugin, params, proxy_url)
 
         if plugin.docker_image:
-            return await self._run_via_runner(plugin, cmd_str, task_id)
+            return await self._run_via_runner(plugin, cmd_str, task_id, targets)
         elif plugin.local_binary:
             return await self._run_local(plugin, cmd_str, task_id)
         else:
             return EngineResult(plugin.name, False, error="No docker image or local binary configured")
 
     async def _run_via_runner(
-        self, plugin: PluginConfig, tool_cmd: str, task_id: str
+        self, plugin: PluginConfig, tool_cmd: str, task_id: str, targets: list[str] | None = None
     ) -> EngineResult:
         """Submit scan job to the isolated scan-runner service via HTTP."""
         cmd_args = shlex.split(tool_cmd)
@@ -77,6 +92,7 @@ class EngineOrchestrator:
                         "task_id": task_id,
                         "memory_limit": "1g",
                         "cpu_count": 2,
+                        "targets": targets or [],
                     },
                     headers=headers,
                 )
@@ -91,8 +107,10 @@ class EngineOrchestrator:
             self._running_jobs.pop(task_id, None)
 
             if result["status"] == "completed":
+                # 成功时不要把 stderr 塞进 error：httpx/nuclei 的 banner 都走 stderr，
+                # 传上来会让「成功的任务」在界面上带着一大段红字错误。
                 return EngineResult(plugin.name, True, output_path=result.get("output_dir", ""),
-                                    error=result.get("stderr_summary", ""), job_id=job_id)
+                                    job_id=job_id)
             else:
                 return EngineResult(plugin.name, False, output_path=result.get("output_dir", ""),
                                     error=result.get("error", "") or result.get("stderr_summary", "Scan failed"), job_id=job_id)
@@ -104,7 +122,7 @@ class EngineOrchestrator:
         except Exception as e:
             return EngineResult(plugin.name, False, error=str(e))
 
-    async def _wait_for_job(self, job_id: str, timeout: int = 3600) -> dict:
+    async def _wait_for_job(self, job_id: str, timeout: int = 960) -> dict:
         """Poll scan-runner for job completion."""
         headers = {}
         if self.runner_secret:

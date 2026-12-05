@@ -145,7 +145,7 @@ class ReportGenerator:
             if f.detail:
                 doc.add_heading("复现步骤", level=3)
                 doc.add_paragraph(f.detail)
-            elif items and any(it.get("curl") for it in items):
+            elif items and any((it.get("curl") or it.get("command")) for it in items):
                 doc.add_heading("复现步骤", level=3)
                 doc.add_paragraph("以下命令在授权测试环境中执行，输出见下方取证记录。")
 
@@ -154,17 +154,21 @@ class ReportGenerator:
                 doc.add_paragraph(f.solution)
 
             # 取证记录：逐条输出命令 + 原始输出
+            # 字段名兼容：写入接口用 command/output，早期取证工具用 curl/response，
+            # 只认后者会让「有取证但报告里看不到命令」——最要命的证据消失方式。
             if items:
                 doc.add_heading("取证记录", level=3)
                 for idx, it in enumerate(items, 1):
-                    note = it.get("note") or ""
+                    note = it.get("note") or it.get("title") or ""
                     doc.add_paragraph(f"证据 {idx}{('：' + note) if note else ''}", style='List Bullet')
-                    if it.get("curl"):
+                    cmd = it.get("curl") or it.get("command") or it.get("request") or ""
+                    resp = it.get("response") or it.get("output") or ""
+                    if cmd:
                         doc.add_paragraph("命令：", style='No Spacing')
-                        self._add_code_block(doc, it["curl"])
-                    if it.get("response"):
+                        self._add_code_block(doc, str(cmd))
+                    if resp:
                         doc.add_paragraph("输出：", style='No Spacing')
-                        self._add_code_block(doc, it["response"])
+                        self._add_code_block(doc, str(resp))
             # 兼容旧的单对象结构
             elif ev.get("request"):
                 doc.add_heading("请求证据", level=3)

@@ -18,7 +18,10 @@ plugin:
       type: string
       required: false
 
-  command: "httpx -l {target_file} -status-code -title -tech-detect -json {extra_args} -o /output/result.json"
+  # {extra_args} 必须放在独立位置：若写成 `-json {extra_args}`，当 extra_args 为空时
+  # build_command 会把 `-json` 和占位符一起删掉，httpx 就不再输出 JSON，
+  # 结果文件为空但任务显示成功 —— 空扫描最隐蔽的形态。
+  command: "httpx -l {target_file} -status-code -title -tech-detect -json -o /output/result.json {extra_args}"
 
   output:
     format: jsonl

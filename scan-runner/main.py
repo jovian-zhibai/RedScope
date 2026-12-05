@@ -117,6 +117,10 @@ class JobRequest(BaseModel):
     task_id: str = ""
     memory_limit: str = "1g"
     cpu_count: int = 2
+    # 有些工具（httpx/subfinder）只接受「文件列表」而不是单个目标，
+    # 插件模板里写成 -l {target_file}。文件由 runner 在共享卷里生成，
+    # 容器内路径统一是 /scan_output/{job_id}/targets.txt。
+    targets: list[str] = []
 
 
 class JobResponse(BaseModel):
@@ -160,6 +164,17 @@ async def create_job(req: JobRequest, request: Request):
     job_id = req.task_id or str(uuid.uuid4())[:12]
     output_dir = Path(SCAN_OUTPUT_BASE) / job_id
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    # 工具要的目标列表文件（httpx -l / subfinder -dL 等）
+    if req.targets:
+        try:
+            (output_dir / "targets.txt").write_text(
+                "\n".join(t.strip() for t in req.targets if t and t.strip()),
+                encoding="utf-8",
+            )
+            print(f"[SCAN] wrote {len(req.targets)} targets for {job_id}", flush=True)
+        except Exception as e:
+            print(f"[SCAN] targets write failed: {e}", flush=True)
 
     jobs[job_id] = {"status": "running", "started_at": datetime.now().isoformat(), "container_id": None}
     _save_jobs()
