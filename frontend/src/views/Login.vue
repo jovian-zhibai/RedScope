@@ -6,7 +6,7 @@
         <div class="login-brand">
           <span class="brand-red">RED</span><span class="brand-scope">SCOPE</span>
         </div>
-        <div class="login-subtitle">渗透测试一体化工作台</div>
+        <div class="login-subtitle">从资产测绘到报告交付</div>
         <el-form :model="form" @submit.prevent="login" style="margin-top: 28px;">
           <el-form-item>
             <el-input v-model="form.username" placeholder="用户名" size="large" :prefix-icon="User" />

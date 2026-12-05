@@ -1,22 +1,33 @@
-.PHONY: setup dev build test clean
+.PHONY: setup dev build up down test test-smoke test-engines test-reports test-scan-status test-knowledge test-all migrate backup restore clean help
+
+# ── 构建 ────────────────────────────────────────────────────────────────
+# DOCKER_BUILDKIT=0 不是可选项，是这个环境下唯一能成功的构建方式。
+# buildkit 拉基础镜像时会走 IPv6（2a03:2880:...:443），本机不通，报
+#   failed to fetch anonymous token: dial tcp [2a03:2880:...]:443: i/o timeout
+# 而 docker compose up 不检查构建结果，会照常用旧镜像启动 —— 表现为
+# 「改了代码没效果」，极难排查。旧 builder 用本地缓存，稳定。
+DOCKER_BUILDKIT ?= 0
+export DOCKER_BUILDKIT
 
 setup:
-	@echo "=== Installing backend dependencies ==="
+	@echo "=== 安装后端依赖 ==="
 	cd backend && pip install -r requirements.txt
-	@echo "=== Installing frontend dependencies ==="
+	@echo "=== 安装前端依赖 ==="
 	cd frontend && npm install
-	@echo "=== Setup complete ==="
+	@echo "=== 完成 ==="
 
 dev:
-	@echo "Starting backend..."
+	@echo "启动后端..."
 	cd backend && uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000 &
-	@echo "Starting frontend..."
+	@echo "启动前端..."
 	cd frontend && npm run dev
 
 build:
+	@echo "=== 构建镜像（DOCKER_BUILDKIT=$(DOCKER_BUILDKIT)）==="
 	docker compose build
 
 up:
+	@echo "=== 构建并启动（DOCKER_BUILDKIT=$(DOCKER_BUILDKIT)）==="
 	docker compose up -d --build
 	@echo ""
 	@echo "================================================"
@@ -31,7 +42,7 @@ up:
 	fi
 	@echo ""
 	@echo "  访问地址: http://localhost:3000"
-	@echo "  API 地址: http://localhost:8000/docs"
+	@echo "  API 文档: http://localhost:8000/docs"
 	@echo ""
 	@echo "  查看日志: docker compose logs -f backend"
 	@echo "  停止服务: make down"
@@ -40,9 +51,27 @@ up:
 down:
 	docker compose down
 
-test:
-	cd backend && python -m pytest -v
-	cd frontend && npm test
+# ── 测试 ────────────────────────────────────────────────────────────────
+# 全部是打真实服务的端到端脚本，需要对 127.0.0.1:8000 和 127.0.0.1:9090 可达。
+test: test-all
+
+test-all:
+	@bash scripts/test_all.sh
+
+test-smoke:
+	@python3 scripts/e2e_smoke.py
+
+test-engines:
+	@python3 scripts/test_engines.py $(ENGINES)
+
+test-reports:
+	@python3 scripts/test_reports.py
+
+test-scan-status:
+	@python3 scripts/verify_scan_status.py
+
+test-knowledge:
+	@python3 scripts/test_baseline_knowledge.py
 
 migrate:
 	cd backend && alembic revision --autogenerate -m "$(msg)"
@@ -58,3 +87,17 @@ clean:
 	docker compose down -v
 	rm -rf backend/__pycache__ backend/**/__pycache__
 	rm -rf frontend/node_modules frontend/dist
+
+help:
+	@echo "构建:"
+	@echo "  make build         构建镜像（自动 DOCKER_BUILDKIT=0）"
+	@echo "  make up            构建并启动，打印初始密码"
+	@echo "  make down          停止"
+	@echo ""
+	@echo "测试（都需要服务已启动）:"
+	@echo "  make test          全部"
+	@echo "  make test-smoke    冒烟 33 项（项目/漏洞/报告/移动端/越权/复测）"
+	@echo "  make test-engines  扫描引擎端到端（可指定 ENGINES=\"nmap httpx\"）"
+	@echo "  make test-reports  报告生成与四种格式导出"
+	@echo "  make test-scan-status  任务状态诚实性（成功/失败/超时/僵尸）"
+	@echo "  make test-knowledge    基线 + 知识库"

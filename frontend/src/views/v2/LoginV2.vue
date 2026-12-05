@@ -8,7 +8,7 @@
         <span style="color:var(--rs2-danger);">RED</span><span style="color:var(--rs2-text-secondary);">SCOPE</span>
       </div>
       <div style="text-align:center;font-size:10px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--rs2-text-muted);margin-top:8px;">
-        渗透测试一体化工作台
+        从资产测绘到报告交付
       </div>
       <el-form :model="form" @submit.prevent="login" style="margin-top: 32px;">
         <el-form-item>

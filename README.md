@@ -55,8 +55,14 @@ RUNNER_SECRET=$(openssl rand -hex 20)
 ALLOW_PUBLIC_REGISTRATION=false
 EOF
 
-docker compose up -d --build
+make up        # 等价于 DOCKER_BUILDKIT=0 docker compose up -d --build
 ```
+
+> **`DOCKER_BUILDKIT=0` 不是可选项。** 国内网络下 buildkit 拉基础镜像会走 IPv6
+> （`2a03:2880:...:443`）并超时，报 `failed to fetch anonymous token`。而
+> `docker compose up` **不检查构建结果**，会照常用上一次的旧镜像启动——表现就是
+> “代码改了没生效”，极难排查。Makefile 里已经把 `DOCKER_BUILDKIT=0` 固定下来，
+> 用 `make build` / `make up` 就不会踩到。若坚持手敲 compose，请自行加这个前缀。
 
 **拿初始密码**（只在首次启动、库里没有管理员时生成一次）：
 
@@ -67,6 +73,42 @@ cat data/init-password
 ```
 
 打开 **http://127.0.0.1:3000**，用 `admin` + 上面的密码登录，**登录后立即改密码**。
+
+### 扫描引擎与镜像
+
+11 个引擎插件自带镜像名，但**只有实际拉得到、跑得通的才算数**。当前实测：
+
+| 引擎 | 用途 | 镜像 | 实测 |
+|---|---|---|---|
+| nmap | 端口与服务识别 | `instrumentisto/nmap:7.95` | ✅ 10000 端口 36 秒 |
+| httpx | HTTP 探活与指纹 | `projectdiscovery/httpx:v1.6.9` | ✅ 识别 Server/技术栈 |
+| nuclei | 模板化漏洞扫描 | `projectdiscovery/nuclei:v3.3.8` | ✅ 7162 模板，检出私钥泄露 |
+| subfinder | 子域枚举 | `projectdiscovery/subfinder:v2.6.7` | ✅ 50 个资产 |
+| dirsearch | 目录与文件爆破 | `sec32/dirsearch:latest` | ✅ 检出 28 条 |
+| whatweb | Web 指纹 | `secsi/whatweb:latest` | ✅ |
+| wafw00f | WAF 识别 | `osodevops/wafw00f:latest` | ✅ |
+| fscan | 内网综合扫描 | `ayasechan/fscan:latest` | ✅ |
+| sqlmap | SQL 注入 | — | ❌ 镜像 manifest v1，containerd 2.1 不支持 |
+| afrog | 漏洞扫描 | — | ❌ ghcr 拉取被拒 |
+| ffuf | 目录爆破 | — | ❌ 镜像名失效 |
+
+后三个需要自建镜像或换可靠来源。**除 nmap 外都是个人维护的第三方镜像**，扫描器又要挂进目标网络，生产环境建议自己构建并锁版本。
+
+镜像白名单在 `docker-compose.yml` 的 `ALLOWED_IMAGES`——scan-runner 只肯执行名单内的仓库，这是防止有人借平台跑任意镜像。
+
+### 测试
+
+```bash
+make test              # 全部（需要服务已启动）
+make test-smoke        # 33 项冒烟
+make test-engines      # 扫描引擎端到端
+make test-reports      # 报告与四种格式导出
+make test-scan-status  # 任务状态诚实性（成功/失败/超时/僵尸）
+make test-knowledge    # 基线与知识库
+```
+
+`make test` 会先探测哪些扫描镜像在本机存在，缺镜像的引擎**明确跳过**而不是记成失败。
+
 
 ### 端口只绑本机
 
