@@ -148,8 +148,60 @@ async def create_credential(project_id: int, req: CredentialCreate, _=Depends(re
 
 @router.post("/credentials/{cred_id}/check-reuse")
 async def check_credential_reuse(project_id: int, cred_id: int, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
-    # TODO: actually test credential against assets
-    return {"status": "not_implemented", "message": "密码复用检测功能待集成"}
+    """检测同一口令在本项目内的复用情况。
+
+    复用是最直接的横向线索：一台机器上的口令出现在多台机器上，拿到一个
+    就等于拿到一串。原来这里是 TODO 直接返回 not_implemented，接口在、
+    功能没有 —— 用户点一下以为查过了。
+    """
+    from backend.utils.crypto import decrypt_value
+
+    target = await db.get(Credential, cred_id)
+    if not target or target.project_id != project_id:
+        raise HTTPException(404, "凭据不存在")
+
+    try:
+        secret = decrypt_value(target.secret_enc)
+    except Exception as e:
+        raise HTTPException(500, f"凭据解密失败: {e}")
+
+    result = await db.execute(
+        select(Credential).where(
+            Credential.project_id == project_id, Credential.id != cred_id
+        )
+    )
+    others = result.scalars().all()
+
+    matches = []
+    for o in others:
+        try:
+            if decrypt_value(o.secret_enc) != secret:
+                continue
+        except Exception:
+            continue  # 解不开的跳过，不因一条坏数据中断整体
+        matches.append({
+            "cred_id": o.id,
+            "username": o.username,
+            "host": o.source_host or o.domain or "",
+            "cred_type": o.cred_type,
+        })
+
+    hosts = sorted({m["host"] for m in matches if m["host"]})
+    target.reuse_count = len(matches)
+    target.reuse_hosts = hosts
+    await db.commit()
+
+    return {
+        "status": "ok",
+        "cred_id": cred_id,
+        "reuse_count": len(matches),
+        "reuse_hosts": hosts,
+        "matches": matches,
+        "advice": (
+            f"同一口令出现在 {len(hosts)} 台主机上，可作为横向移动的优先尝试项"
+            if matches else "本项目内未发现相同口令"
+        ),
+    }
 
 
 # ─── Compromised Hosts ────────────────────────────────────
