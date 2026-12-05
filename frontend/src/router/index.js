@@ -38,6 +38,7 @@ const routes = [
   // 系统
   { path: '/plugins', name: 'Plugins', component: () => import('../views/Plugins.vue'), meta: { title: '工具管理' } },
   { path: '/baseline', name: 'Baseline', component: () => import('../views/Baseline.vue'), meta: { title: '基线合规' } },
+  { path: '/labs', name: 'Labs', component: () => import('../views/Labs.vue'), meta: { title: '靶场自检' } },
   { path: '/users', redirect: '/settings' },
   { path: '/tenants', redirect: '/settings' },
   { path: '/settings', name: 'Settings', component: () => import('../views/Settings.vue'), meta: { title: '系统管理' } },
@@ -76,6 +77,7 @@ const routes = [
       { path: 'knowledge', name: 'KnowledgeV2', component: () => import('../views/Knowledge.vue'), meta: { title: 'INTEL' } },
       { path: 'plugins', name: 'PluginsV2', component: () => import('../views/Plugins.vue'), meta: { title: 'ENGINES' } },
       { path: 'settings', name: 'SettingsV2', component: () => import('../views/Settings.vue'), meta: { title: 'SETTINGS' } },
+      { path: 'labs', name: 'LabsV2', component: () => import('../views/Labs.vue'), meta: { title: 'LABS' } },
     ]
   },
   { path: '/v2/dashboard', redirect: '/v2' },

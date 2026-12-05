@@ -60,6 +60,14 @@ class EngineOrchestrator:
                     _seen.add(_s)
                     targets.append(_s)
 
+        # nuclei 的模板集按协议选：HTTP 目标跑 http 模板，其余（Redis/MySQL
+        # 这类裸 TCP 服务）必须跑 network 模板。两者混在一起指定会导致
+        # network 模板一条都不执行。
+        if plugin.name == "nuclei":
+            _first = next((t for t in targets if t), "")
+            _is_http = _first.startswith(("http://", "https://"))
+            params.setdefault("template_set", "http" if _is_http else "network")
+
         # 需要目标文件的插件：模板里是 {target_file}，runner 会在共享卷里
         # 生成 /scan_output/<job_id>/targets.txt，这里先写成 /output/targets.txt，
         # runner 会把 /output 前缀重写到该 job 的目录。

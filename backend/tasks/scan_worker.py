@@ -57,7 +57,17 @@ def _build_params(target: str, engine_name: str) -> dict:
         if port:
             params["ports"] = port
     elif engine_name in WEB_ENGINES:
-        if not has_scheme:
+        # 只有「看起来是 Web 服务」的端口才补 http://。
+        # Redis(6379/6380)、MySQL(3306) 这类裸 TCP 服务如果被补上 scheme，
+        # 工具会把它当成一个「返回乱码的 HTTP 服务」，永远匹配不到任何模板
+        # —— 靶场自检一直 0 检出就是这么来的。
+        WEB_PORTS = {
+            80, 443, 8000, 8008, 8080, 8081, 8088, 8443, 8888,
+            3000, 5000, 9000, 9200, 11434,
+        }
+        _port_num = int(port) if port and str(port).isdigit() else None
+        _looks_web = _port_num is None or _port_num in WEB_PORTS
+        if not has_scheme and _looks_web:
             url = f"http://{target}"
             params["target"] = url
             params["url"] = url

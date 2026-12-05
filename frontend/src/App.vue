@@ -36,6 +36,9 @@
         <router-link to="/baseline" class="nav-item" active-class="active">
           <el-icon><CircleCheck /></el-icon> 基线合规
         </router-link>
+        <router-link to="/labs" class="nav-item" active-class="active">
+          <el-icon><Grid /></el-icon> 靶场自检
+        </router-link>
 
         <div class="nav-section">系统</div>
         <router-link to="/workflow" class="nav-item" active-class="active">

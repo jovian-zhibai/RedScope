@@ -34,6 +34,15 @@ class Lab:
     severity: str = "high"
     cve: str | None = None
     tags: list[str] = field(default_factory=list)
+    # 有些官方镜像的 entrypoint 需要降权（setpriv/su-exec），cap_drop=ALL 会
+    # 把 SETUID/SETGID 一起干掉，表现是容器起来就 exit 127
+    # （日志：setpriv: setresuid failed: Operation not permitted）。
+    caps: list[str] = field(default_factory=list)
+    # 需要改默认命令时用（例如 redis 换端口）
+    cmd: list[str] | None = None
+    # 服务协议：http 用 http://host:port 作目标，tcp 直接给 host:port。
+    # 原来一律套 http://，导致 Redis 靶场被当网页扫，永远 0 检出。
+    protocol: str = "http"
 
     def to_dict(self) -> dict:
         return {
@@ -42,6 +51,7 @@ class Lab:
             "ports": self.ports, "expected_engine": self.expected_engine,
             "expected_finding": self.expected_finding,
             "severity": self.severity, "cve": self.cve, "tags": self.tags,
+            "caps": self.caps, "cmd": self.cmd, "protocol": self.protocol,
         }
 
 
@@ -64,11 +74,16 @@ LABS: dict[str, Lab] = {
         description="无密码 Redis，公网端口直连即可读写。nmap 能识别服务，"
                     "nuclei 的 redis 模板组应当命中未授权。",
         image="redis:7-alpine",
-        ports=[6379],
+        # 6379 被 RedScope 自己的 redis 占用（compose 里映射了
+        # 127.0.0.1:6379:6379），靶场用 6380，避免 bind: Address in use
+        ports=[6380],
         expected_engine="nuclei",
         expected_finding="redis unauth",
         severity="critical",
         tags=["unauth", "database"],
+        caps=["SETUID", "SETGID", "CHOWN", "DAC_OVERRIDE"],
+        cmd=["redis-server", "--port", "6380"],
+        protocol="tcp",
     ),
     "weak-basic-auth": Lab(
         name="weak-basic-auth",
@@ -143,29 +158,40 @@ def start_lab(client, lab_name: str) -> dict:
     container = client.containers.run(
         image=lab.image,
         name=cname,
+        command=lab.cmd,
         detach=True,
         network_mode="host",
         mem_limit="256m",
         cpu_count=1,
         # 靶场是故意有洞的，绝不能让它拿到宿主机能力
         cap_drop=["ALL"],
+        # 只放开该靶场声明需要的能力，其余照旧全禁
+        cap_add=list(lab.caps) if lab.caps else None,
         read_only=False,
         auto_remove=False,
         labels={"redscope.lab": lab_name},
     )
 
-    # 等端口真正可连（最多 20 秒），否则调用方立刻扫描会连不上
+    # 等端口真正可连（最多 20 秒），否则调用方立刻扫描会连不上。
+    # 注意用 host.docker.internal 而不是 127.0.0.1：scan-runner 自己在 compose
+    # 网络里，它的 127.0.0.1 是容器自身；靶场是用 network_mode=host 起的，
+    # 端口暴露在宿主机上。用 127.0.0.1 会永远探测失败（明明起来了却报
+    # started_not_ready）。
     import socket
-    deadline = time.time() + 20
+    probe_hosts = ["host.docker.internal", "127.0.0.1"]
+    deadline = time.time() + 25
     ready_port = None
     while time.time() < deadline:
-        for p in lab.ports:
-            try:
-                with socket.create_connection(("127.0.0.1", p), timeout=1):
-                    ready_port = p
-                    break
-            except OSError:
-                continue
+        for ph in probe_hosts:
+            for port in lab.ports:
+                try:
+                    with socket.create_connection((ph, port), timeout=1.5):
+                        ready_port = port
+                        break
+                except OSError:
+                    continue
+            if ready_port:
+                break
         if ready_port:
             break
         time.sleep(0.5)

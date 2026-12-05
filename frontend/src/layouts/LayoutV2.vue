@@ -73,6 +73,10 @@
           <el-icon><SetUp /></el-icon>
           <span class="v2-nav-text">工具引擎</span>
         </router-link>
+        <router-link to="/v2/labs" class="v2-nav-item">
+          <el-icon><Grid /></el-icon>
+          <span class="v2-nav-text">靶场自检</span>
+        </router-link>
 
         <div class="v2-nav-label">系统</div>
         <router-link to="/v2/settings" class="v2-nav-item">

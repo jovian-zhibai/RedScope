@@ -28,7 +28,11 @@ plugin:
       required: false
       description: "额外参数"
 
-  command: "nuclei -u {target} -severity {severity} -tags {tags} {extra_args} -jsonl -o /output/result.jsonl"
+# 模板集必须按目标协议分开指定：实测 -t <整个目录> 或同时给 http+network
+  # 都不会执行 network 模板（Redis/MySQL 这类服务永远 0 命中），只有单独
+  # -t /root/nuclei-templates/network 才命中。由编排层按 target 决定
+  # template_set（http / network）。
+  command: "nuclei -u {target} -severity {severity} -tags {tags} {extra_args} -jsonl -o /output/result.jsonl -t /root/nuclei-templates/{template_set}"
 
   output:
     format: jsonl

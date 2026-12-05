@@ -98,7 +98,18 @@ async def verify_lab(lab_name: str, req: VerifyRequest, _=Depends(get_current_us
 
     lab_engine = req.engine or up.get("expected_engine") or "nuclei"
     port = (up.get("ports") or [None])[0]
-    target = f"http://127.0.0.1:{port}" if port else "127.0.0.1"
+
+    # 目标格式必须匹配服务协议：Redis 是 TCP，套 http:// 就变成访问一个
+    # 「会返回乱码的 HTTP 服务」，nuclei 一条都匹配不到。
+    from backend.core.labs import LABS as _LABS
+    _lab = _LABS.get(lab_name)
+    protocol = getattr(_lab, "protocol", "http") if _lab else "http"
+    if not port:
+        target = "127.0.0.1"
+    elif protocol == "http":
+        target = f"http://127.0.0.1:{port}"
+    else:
+        target = f"127.0.0.1:{port}"
 
     project_id = None
     try:
