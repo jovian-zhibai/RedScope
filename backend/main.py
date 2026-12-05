@@ -14,7 +14,7 @@ from backend.api import (
     auth, projects, scope, assets, scanning, findings, knowledge, plugins,
     reports, operational, terminal, manual_testing, baseline,
     wiring, sessions, tools, ai_scan, cicd_audit, log_analysis, api_logic, tls_probe, mobile_scan,
-    scan_ingest,
+    scan_ingest, alert_triage,
 )
 
 
@@ -83,6 +83,7 @@ app.include_router(log_analysis.router, prefix="/api/v1/tools", tags=["日志分
 app.include_router(api_logic.router, prefix="/api/v1/tools", tags=["API 业务逻辑"])
 app.include_router(tls_probe.router, prefix="/api/v1/tools", tags=["TLS 国密"])
 app.include_router(mobile_scan.router, prefix="/api/v1/tools", tags=["移动应用"])
+app.include_router(alert_triage.router, prefix="/api/v1/tools", tags=["告警分析"])
 
 
 @app.get("/api/v1/health")

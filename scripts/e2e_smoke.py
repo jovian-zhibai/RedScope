@@ -172,6 +172,29 @@ def main():
     }, token=TOKEN)
     step("追加证据", code == 200 and b.get("count") == 1)
 
+    # 告警分析：高危信号要进"必须核查"，监控/漏扫要进"疑似误报"
+    alert_csv = (
+        "时间,源IP,目的IP,规则名称,级别,详情\n"
+        "2026-12-05 10:01:02,203.0.113.9,10.0.0.5,SQL注入攻击,高危,/?id=1 union select 1,2,3\n"
+        "2026-12-05 10:01:05,203.0.113.9,10.0.0.5,WebShell通信,严重,/upload/shell.php?cmd=id\n"
+        "2026-12-05 10:02:11,198.51.100.7,10.0.0.5,暴力破解,中危,POST /api/login\n"
+        "2026-12-05 10:02:15,198.51.100.7,10.0.0.5,暴力破解,中危,POST /api/login\n"
+        "2026-12-05 10:03:00,192.0.2.50,10.0.0.5,疑似扫描,低危,UptimeRobot 健康检查\n"
+        "2026-12-05 10:04:00,192.0.2.51,10.0.0.5,疑似扫描,低危,内网漏扫任务 nmap 探测\n"
+    )
+    code, b = call("POST", "/tools/alert/triage", {"content": alert_csv, "format": "csv"}, token=TOKEN)
+    mc = [x["rule"] for x in b.get("must_check", [])]
+    fp = [x["rule"] for x in b.get("likely_false_positive", [])]
+    ok = (code == 200 and b.get("rows") == 6
+          and any("WebShell" in r for r in mc)
+          and any("SQL" in r for r in mc)
+          and any("扫描" in r for r in fp))
+    step("告警分析", ok, f"必须核查 {mc[:3]} / 疑似误报 {fp[:2]}")
+
+    code, b = call("POST", "/tools/alert/triage",
+                   {"content": "colA,colB\n1,2\n", "format": "csv"}, token=TOKEN)
+    step("告警分析(列名识别)", code == 200 and bool(b.get("error")), str(b.get("error"))[:40])
+
     # 工具结果入库：AI 暴露面 → 漏洞，重复导入要跳过
     fake_ai = {"items": [{
         "host": "10.0.0.5", "port": 11434, "service": "Ollama", "level": "critical",

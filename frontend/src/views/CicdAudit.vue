@@ -31,6 +31,7 @@
     <div v-if="result" class="card" style="padding: 20px; margin-top: 16px">
       <div class="summary">
         <span>发现 <b>{{ result.total }}</b> 个问题</span>
+        <ImportToProject source="cicd" :payload="result" style="margin-left: 12px" />
         <el-tag v-if="result.by_level.critical" type="danger" effect="dark">严重 {{ result.by_level.critical }}</el-tag>
         <el-tag v-if="result.by_level.high" type="warning">高危 {{ result.by_level.high }}</el-tag>
         <el-tag v-if="result.by_level.medium" type="info">中危 {{ result.by_level.medium }}</el-tag>
@@ -67,6 +68,7 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import ImportToProject from '../components/ImportToProject.vue'
 
 const fileName = ref('.github/workflows/ci.yml')
 const yamlText = ref('')

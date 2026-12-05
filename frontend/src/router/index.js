@@ -23,6 +23,7 @@ const routes = [
   { path: '/testing', redirect: '/projects' },
 
   { path: '/shell', name: 'ShellGenerator', component: () => import('../views/ShellGenerator.vue'), meta: { title: '反弹 Shell' } },
+  { path: '/alert-triage', name: 'AlertTriage', component: () => import('../views/AlertTriage.vue'), meta: { title: '告警分析' } },
   { path: '/mobile-scan', name: 'MobileScan', component: () => import('../views/MobileScan.vue'), meta: { title: '移动应用' } },
   { path: '/api-diff', name: 'ApiDiff', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API 越权' } },
   { path: '/log-analysis', name: 'LogAnalysis', component: () => import('../views/LogAnalysis.vue'), meta: { title: '日志分析' } },
@@ -63,6 +64,7 @@ const routes = [
       { path: 'vulns', name: 'VulnsV2', component: () => import('../views/VulnsGlobal.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'assets', name: 'AssetsV2', component: () => import('../views/AssetsGlobal.vue'), meta: { title: 'ASSETS' } },
       { path: 'ai', name: 'AIV2', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI ASSISTANT' } },
+      { path: 'alert-triage', name: 'AlertTriageV2', component: () => import('../views/AlertTriage.vue'), meta: { title: 'ALERT TRIAGE' } },
       { path: 'mobile-scan', name: 'MobileScanV2', component: () => import('../views/MobileScan.vue'), meta: { title: 'MOBILE' } },
       { path: 'api-diff', name: 'ApiDiffV2', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API DIFF' } },
       { path: 'log-analysis', name: 'LogAnalysisV2', component: () => import('../views/LogAnalysis.vue'), meta: { title: 'LOG ANALYSIS' } },

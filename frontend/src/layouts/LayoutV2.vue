@@ -35,6 +35,10 @@
           <el-icon><Connection /></el-icon>
           <span class="v2-nav-text">API 越权</span>
         </router-link>
+        <router-link to="/v2/alert-triage" class="v2-nav-item">
+          <el-icon><Bell /></el-icon>
+          <span class="v2-nav-text">告警分析</span>
+        </router-link>
         <router-link to="/v2/log-analysis" class="v2-nav-item">
           <el-icon><Document /></el-icon>
           <span class="v2-nav-text">日志分析</span>
