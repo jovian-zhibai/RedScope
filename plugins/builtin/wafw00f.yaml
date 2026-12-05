@@ -6,7 +6,7 @@ plugin:
   category: recon
 
   docker:
-    image: "ekultek/wafw00f:latest"
+    image: "osodevops/wafw00f:latest"
 
   inputs:
     - name: target

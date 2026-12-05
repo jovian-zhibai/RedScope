@@ -7,7 +7,7 @@ plugin:
   language: Python
 
   docker:
-    image: "cyal1/dirsearch:latest"
+    image: "sec32/dirsearch:latest"
 
   inputs:
     - name: url
@@ -23,7 +23,8 @@ plugin:
       type: string
       required: false
 
-  command: "dirsearch -u {url} -e {extensions} {extra_args} --format=json -o /output/result.json"
+  # 镜像里没有 dirsearch 命令，只有脚本本体（v0.4.3）
+  command: "python3 /home/dirsearch/dirsearch.py -u {url} -e {extensions} {extra_args} --format=json -o /output/result.json"
 
   output:
     format: json

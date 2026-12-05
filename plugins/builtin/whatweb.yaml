@@ -6,7 +6,7 @@ plugin:
   category: recon
 
   docker:
-    image: "lnxbil/whatweb:latest"
+    image: "secsi/whatweb:latest"
 
   inputs:
     - name: target
