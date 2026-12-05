@@ -246,7 +246,10 @@ async def create_job(req: JobRequest, request: Request):
                     cap_drop=["ALL"],
                     # nmap -sS / fscan 要发原始包，没有 NET_RAW 会静默卡住（不报错、无输出）
                     cap_add=["NET_RAW"],
-                    tmpfs={"/tmp": "", "/root/.config": "", "/root/.local": "", "/home": ""},
+                    # 只盖 /root 下的可写点：/home 不能盖，dirsearch 这类镜像
+                    # 把工具本体放在 /home/dirsearch/，盖掉后脚本就"消失"了
+                    # （报错 python3: can't open file '/home/dirsearch/dirsearch.py'）。
+                    tmpfs={"/tmp": "", "/root/.config": "", "/root/.local": ""},
                     volumes=volumes,
                     auto_remove=False,
                 )

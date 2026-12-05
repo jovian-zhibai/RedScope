@@ -24,7 +24,9 @@ plugin:
       required: false
 
   # 镜像里没有 dirsearch 命令，只有脚本本体（v0.4.3）
-  command: "python3 /home/dirsearch/dirsearch.py -u {url} -e {extensions} {extra_args} --format=json -o /output/result.json"
+  # v0.4.3 的参数是 -O/--output-formats 和 -o/--output-file，
+  # 旧的 --format=json 会直接报 no such option: --format
+  command: "python3 /home/dirsearch/dirsearch.py -u {url} -e {extensions} -O json -o /output/result.json {extra_args}"
 
   output:
     format: json

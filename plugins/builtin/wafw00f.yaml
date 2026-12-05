@@ -14,7 +14,9 @@ plugin:
       required: true
       description: "目标 URL"
 
-  command: "wafw00f {target} -o /output/result.json -f json"
+  # wafw00f v2.0.0 已移除 -f 参数（报 no such option: -f），
+  # 输出格式按 -o 的扩展名自动判断
+  command: "wafw00f {target} -o /output/result.json"
 
   output:
     format: json

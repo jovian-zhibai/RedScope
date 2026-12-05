@@ -61,6 +61,20 @@ def run_one(engine):
     if "id" not in proj:
         return {"engine": engine, "status": "SETUP_FAIL", "detail": str(proj)[:120]}
     pid = proj["id"]
+
+    # 实战模式下没有白名单会被正确地拦下来（"部分目标不在授权范围内"），
+    # 这不是 bug 而是安全设计 —— 测试前先补一条 include 规则。
+    if mode == "domain":
+        call("POST", f"/projects/{pid}/scope", {
+            "rule_type": "include", "target_type": "domain",
+            "target_value": target, "description": "测试授权",
+        })
+    else:
+        call("POST", f"/projects/{pid}/scope", {
+            "rule_type": "include", "target_type": "ip",
+            "target_value": target.replace("http://", "").split(":")[0], "description": "测试授权",
+        })
+
     code, scan = call("POST", f"/projects/{pid}/scans", {
         "task_name": f"{engine} 实测", "scan_strategy": "quick",
         "engines": [engine], "targets": [target],
