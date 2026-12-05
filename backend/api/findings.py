@@ -147,6 +147,70 @@ async def get_finding(project_id: int, finding_id: int, _=Depends(require_projec
     }
 
 
+@router.post("/{finding_id}/evidence")
+async def append_evidence(
+    project_id: int, finding_id: int,
+    req: dict,
+    _=Depends(require_project), db: AsyncSession = Depends(get_db),
+):
+    """给漏洞追加一条取证记录。
+
+    存进 findings.evidence（JSONB），结构是 {"items": [...]}。
+    每条记录建议包含：type / request / response / curl / note / ts。
+    这里不做 HTTP 请求转发——复现由测试者在自己的终端执行，避免把平台变成 SSRF 跳板。
+    """
+    from datetime import datetime
+    finding = await db.get(Finding, finding_id)
+    if not finding or finding.project_id != project_id:
+        raise HTTPException(404, "漏洞不存在")
+
+    ev = finding.evidence or {}
+    if not isinstance(ev, dict):
+        ev = {}
+    items = ev.get("items") or []
+    if not isinstance(items, list):
+        items = []
+
+    record = {
+        "type": req.get("type", "note"),
+        "curl": req.get("curl", ""),
+        "request": req.get("request"),
+        "response": req.get("response"),
+        "note": req.get("note", ""),
+        "screenshot_id": req.get("screenshot_id"),
+        "ts": datetime.now().isoformat(timespec="seconds"),
+    }
+    items.append(record)
+    ev["items"] = items
+    finding.evidence = ev
+    # 标记 JSONB 变更（SQLAlchemy 对可变类型需要显式赋值）
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(finding, "evidence")
+    await db.flush()
+    return {"status": "ok", "count": len(items), "index": len(items) - 1}
+
+
+@router.delete("/{finding_id}/evidence/{index}")
+async def delete_evidence(
+    project_id: int, finding_id: int, index: int,
+    _=Depends(require_project), db: AsyncSession = Depends(get_db),
+):
+    finding = await db.get(Finding, finding_id)
+    if not finding or finding.project_id != project_id:
+        raise HTTPException(404, "漏洞不存在")
+    ev = finding.evidence or {}
+    items = (ev.get("items") or []) if isinstance(ev, dict) else []
+    if index < 0 or index >= len(items):
+        raise HTTPException(400, "索引越界")
+    items.pop(index)
+    ev["items"] = items
+    finding.evidence = ev
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(finding, "evidence")
+    await db.flush()
+    return {"status": "ok", "count": len(items)}
+
+
 @router.delete("/{finding_id}")
 async def delete_finding(project_id: int, finding_id: int, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
     from datetime import datetime
