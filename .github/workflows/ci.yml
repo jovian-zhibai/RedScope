@@ -54,6 +54,10 @@ jobs:
     name: 全栈冒烟
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # CI 里管理员密码必须是已知值：容器内 /app/data 的属主不一定可写，
+      # 从 init-password 文件读密码在 CI 上不可靠。生产部署不设这个变量，走随机生成。
+      CI_ADMIN_PW: ci-smoke-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -66,6 +70,7 @@ jobs:
           SECRET_KEY=$(openssl rand -hex 32)
           RUNNER_SECRET=$(openssl rand -hex 20)
           ALLOW_PUBLIC_REGISTRATION=false
+          ADMIN_INITIAL_PASSWORD=${CI_ADMIN_PW}
           EOF
 
       - name: 构建镜像
@@ -101,6 +106,8 @@ jobs:
           echo "::error::frontend 未就绪"; docker compose logs --tail 50 frontend; exit 1
 
       - name: 冒烟测试
+        env:
+          RS_ADMIN_PASSWORD: ${{ env.CI_ADMIN_PW }}
         run: python3 scripts/e2e_smoke.py
 
       - name: 失败时导出日志
