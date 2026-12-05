@@ -10,6 +10,7 @@ const routes = [
   { path: '/projects/:id/scanning', name: 'Scanning', component: () => import('../views/Scanning.vue'), meta: { title: '扫描任务' } },
   { path: '/projects/:id/findings', name: 'Findings', component: () => import('../views/Findings.vue'), meta: { title: '漏洞管理' } },
   { path: '/projects/:id/operations', name: 'Operations', component: () => import('../views/Operations.vue'), meta: { title: '作战管理' } },
+  { path: '/projects/:id/attack-chain', name: 'AttackChain', component: () => import('../views/AttackChain.vue'), meta: { title: '攻击链' } },
   { path: '/projects/:id/testing', name: 'ManualTesting', component: () => import('../views/ManualTesting.vue'), meta: { title: '手工测试' } },
   { path: '/projects/:id/llm-test', name: 'LLMTest', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM安全测试' } },
 
@@ -58,6 +59,7 @@ const routes = [
       { path: 'projects/:id/scanning', name: 'ScanningDetailV2', component: () => import('../views/Scanning.vue'), meta: { title: 'SCAN OPERATIONS' } },
       { path: 'projects/:id/findings', name: 'FindingsDetailV2', component: () => import('../views/Findings.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'projects/:id/operations', name: 'OperationsDetailV2', component: () => import('../views/Operations.vue'), meta: { title: 'OPERATIONS' } },
+      { path: 'projects/:id/attack-chain', name: 'AttackChainV2', component: () => import('../views/AttackChain.vue'), meta: { title: 'ATTACK CHAIN' } },
       { path: 'projects/:id/testing', name: 'TestingDetailV2', component: () => import('../views/ManualTesting.vue'), meta: { title: 'MANUAL TESTING' } },
       { path: 'projects/:id/llm-test', name: 'LLMTestDetailV2', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM SECURITY' } },
       { path: 'scanning', name: 'ScanningV2', component: () => import('../views/ScansGlobal.vue'), meta: { title: 'SCAN OPERATIONS' } },
@@ -76,6 +78,7 @@ const routes = [
       { path: 'settings', name: 'SettingsV2', component: () => import('../views/Settings.vue'), meta: { title: 'SETTINGS' } },
     ]
   },
+  { path: '/v2/dashboard', redirect: '/v2' },
   { path: '/v2/login', name: 'LoginV2', component: () => import('../views/v2/LoginV2.vue'), meta: { title: '登录', noAuth: true, noLayout: true } },
 ]
 

@@ -81,6 +81,10 @@
         </div>
       </el-tab-pane>
 
+      <el-tab-pane label="攻击链" name="attack-chain">
+        <AttackChain />
+      </el-tab-pane>
+
       <el-tab-pane label="漏洞" name="findings">
         <div style="display: flex; gap: 8px; margin-bottom: 16px;">
           <el-button type="primary" size="small" @click="$router.push(p(`/projects/${project.id}/findings`))">漏洞列表 →</el-button>
@@ -337,6 +341,7 @@
 </template>
 
 <script setup>
+import AttackChain from './AttackChain.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'

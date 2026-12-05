@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.database import get_db
 from backend.core.rbac import require_project
 from backend.models.finding import Finding
+from backend.models.asset import Asset
 import logging
 
 logger = logging.getLogger(__name__)
@@ -16,6 +17,9 @@ router = APIRouter()
 
 class FindingCreate(BaseModel):
     asset_id: int | None = None
+    # 手动录入时通常只知道「打的是哪台机器」，不知道 asset_id。
+    # 给了 target 就按 host 自动关联，否则攻击链无法把漏洞连到立足点。
+    target: str | None = None
     title: str
     vuln_type: str | None = None
     severity: str = "medium"
@@ -65,9 +69,28 @@ async def list_findings(
 
 @router.post("")
 async def create_finding(project_id: int, req: FindingCreate, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
+    asset_id = req.asset_id
+    if not asset_id and req.target:
+        # 从 "http://1.2.3.4:80/path" / "1.2.3.4:22" / "1.2.3.4" 里取 host
+        raw = str(req.target).strip()
+        if "://" in raw:
+            raw = raw.split("://", 1)[1]
+        host = raw.split("/", 1)[0].split(":", 1)[0].strip()
+        if host:
+            matched = await db.execute(
+                select(Asset).where(
+                    Asset.project_id == project_id,
+                    Asset.host == host,
+                    Asset.deleted_at == None,
+                ).limit(1)
+            )
+            hit = matched.scalars().first()
+            if hit:
+                asset_id = hit.id
+
     finding = Finding(
         project_id=project_id,
-        asset_id=req.asset_id,
+        asset_id=asset_id,
         title=req.title,
         vuln_type=req.vuln_type,
         severity=req.severity,

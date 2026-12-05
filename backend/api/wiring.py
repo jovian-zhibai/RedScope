@@ -656,21 +656,6 @@ async def ai_attack_path(project_id: int, _=Depends(require_project), db: AsyncS
     from backend.models.asset import Asset
     from backend.models.operational import CompromisedHost
 
-    findings_result = await db.execute(
-        select(Finding).where(Finding.project_id == project_id, Finding.deleted_at == None)
-        .order_by(Finding.severity).limit(30)
-    )
-    findings = [{"title": f.title, "severity": f.severity, "vuln_type": f.vuln_type,
-                 "asset_id": f.asset_id, "fix_status": f.fix_status}
-                for f in findings_result.scalars().all()]
-
-    hosts_result = await db.execute(
-        select(CompromisedHost).where(CompromisedHost.project_id == project_id)
-    )
-    hosts = [{"ip": h.ip, "hostname": h.hostname, "access_level": h.access_level,
-              "shell_type": h.shell_type, "status": h.status}
-             for h in hosts_result.scalars().all()]
-
     assets_result = await db.execute(
         select(Asset).where(Asset.project_id == project_id, Asset.deleted_at == None).limit(20)
     )
@@ -760,36 +745,109 @@ async def ai_natural_language_query(req: AIChatRequest, request: Request, db: As
 
 @router.post("/projects/{project_id}/ai/build-attack-chain")
 async def ai_build_attack_chain(project_id: int, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
-    from backend.ai.assistant import infer_attack_path
-    from backend.models.finding import Finding, AttackChain, AttackChainStep
-    from backend.models.asset import Asset
-    from backend.models.operational import CompromisedHost
+    """推导攻击链，返回可直接渲染的图数据。
 
+    原实现整个交给 LLM，没配 API Key 就返回「AI 助手未配置」，还照样写一条
+    AttackChain 记录。现在改成规则引擎：有数据就有图，没有数据就明说没有，
+    不再产生「看起来跑过了」的空记录。
+    """
+    from backend.core.attack_chain import build_attack_chain, render_text
+    from backend.models.finding import Finding, AttackChain
+    from backend.models.asset import Asset
+    from backend.models.operational import CompromisedHost, Credential
+
+    # ── 资产（先查，findings 要用它补 target）
+    assets_result = await db.execute(
+        select(Asset).where(Asset.project_id == project_id, Asset.deleted_at == None).limit(50)
+    )
+    asset_rows = assets_result.scalars().all()
+    assets = [
+        {"host": a.host, "port": a.port, "server": a.server, "application": a.application}
+        for a in asset_rows
+    ]
+    # Finding 表没有 target 列，攻击链需要「漏洞落在哪台机器」才能连到立足点。
+    # 用 asset_id 反查 host:port 补上，否则「突破口 → 立足点」永远连不出来。
+    asset_label = {}
+    for a in asset_rows:
+        asset_label[a.id] = f"{a.host}:{a.port}" if a.port else (a.host or "")
+
+    # ── 漏洞
     findings_result = await db.execute(
         select(Finding).where(Finding.project_id == project_id, Finding.deleted_at == None)
-        .order_by(Finding.severity).limit(30)
+        .order_by(Finding.severity).limit(50)
     )
-    findings = [{"id": f.id, "title": f.title, "severity": f.severity, "vuln_type": f.vuln_type, "asset_id": f.asset_id}
-                for f in findings_result.scalars().all()]
+    findings = [
+        {"id": f.id, "title": f.title, "severity": f.severity,
+         "vuln_type": f.vuln_type, "asset_id": f.asset_id,
+         "description": f.description,
+         "target": asset_label.get(f.asset_id) or ""}
+        for f in findings_result.scalars().all()
+    ]
 
-    hosts_result = await db.execute(select(CompromisedHost).where(CompromisedHost.project_id == project_id))
-    hosts = [{"ip": h.ip, "hostname": h.hostname, "access_level": h.access_level} for h in hosts_result.scalars().all()]
+    hosts_result = await db.execute(
+        select(CompromisedHost).where(CompromisedHost.project_id == project_id)
+    )
+    hosts = [{"ip": h.ip, "hostname": h.hostname, "access_level": h.access_level,
+              "shell_type": h.shell_type, "status": h.status}
+             for h in hosts_result.scalars().all()]
 
-    assets_result = await db.execute(select(Asset).where(Asset.project_id == project_id, Asset.deleted_at == None).limit(20))
-    assets = [{"host": a.host, "port": a.port, "server": a.server, "application": a.application} for a in assets_result.scalars().all()]
+    creds_result = await db.execute(
+        select(Credential).where(Credential.project_id == project_id)
+    )
+    credentials = [
+        {"id": c.id, "username": c.username, "reuse_count": c.reuse_count,
+         "reuse_hosts": c.reuse_hosts}
+        for c in creds_result.scalars().all()
+    ]
 
-    path_text = await infer_attack_path(findings, hosts, assets)
+    chain = build_attack_chain(findings, assets, hosts, credentials)
 
-    chain = AttackChain(
+    # 没有可推导内容时不写记录：空记录会让人以为「跑过了」
+    if not chain["nodes"]:
+        return {
+            "chain_id": None,
+            "graph": chain,
+            "attack_path": chain["summary"],
+            "created": False,
+        }
+
+    text = render_text(chain)
+    record = AttackChain(
         project_id=project_id,
-        chain_name=f"AI 推导攻击链 - {datetime.now().strftime('%m/%d %H:%M')}",
-        description=path_text,
-        combined_severity="critical" if any(f["severity"] == "critical" for f in findings) else "high",
+        chain_name=f"攻击链推导 - {datetime.now().strftime('%m/%d %H:%M')}",
+        description=text[:4000],
+        combined_severity=chain["combined_severity"],
     )
-    db.add(chain)
+    db.add(record)
     await db.flush()
+    chain_id = record.id
 
-    return {"chain_id": chain.id, "attack_path": path_text}
+    return {
+        "chain_id": chain_id,
+        "graph": chain,
+        "attack_path": text,
+        "created": True,
+    }
+
+
+@router.get("/projects/{project_id}/attack-chains")
+async def list_attack_chains(project_id: int, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
+    """列出已保存的攻击链（此前只能建、不能查）。"""
+    from backend.models.finding import AttackChain
+
+    result = await db.execute(
+        select(AttackChain).where(AttackChain.project_id == project_id)
+        .order_by(AttackChain.created_at.desc()).limit(20)
+    )
+    return {"items": [
+        {
+            "id": c.id, "chain_name": c.chain_name,
+            "combined_severity": c.combined_severity,
+            "description": c.description,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        }
+        for c in result.scalars().all()
+    ]}
 
 
 # ─── AI Repair Roadmap ──────────────────────────────────
