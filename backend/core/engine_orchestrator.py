@@ -47,13 +47,18 @@ class EngineOrchestrator:
                     return EngineResult(plugin.name, False, error=f"输入校验失败: {e}")
 
         # 收集目标列表：需要目标文件的插件由 runner 在共享卷里生成 targets.txt
+        # 去重：同一目标在 targets/target/url 里可能各存一份，
+        # 重复写进 targets.txt 会让工具把同一目标扫多遍。
         targets: list[str] = []
+        _seen: set[str] = set()
         for _k in ("targets", "target", "url", "domain"):
             _v = params.get(_k)
-            if isinstance(_v, list):
-                targets.extend(str(x) for x in _v)
-            elif _v:
-                targets.append(str(_v))
+            _vals = _v if isinstance(_v, list) else ([_v] if _v else [])
+            for _item in _vals:
+                _s = str(_item).strip()
+                if _s and _s not in _seen:
+                    _seen.add(_s)
+                    targets.append(_s)
 
         # 需要目标文件的插件：模板里是 {target_file}，runner 会在共享卷里
         # 生成 /scan_output/<job_id>/targets.txt，这里先写成 /output/targets.txt，

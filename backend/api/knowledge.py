@@ -18,15 +18,28 @@ class VulnSearch(BaseModel):
 @router.get("")
 async def search_knowledge(
     keyword: str | None = None,
+    q: str | None = None,
     vendor: str | None = None,
     severity: str | None = None,
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
+    # q 是别名：搜索框习惯用 ?q=，原来只认 keyword，
+    # 传 q 时会被静默忽略，返回全量 —— 用户以为搜到了其实没过滤。
+    keyword = keyword or q
     query = select(VulnKnowledge).order_by(VulnKnowledge.updated_at.desc()).limit(limit)
     if keyword:
         esc_kw = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        query = query.where(VulnKnowledge.title.ilike(f"%{esc_kw}%"))
+        # 只搜标题会漏掉正文：知识库的价值主要在描述和修复方案里，
+        # 用户搜「SQL 注入」却搜不到一条描述了 SQL 注入的条目。
+        from sqlalchemy import or_
+
+        _like = f"%{esc_kw}%"
+        _conds = [VulnKnowledge.title.ilike(_like)]
+        for _col in ("description", "solution"):
+            if hasattr(VulnKnowledge, _col):
+                _conds.append(getattr(VulnKnowledge, _col).ilike(_like))
+        query = query.where(or_(*_conds))
     if vendor:
         esc_vd = vendor.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         query = query.where(VulnKnowledge.affected_vendor.ilike(f"%{esc_vd}%"))
@@ -64,6 +77,24 @@ class KnowledgeCreate(BaseModel):
     has_exp: bool = False
     tags: list | None = None
     fingerprints: list | None = None
+
+
+@router.get("/{knowledge_id}")
+async def get_knowledge(knowledge_id: int, db: AsyncSession = Depends(get_db)):
+    """单条知识详情。之前只有列表和创建，从列表点进去是 404。"""
+    item = await db.get(VulnKnowledge, knowledge_id)
+    if not item:
+        raise HTTPException(404, "知识条目不存在")
+    return {
+        "id": item.id,
+        "title": item.title,
+        "vuln_type": getattr(item, "vuln_type", None),
+        "severity": getattr(item, "severity", None),
+        "description": getattr(item, "description", None),
+        "solution": getattr(item, "solution", None),
+        "references": getattr(item, "references", None),
+        "created_at": item.created_at.isoformat() if getattr(item, "created_at", None) else None,
+    }
 
 
 @router.post("")
