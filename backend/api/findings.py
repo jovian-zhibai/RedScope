@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select, func
@@ -121,7 +123,7 @@ async def update_finding(project_id: int, finding_id: int, req: FindingUpdate, _
     if not finding or finding.project_id != project_id:
         raise HTTPException(404, "漏洞不存在")
     VALID_SEVERITY = {"critical", "high", "medium", "low", "info"}
-    VALID_FIX_STATUS = {"unfixed", "fixing", "fixed", "reopen", "accepted", "merged"}
+    VALID_FIX_STATUS = {"unfixed", "fixing", "retest_pending", "fixed", "reopen", "accepted", "merged"}
     for field, value in req.model_dump(exclude_unset=True).items():
         if field == "severity" and value not in VALID_SEVERITY:
             raise HTTPException(400, f"无效的严重程度: {value}")
@@ -144,6 +146,9 @@ async def get_finding(project_id: int, finding_id: int, _=Depends(require_projec
         "asset_id": finding.asset_id, "found_by": finding.found_by,
         "is_verified": finding.is_verified, "is_false_positive": finding.is_false_positive,
         "fix_status": finding.fix_status, "evidence": finding.evidence,
+        "retest_result": finding.retest_result,
+        "retested_at": finding.retested_at.isoformat() if finding.retested_at else None,
+        "fixed_at": finding.fixed_at.isoformat() if finding.fixed_at else None,
         "attck_techniques": finding.attck_techniques,
         "created_at": finding.created_at.isoformat() if finding.created_at else None,
     }
@@ -211,6 +216,119 @@ async def delete_evidence(
     flag_modified(finding, "evidence")
     await db.commit()
     return {"status": "ok", "count": len(items)}
+
+
+RETEST_RESULTS = {"fixed", "still"}
+
+
+class RetestRequest(BaseModel):
+    result: str                       # fixed = 复测通过；still = 仍然存在
+    note: str = ""
+    curl: str = ""
+    response: str = ""
+
+
+@router.post("/{finding_id}/retest")
+async def record_retest(
+    project_id: int, finding_id: int, req: RetestRequest,
+    _=Depends(require_project), db: AsyncSession = Depends(get_db),
+):
+    """记录一次整改复测，并把状态推到终态。
+
+    复测是安服交付的收尾动作：客户说改完了，乙方必须自己再打一遍才算数。
+    这里只记录结论和证据，不自动发起扫描——复测怎么打由测试人员决定，
+    证据同样贴回来（平台不代发请求，避免变成 SSRF 跳板）。
+    """
+    from sqlalchemy.orm.attributes import flag_modified
+
+    if req.result not in RETEST_RESULTS:
+        raise HTTPException(400, f"无效的复测结论: {req.result}（只接受 fixed / still）")
+
+    finding = await db.get(Finding, finding_id)
+    if not finding or finding.project_id != project_id:
+        raise HTTPException(404, "漏洞不存在")
+
+    now = datetime.now(timezone.utc)
+    finding.retest_result = req.result
+    finding.retested_at = now
+    if req.result == "fixed":
+        finding.fix_status = "fixed"
+        finding.fixed_at = now
+    else:
+        finding.fix_status = "reopen"
+
+    # 复测记录进 evidence.items，报告里会自动带出来
+    ev = finding.evidence if isinstance(finding.evidence, dict) else {}
+    items = ev.get("items") if isinstance(ev.get("items"), list) else []
+    items.append({
+        "type": "retest",
+        "result": req.result,
+        "curl": req.curl,
+        "response": req.response,
+        "note": req.note,
+        "ts": now.isoformat(timespec="seconds"),
+    })
+    ev["items"] = items
+    finding.evidence = ev
+    flag_modified(finding, "evidence")
+    await db.commit()
+
+    return {
+        "status": "ok",
+        "fix_status": finding.fix_status,
+        "retest_result": req.result,
+        "retested_at": now.isoformat(timespec="seconds"),
+        "evidence_count": len(items),
+    }
+
+
+@router.post("/retest/batch-mark")
+async def batch_mark_retest(
+    project_id: int, req: dict,
+    _=Depends(require_project), db: AsyncSession = Depends(get_db),
+):
+    """把选中的漏洞批量标记为「待复测」。
+
+    客户说"都修完了"的时候用：一次把几十条推进队列，
+    然后逐条打、逐条写结论，报告里的复核表就是这批。
+    """
+    ids = req.get("finding_ids") or []
+    if not isinstance(ids, list) or not ids:
+        raise HTTPException(400, "finding_ids 不能为空")
+    if len(ids) > 500:
+        raise HTTPException(400, "一次最多 500 条")
+
+    from sqlalchemy import update as sa_update
+    result = await db.execute(
+        sa_update(Finding)
+        .where(Finding.project_id == project_id, Finding.id.in_(ids), Finding.deleted_at.is_(None))
+        .values(fix_status="retest_pending")
+    )
+    await db.commit()
+    return {"status": "ok", "marked": result.rowcount}
+
+
+@router.get("/retest/queue")
+async def retest_queue(project_id: int, _=Depends(require_project), db: AsyncSession = Depends(get_db)):
+    """复测队列：待复测 + 复测未通过（要再盯）。"""
+    rows = (await db.execute(
+        select(Finding).where(
+            Finding.project_id == project_id,
+            Finding.deleted_at.is_(None),
+            Finding.fix_status.in_(["retest_pending", "reopen"]),
+        ).order_by(Finding.severity, Finding.id)
+    )).scalars().all()
+    return {
+        "total": len(rows),
+        "items": [
+            {
+                "id": f.id, "title": f.title, "severity": f.severity,
+                "fix_status": f.fix_status, "retest_result": f.retest_result,
+                "retested_at": f.retested_at.isoformat() if f.retested_at else None,
+            }
+            for f in rows
+        ],
+    }
 
 
 @router.delete("/{finding_id}")

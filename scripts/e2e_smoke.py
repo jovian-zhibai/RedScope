@@ -152,6 +152,36 @@ def main():
     }, token=TOKEN)
     step("追加证据", code == 200 and b.get("count") == 1)
 
+    # 复测闭环：复测通过 → 状态变 fixed + 证据入列
+    code, b = call("POST", f"/projects/{PID}/findings/{fid}/retest", {
+        "result": "fixed",
+        "curl": "curl -s 'http://target/?id=1'",
+        "response": "HTTP/1.1 200 OK\n\n正常页面，无回显",
+        "note": "已改参数化查询，原始 payload 不再回显",
+    }, token=TOKEN)
+    step("复测记录", code == 200 and b.get("fix_status") == "fixed", f"fix_status={b.get('fix_status')}")
+
+    code, b = call("GET", f"/projects/{PID}/findings/{fid}", token=TOKEN)
+    ok = (b.get("retest_result") == "fixed"
+          and b.get("fix_status") == "fixed"
+          and len(((b.get("evidence") or {}).get("items") or [])) == 2)
+    step("复测回写", ok, f"retest={b.get('retest_result')} evidence={len(((b.get('evidence') or {}).get('items') or []))}")
+
+    # 复测未通过：状态应回到 reopen
+    code, b = call("POST", f"/projects/{PID}/findings", {
+        "title": "冒烟：未修复项", "vuln_type": "xss", "severity": "medium",
+        "description": "反射型 XSS", "solution": "输出编码",
+    }, token=TOKEN)
+    fid2 = b.get("id")
+    code, b = call("POST", f"/projects/{PID}/findings/{fid2}/retest", {
+        "result": "still", "note": "仍然弹窗",
+    }, token=TOKEN)
+    step("复测未通过", code == 200 and b.get("fix_status") == "reopen", f"fix_status={b.get('fix_status')}")
+
+    code, b = call("GET", f"/projects/{PID}/findings", token=TOKEN)
+    bad = [x for x in b.get("items", []) if x["id"] == fid2]
+    step("队列可见", bool(bad) and bad[0].get("fix_status") == "reopen")
+
     code, b = call("POST", f"/projects/{PID}/reports/generate", {"format": "docx"}, token=TOKEN)
     rid = b.get("id")
     step("生成报告", code == 200 and bool(rid), f"id={rid}")
@@ -171,7 +201,7 @@ def main():
         try:
             with zipfile.ZipFile(path) as z:
                 text = re.sub(r"<[^>]+>", "", z.read("word/document.xml").decode("utf-8"))
-            keys = ["取证记录", "union select", "复现步骤", "1,2,3"]
+            keys = ["取证记录", "union select", "复现步骤", "1,2,3", "整改复核", "复测"]
             step("报告含取证", all(k in text for k in keys), f"命中 {sum(k in text for k in keys)}/{len(keys)}")
         except Exception as e:
             step("报告含取证", False, str(e))

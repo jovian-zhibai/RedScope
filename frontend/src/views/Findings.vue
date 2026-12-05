@@ -120,6 +120,28 @@
           </div>
         </div>
 
+        <div style="margin-top: 16px; border: 1px solid var(--rs-border); border-radius: 6px; padding: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h4 style="margin: 0; color: var(--rs-text-primary);">整改复测</h4>
+            <el-tag :type="detailFinding.retest_result === 'fixed' ? 'success' : detailFinding.retest_result === 'still' ? 'danger' : 'info'" size="small">
+              {{ detailFinding.retest_result === 'fixed' ? '复测通过' : detailFinding.retest_result === 'still' ? '仍存在' : '未复测' }}
+            </el-tag>
+          </div>
+          <div v-if="detailFinding.retested_at" style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 6px;">
+            上次复测：{{ detailFinding.retested_at.slice(0, 19).replace('T', ' ') }}
+          </div>
+
+          <div style="margin-top: 10px;">
+            <el-input v-model="retestForm.curl" type="textarea" :rows="2" placeholder="复测用的命令（可留空）" />
+            <el-input v-model="retestForm.response" type="textarea" :rows="2" placeholder="复测输出 / 关键证据（可留空）" style="margin-top: 6px" />
+            <el-input v-model="retestForm.note" placeholder="结论说明，比如：参数化查询已生效" style="margin-top: 6px" />
+          </div>
+          <div style="margin-top: 10px;">
+            <el-button size="small" type="success" :loading="retesting" @click="doRetest('fixed')">复测通过（已修复）</el-button>
+            <el-button size="small" type="danger" :loading="retesting" @click="doRetest('still')">仍然存在</el-button>
+          </div>
+        </div>
+
         <div style="margin-top: 16px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <h4 style="margin: 0; color: var(--rs-text-primary);">取证记录</h4>
@@ -232,6 +254,29 @@ const findingScreenshots = ref([])
 const uploadHeaders = computed(() => ({ Authorization: `Bearer ${localStorage.getItem('token')}` }))
 const aiGenerating = ref(false)
 const rescanning = ref(false)
+
+// ── 整改复测 ──
+const retesting = ref(false)
+const retestForm = ref({ curl: '', response: '', note: '' })
+
+async function doRetest(result) {
+  retesting.value = true
+  try {
+    const res = await api.post(`/projects/${pid}/findings/${detailFinding.value.id}/retest`, {
+      result,
+      curl: retestForm.value.curl,
+      response: retestForm.value.response,
+      note: retestForm.value.note,
+    })
+    ElMessage.success(result === 'fixed' ? '已标记为复测通过' : '已标记为仍然存在')
+    retestForm.value = { curl: '', response: '', note: '' }
+    detailFinding.value = await api.get(`/projects/${pid}/findings/${detailFinding.value.id}`)
+    if (res.fix_status) detailFinding.value.fix_status = res.fix_status
+    load()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '复测记录失败')
+  } finally { retesting.value = false }
+}
 
 // ── 取证记录 ──
 const showEvidenceForm = ref(false)

@@ -45,6 +45,7 @@ class ReportGenerator:
         self._add_summary(doc)
         self._add_scope(doc)
         self._add_findings_section(doc)
+        self._add_retest_section(doc)
         self._add_statistics(doc)
         self._add_timeline_section(doc)
         self._add_remediation(doc)
@@ -170,7 +171,7 @@ class ReportGenerator:
                 self._add_code_block(doc, ev["request"])
 
     def _add_statistics(self, doc: Document):
-        doc.add_heading("四、漏洞统计", level=1)
+        doc.add_heading("五、漏洞统计", level=1)
         table = doc.add_table(rows=1, cols=2)
         table.style = 'Table Grid'
         table.rows[0].cells[0].text = "风险等级"
@@ -182,10 +183,52 @@ class ReportGenerator:
                 row[0].text = SEVERITY_CN.get(sev, sev)
                 row[1].text = str(count)
 
+    def _add_retest_section(self, doc: Document):
+        """整改复核表：客户说修完了、我们打一遍验证的结果。
+
+        只在有复测记录时输出——没有复测就说明这单还没收尾，
+        报告里硬塞一张空表反而误导。
+        """
+        done = [f for f in self.findings if f.retest_result]
+        if not done:
+            return
+
+        doc.add_heading("四、整改复核", level=1)
+        fixed = [f for f in done if f.retest_result == "fixed"]
+        still = [f for f in done if f.retest_result == "still"]
+        doc.add_paragraph(
+            f"本轮共复测 {len(done)} 个漏洞：复测通过 {len(fixed)} 个，仍未修复 {len(still)} 个。"
+        )
+
+        table = doc.add_table(rows=1, cols=5)
+        table.style = 'Table Grid'
+        h = table.rows[0].cells
+        h[0].text = "序号"
+        h[1].text = "漏洞"
+        h[2].text = "风险等级"
+        h[3].text = "复测结论"
+        h[4].text = "复测时间"
+
+        for i, f in enumerate(done, 1):
+            row = table.add_row().cells
+            row[0].text = str(i)
+            row[1].text = f.title or ""
+            row[2].text = SEVERITY_CN.get(f.severity, f.severity or "")
+            row[3].text = "已修复" if f.retest_result == "fixed" else "仍然存在"
+            row[4].text = f.retested_at.strftime("%Y-%m-%d %H:%M") if f.retested_at else ""
+
+        if still:
+            doc.add_heading("未修复项说明", level=3)
+            doc.add_paragraph(
+                f"以下 {len(still)} 个漏洞经复测仍未修复，建议纳入下一轮整改计划："
+            )
+            for f in still:
+                doc.add_paragraph(f"• [{SEVERITY_CN.get(f.severity)}] {f.title}", style='List Bullet')
+
     def _add_timeline_section(self, doc: Document):
         if not self.timeline:
             return
-        doc.add_heading("五、攻击时间线", level=1)
+        doc.add_heading("六、攻击时间线", level=1)
         table = doc.add_table(rows=1, cols=4)
         table.style = 'Table Grid'
         h = table.rows[0].cells
@@ -201,7 +244,7 @@ class ReportGenerator:
             row[3].text = t.target_host or ""
 
     def _add_remediation(self, doc: Document):
-        doc.add_heading("六、修复优先级建议", level=1)
+        doc.add_heading("七、修复优先级建议", level=1)
         critical_high = [f for f in self.findings if f.severity in ("critical", "high")]
         if critical_high:
             doc.add_paragraph("以下漏洞建议在 7 天内完成修复:")
