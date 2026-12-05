@@ -48,6 +48,7 @@ async def create_scope_rule(project_id: int, req: ScopeRuleCreate, _=Depends(req
     )
     db.add(log)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": rule.id, "status": "created"}
 
 
@@ -65,6 +66,7 @@ async def delete_scope_rule(project_id: int, rule_id: int, _=Depends(require_pro
     db.add(log)
     await db.delete(rule)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "deleted"}
 
 

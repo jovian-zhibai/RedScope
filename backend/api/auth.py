@@ -128,6 +128,7 @@ async def update_profile(req: UpdateProfileRequest, request: Request, db: AsyncS
     if req.phone is not None:
         user.phone = req.phone
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"message": "更新成功"}
 
 
@@ -144,6 +145,7 @@ async def change_password(req: ChangePasswordRequest, request: Request, db: Asyn
         raise HTTPException(400, "新密码必须包含字母和数字")
     user.password_hash = pwd_context.hash(req.new_password)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"message": "密码修改成功"}
 
 
@@ -179,6 +181,7 @@ async def admin_create_user(req: AdminCreateUserRequest, request: Request, db: A
     )
     db.add(user)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": user.id, "username": user.username, "role": user.role, "message": "用户已创建"}
 
 
@@ -228,6 +231,7 @@ async def admin_update_user(user_id: int, req: AdminUpdateUserRequest, request: 
     if req.display_name is not None:
         user.display_name = req.display_name
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"message": "更新成功"}
 
 
@@ -293,6 +297,7 @@ async def update_system_settings(req: SystemSettingsUpdate, request: Request, db
         else:
             db.add(SystemSetting(key=key, value=str(value)))
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"message": "配置已保存"}
 
 
@@ -376,4 +381,5 @@ async def clone_project(project_id: int, request: Request, db: AsyncSession = De
         )
         db.add(new_rule)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": new_project.id, "name": new_project.name}

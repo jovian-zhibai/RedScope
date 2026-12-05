@@ -92,6 +92,7 @@ async def create_asset(project_id: int, req: AssetCreate, _=Depends(require_proj
     )
     db.add(asset)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": asset.id, "host": asset.host}
 
 
@@ -120,6 +121,7 @@ async def update_asset(project_id: int, asset_id: int, req: AssetUpdate, _=Depen
                 raise HTTPException(400, "端口范围 1-65535")
         setattr(asset, field, value)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": asset.id, "status": "updated"}
 
 
@@ -131,4 +133,5 @@ async def delete_asset(project_id: int, asset_id: int, _=Depends(require_project
         raise HTTPException(404, "资产不存在")
     asset.deleted_at = datetime.now()
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "deleted"}

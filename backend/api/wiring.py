@@ -123,6 +123,7 @@ async def score_project_risks(project_id: int, _=Depends(require_project), db: A
         updated += 1
 
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"updated": updated, "message": f"已为 {updated} 个漏洞计算综合风险评分"}
 
 
@@ -163,6 +164,7 @@ async def auto_map_attck(project_id: int, _=Depends(require_project), db: AsyncS
             mapped += 1
 
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"total_unmapped": len(entries), "auto_mapped": mapped}
 
 
@@ -434,6 +436,7 @@ async def run_llm_security_test(project_id: int, req: LLMTestRequest, _=Depends(
             db.add(finding)
 
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
 
     return {
         "total": len(results), "passed": passed, "failed": failed,

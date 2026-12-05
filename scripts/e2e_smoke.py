@@ -98,9 +98,16 @@ def main():
     if not pwd:
         print("[FAIL] 找不到管理员初始密码（data/init-password 或 RS_ADMIN_PASSWORD）")
         return 1
-    code, b = call("POST", "/auth/login", {"username": "admin", "password": pwd})
-    TOKEN = b.get("access_token")
-    step("admin 登录", code == 200 and bool(TOKEN))
+    # 复用 test_all.sh 统一登录的 token：每个脚本各登一次会撞上 auth 限流
+    # （5 次/60 秒），后面的套件全部拿不到 token。
+    shared = os.environ.get("RS_TEST_TOKEN")
+    if shared:
+        TOKEN = shared
+        step("admin 登录", True, "复用 test_all.sh 的 token")
+    else:
+        code, b = call("POST", "/auth/login", {"username": "admin", "password": pwd})
+        TOKEN = b.get("access_token")
+        step("admin 登录", code == 200 and bool(TOKEN))
 
     code, b = call("GET", "/auth/me", token=TOKEN)
     step("当前用户", code == 200, f"{b.get('username')} / {b.get('role')}")

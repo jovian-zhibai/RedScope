@@ -37,16 +37,47 @@ if [ ! -f data/init-password ]; then
 fi
 ok "初始密码文件存在"
 
+# ── 统一登录一次，各脚本复用 ───────────────────────────────────────────
+# 每个脚本各登一次会触发 auth 限流（5 次/60 秒），后面的套件全部登录失败，
+# 表现成一片 FAIL。这里登录一次，通过 RS_TEST_TOKEN 传给所有脚本。
+RS_TEST_TOKEN=$(python3 - <<'PYEOF'
+import json, re, urllib.request
+pwd = re.search(r"密码:\s*(\S+)", open("data/init-password", encoding="utf-8").read()).group(1)
+r = urllib.request.Request(
+    "http://127.0.0.1:8000/api/v1/auth/login",
+    data=json.dumps({"username": "admin", "password": pwd}).encode(),
+    method="POST",
+)
+r.add_header("Content-Type", "application/json")
+with urllib.request.urlopen(r, timeout=20) as resp:
+    print(json.loads(resp.read())["access_token"])
+PYEOF
+)
+if [ -z "${RS_TEST_TOKEN:-}" ]; then
+    bad "统一登录失败，后续套件无法执行"
+    exit 1
+fi
+export RS_TEST_TOKEN
+ok "统一登录（各套件复用 token）"
+
 # ── 逐套跑 ─────────────────────────────────────────────────────────────
 run_suite() {
     local name="$1"; shift
     say ""
     say "=== $name ==="
-    if "$@" 2>&1 | tail -n 40; then
+    # 注意：不能写成 `if "$@" | tail`，管道退出码取的是 tail 的（永远 0），
+    # 脚本失败了也会打 ✓。必须先捕获真实退出码，再截断输出。
+    local out rc
+    out=$("$@" 2>&1)
+    rc=$?
+    printf '%s\n' "$out" | tail -n 40
+    if [ $rc -eq 0 ]; then
         ok "$name"
     else
         bad "$name"
     fi
+    # token 已共享，理论上不用等；留 1 秒避免请求过于密集
+    sleep 1
 }
 
 run_suite "冒烟测试（33 项）"        python3 scripts/e2e_smoke.py

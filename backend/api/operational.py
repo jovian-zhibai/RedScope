@@ -64,6 +64,7 @@ async def create_proxy(project_id: int, req: ProxyNodeCreate, _=Depends(require_
         node.password_enc = encrypt_value(req.password)
     db.add(node)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": node.id, "name": node.name}
 
 
@@ -74,6 +75,7 @@ async def delete_proxy(project_id: int, node_id: int, _=Depends(require_project)
         raise HTTPException(404, "代理节点不存在")
     await db.delete(node)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "deleted"}
 
 
@@ -143,6 +145,7 @@ async def create_credential(project_id: int, req: CredentialCreate, _=Depends(re
     )
     db.add(cred)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": cred.id}
 
 
@@ -245,6 +248,7 @@ async def create_compromised_host(project_id: int, req: CompromisedHostCreate, _
     _auto_timeline(db, project_id, f"获取 {req.ip} 的 {req.access_level} 权限", req.ip, "initial_access")
     _auto_cleanup(db, project_id, host.id)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": host.id}
 
 
@@ -271,6 +275,7 @@ async def record_uploaded_file(project_id: int, host_id: int, req: FileUploadRec
     )
     db.add(cleanup)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "recorded"}
 
 
@@ -320,6 +325,7 @@ async def add_timeline_entry(project_id: int, req: TimelineCreate, _=Depends(req
     )
     db.add(entry)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": entry.id, "attck_id": attck_id}
 
 
@@ -355,6 +361,7 @@ async def mark_cleaned(project_id: int, item_id: int, _=Depends(require_project)
     item.is_cleaned = True
     item.cleaned_at = datetime.now()
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "marked"}
 
 
@@ -385,6 +392,7 @@ async def create_loot(project_id: int, req: LootCreate, _=Depends(require_projec
     loot = Loot(project_id=project_id, **req.model_dump())
     db.add(loot)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": loot.id}
 
 

@@ -46,6 +46,13 @@ def call(m, p, b=None, tok=None):
 
 def login():
     global TOKEN
+    # 复用 test_all.sh 统一登录的 token：每个脚本各登一次会撞上
+    # auth 限流（5 次/60 秒），后面的脚本全部拿不到 token。
+    import os as _os
+    _shared = _os.environ.get("RS_TEST_TOKEN")
+    if _shared:
+        TOKEN = _shared
+        return
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     txt = open(os.path.join(here, "data", "init-password"), encoding="utf-8").read()
     m = re.search(r"密码:\s*(\S+)", txt)

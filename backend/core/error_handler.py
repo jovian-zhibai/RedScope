@@ -4,7 +4,7 @@ import logging
 import sys
 import traceback
 from datetime import datetime
-from fastapi import Request
+from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
 # ─── Structured Logger ────────────────────────────────────
@@ -34,6 +34,15 @@ logger = setup_logging()
 # ─── Global Exception Handler ────────────────────────────
 
 async def global_exception_handler(request: Request, exc: Exception):
+    # HTTPException 必须原样透传：注册了 Exception 兜底后，如果这里也把它
+    # 当未知错误处理，限流 429、鉴权 401 全都会变成 500，前端拿不到真实原因。
+    if isinstance(exc, HTTPException):
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.detail},
+            headers=getattr(exc, "headers", None),
+        )
+
     error_id = datetime.now().strftime("%Y%m%d%H%M%S%f")[:18]
 
     logger.error(

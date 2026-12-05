@@ -52,6 +52,7 @@ async def toggle_plugin(plugin_id: str, _=Depends(require_manager), db: AsyncSes
         raise HTTPException(404, "插件不存在")
     plugin.is_enabled = not plugin.is_enabled
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"name": plugin.name, "is_enabled": plugin.is_enabled}
 
 

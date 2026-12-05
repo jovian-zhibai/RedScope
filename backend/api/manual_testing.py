@@ -90,6 +90,7 @@ async def init_builtin_checklists(request: Request, db: AsyncSession = Depends(g
         db.add(checklist)
         count += 1
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"initialized": count}
 
 
@@ -122,6 +123,7 @@ async def save_checklist_result(
     )
     db.add(result)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": result.id}
 
 
@@ -174,6 +176,7 @@ async def create_payload(req: PayloadCreate, request: Request, db: AsyncSession 
     payload = Payload(**req.model_dump(), owner_id=request.state.user_id)
     db.add(payload)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": payload.id}
 
 
@@ -186,6 +189,7 @@ async def delete_payload(payload_id: int, request: Request, db: AsyncSession = D
         raise HTTPException(403, "只能删除自己的 Payload")
     await db.delete(payload)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "deleted"}
 
 
@@ -220,6 +224,7 @@ async def create_note(project_id: int, req: NoteCreate, _=Depends(require_projec
     )
     db.add(note)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": note.id}
 
 
@@ -254,6 +259,7 @@ async def create_assignment(project_id: int, req: AssignmentCreate, _=Depends(re
     )
     db.add(assignment)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": assignment.id}
 
 
@@ -268,4 +274,5 @@ async def complete_assignment(assignment_id: int, request: Request, db: AsyncSes
     a.status = "completed"
     a.completed_at = datetime.now()
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "completed"}

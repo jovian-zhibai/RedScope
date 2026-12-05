@@ -154,6 +154,7 @@ async def update_finding(project_id: int, finding_id: int, req: FindingUpdate, _
             raise HTTPException(400, f"无效的修复状态: {value}")
         setattr(finding, field, value)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": finding.id, "status": "updated"}
 
 
@@ -362,6 +363,7 @@ async def delete_finding(project_id: int, finding_id: int, _=Depends(require_pro
         raise HTTPException(404, "漏洞不存在")
     finding.deleted_at = datetime.now()
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "deleted"}
 
 
@@ -455,4 +457,5 @@ async def link_findings_to_assets(project_id: int, _=Depends(require_project), d
                 break
 
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"total_unlinked": len(findings), "linked": linked}

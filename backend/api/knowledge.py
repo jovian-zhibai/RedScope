@@ -104,6 +104,7 @@ async def create_knowledge(req: KnowledgeCreate, request: Request, db: AsyncSess
     vuln = VulnKnowledge(**req.model_dump(exclude_unset=True))
     db.add(vuln)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": vuln.id, "title": vuln.title}
 
 

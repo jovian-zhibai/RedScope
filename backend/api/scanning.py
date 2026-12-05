@@ -146,6 +146,7 @@ async def stop_scan(project_id: int, scan_id: int, _=Depends(require_project), d
     task.status = "stopped"
     task.stopped_reason = "用户手动停止"
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "stopped", "stopped_engines": stopped}
 
 

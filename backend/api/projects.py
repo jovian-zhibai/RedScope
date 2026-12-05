@@ -131,6 +131,7 @@ async def update_project(project_id: int, req: ProjectUpdate, _=Depends(require_
     for field, value in req.model_dump(exclude_unset=True).items():
         setattr(project, field, value)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": project.id, "status": "updated"}
 
 
@@ -155,6 +156,7 @@ async def emergency_stop(project_id: int, _=Depends(require_project), db: AsyncS
 
     project.status = "paused"
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"status": "stopped", "message": f"已停止 {len(running_tasks)} 个扫描任务"}
 
 

@@ -42,6 +42,7 @@ async def start_session(project_id: int, req: SessionCreate, request: Request, _
     )
     db.add(session)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": session.id, "title": session.title, "started_at": session.started_at.isoformat()}
 
 
@@ -72,6 +73,7 @@ async def end_session(project_id: int, session_id: int, request: Request, _=Depe
         session.summary = f"扫描 {session.scans_run} 次，发现 {session.findings_added} 个漏洞，{session.notes_count} 条笔记"
 
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": session.id, "status": "completed", "summary": session.summary}
 
 
@@ -106,6 +108,7 @@ async def log_activity(project_id: int, session_id: int, req: ActivityLog, _=Dep
         session.activities = []
     session.activities = session.activities + [{"action": req.action, "detail": req.detail, "time": datetime.now().isoformat()}]
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"logged": True}
 
 
@@ -168,6 +171,7 @@ async def upload_screenshot(
         if session:
             session.screenshots_count = (session.screenshots_count or 0) + 1
             await db.flush()
+            await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
 
     return {"id": screenshot.id, "filename": filename, "file_path": f"/api/v1/projects/{project_id}/screenshots/{screenshot.id}/view"}
 
@@ -225,6 +229,7 @@ async def save_recording(project_id: int, req: RecordingCreate, request: Request
     )
     db.add(recording)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": recording.id, "title": recording.title}
 
 
@@ -285,6 +290,7 @@ async def accept_risk(project_id: int, finding_id: int, req: RiskAcceptRequest, 
 
     finding.fix_status = "accepted"
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": acceptance.id, "message": "风险已接受，漏洞状态已更新"}
 
 
@@ -344,6 +350,7 @@ async def create_template(req: TemplateCreate, request: Request, db: AsyncSessio
     )
     db.add(template)
     await db.flush()
+    await db.commit()   # 同上：别让客户端撞上未提交窗口
     return {"id": template.id, "name": template.name}
 
 
@@ -375,6 +382,10 @@ async def create_template_from_project(project_id: int, req: TemplateFromProject
     )
     db.add(template)
     await db.flush()
+    # 显式提交：get_db 的 commit 发生在响应发出之后，客户端收到 200 紧接着
+    # 发下一个请求（比如套用这个模板）时，可能撞上「已返回但未提交」的窗口，
+    # 表现为刚建的模板 404。
+    await db.commit()
     return {"id": template.id, "name": template.name}
 
 
@@ -416,5 +427,6 @@ async def create_project_from_template(template_id: int, req: TemplateApplyReque
         )
         db.add(rule)
     await db.flush()
+    await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
 
     return {"id": project.id, "name": project.name, "template": template.name}
