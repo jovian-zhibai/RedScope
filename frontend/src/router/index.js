@@ -23,6 +23,7 @@ const routes = [
   { path: '/testing', redirect: '/projects' },
 
   { path: '/shell', name: 'ShellGenerator', component: () => import('../views/ShellGenerator.vue'), meta: { title: '反弹 Shell' } },
+  { path: '/mobile-scan', name: 'MobileScan', component: () => import('../views/MobileScan.vue'), meta: { title: '移动应用' } },
   { path: '/api-diff', name: 'ApiDiff', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API 越权' } },
   { path: '/log-analysis', name: 'LogAnalysis', component: () => import('../views/LogAnalysis.vue'), meta: { title: '日志分析' } },
   { path: '/ai-scan', name: 'AIScan', component: () => import('../views/AIScan.vue'), meta: { title: 'AI 暴露面' } },
@@ -62,6 +63,7 @@ const routes = [
       { path: 'vulns', name: 'VulnsV2', component: () => import('../views/VulnsGlobal.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'assets', name: 'AssetsV2', component: () => import('../views/AssetsGlobal.vue'), meta: { title: 'ASSETS' } },
       { path: 'ai', name: 'AIV2', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI ASSISTANT' } },
+      { path: 'mobile-scan', name: 'MobileScanV2', component: () => import('../views/MobileScan.vue'), meta: { title: 'MOBILE' } },
       { path: 'api-diff', name: 'ApiDiffV2', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API DIFF' } },
       { path: 'log-analysis', name: 'LogAnalysisV2', component: () => import('../views/LogAnalysis.vue'), meta: { title: 'LOG ANALYSIS' } },
       { path: 'ai-scan', name: 'AIScanV2', component: () => import('../views/AIScan.vue'), meta: { title: 'AI EXPOSURE' } },

@@ -27,6 +27,10 @@
         </router-link>
 
         <div class="v2-nav-label">工具</div>
+        <router-link to="/v2/mobile-scan" class="v2-nav-item">
+          <el-icon><Iphone /></el-icon>
+          <span class="v2-nav-text">移动应用</span>
+        </router-link>
         <router-link to="/v2/api-diff" class="v2-nav-item">
           <el-icon><Connection /></el-icon>
           <span class="v2-nav-text">API 越权</span>

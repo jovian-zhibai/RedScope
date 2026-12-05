@@ -57,6 +57,26 @@ def call(method, path, body=None, token=None, raw=False):
         return 0, {"_err": str(e)}
 
 
+def upload(path, filename, blob, token):
+    """手搓 multipart/form-data，避免额外依赖。"""
+    boundary = "----RSBoundary" + str(int(time.time() * 1000))
+    body = b""
+    body += ("--" + boundary + "\r\n").encode()
+    body += f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'.encode()
+    body += b"Content-Type: application/octet-stream\r\n\r\n"
+    body += blob
+    body += ("\r\n--" + boundary + "--\r\n").encode()
+
+    r = urllib.request.Request(BASE + path, data=body, method="POST")
+    r.add_header("Content-Type", f"multipart/form-data; boundary={boundary}")
+    r.add_header("Authorization", "Bearer " + token)
+    try:
+        with urllib.request.urlopen(r, timeout=120) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
 def step(name, ok, detail=""):
     RESULTS.append(ok)
     print(("[PASS] " if ok else "[FAIL] ") + name + (f"  — {detail}" if detail else ""))
@@ -151,6 +171,32 @@ def main():
         "note": "union 回显",
     }, token=TOKEN)
     step("追加证据", code == 200 and b.get("count") == 1)
+
+    # 移动应用静态分析：造一个塞满特征的假 APK
+    import io as _io, zipfile as _zip
+    _buf = _io.BytesIO()
+    with _zip.ZipFile(_buf, "w") as _z:
+        _z.writestr("AndroidManifest.xml", (
+            b"\x03\x00\x08\x00"
+            b"android.permission.INTERNET\x00android.permission.READ_SMS\x00"
+            b"com.tencent.mm\x00com.alipay\x00"
+        ))
+        _z.writestr("classes.dex", (
+            b"dex\n035\x00"
+            b"https://api.smoke-test.cn/v1/user\x00"
+            b"AKIAIOSFODNN7EXAMPLE\x00"
+            b"certificatePinner\x00Lcom/squareup/okhttp3\x00"
+        ))
+        _z.writestr("lib/arm64-v8a/libjiagu.so", b"\x7fELF" + b"libjiagu")
+    code, b = upload("/tools/mobile-scan", "smoke.apk", _buf.getvalue(), TOKEN)
+    ok = (code == 200 and b.get("type") == "apk"
+          and any(d["domain"] == "api.smoke-test.cn" for d in b.get("domains", []))
+          and any(s["type"] == "AWS Access Key" for s in b.get("secrets", []))
+          and "360 加固" in (b.get("packers") or []))
+    step("移动应用(APK)", ok, f"域名 {len(b.get('domains', []))} / 密钥 {len(b.get('secrets', []))} / 加固 {b.get('packers')}")
+
+    code, b = upload("/tools/mobile-scan", "bad.txt", b"not a package", TOKEN)
+    step("移动应用(格式校验)", code == 400, f"HTTP {code}")
 
     # API 越权对比：单身份应被拒；元数据地址应被拒；两身份打同一接口应判为一致
     code, b = call("POST", "/tools/api-diff", {
