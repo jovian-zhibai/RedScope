@@ -59,6 +59,13 @@ async def _ensure_default_admin():
         os.makedirs(os.path.dirname(password_file), exist_ok=True)
         with open(password_file, "w") as f:
             f.write(f"RedScope 管理员初始密码\n用户名: admin\n密码: {password}\n\n请登录后立即修改密码！\n")
+        try:
+            os.chmod(password_file, 0o600)
+        except Exception:
+            pass
+        # 打到启动日志：容器里翻文件不方便，部署时第一眼就要能看到
+        print(f"[RedScope] 已创建管理员 admin，初始密码: {password}", flush=True)
+        print(f"[RedScope] 密码同时写入 {password_file}（权限 600），登录后请立即修改", flush=True)
 
         from backend.core.error_handler import logger
         logger.info("="*50)
