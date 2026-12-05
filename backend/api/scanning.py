@@ -87,12 +87,17 @@ async def create_scan(project_id: int, req: ScanCreate, _=Depends(require_projec
     )
     db.add(task)
     await db.flush()
+    # 必须 commit 再投递：flush 只分配了 id，事务没提交时 celery 用另一条连接
+    # 读不到这条记录，会直接返回 {"error": "Task not found"}，任务永远停在 pending。
+    # id 在 commit 前取出：expire_on_commit 开启时提交后访问属性会触发异步重查。
+    scan_task_id = task.id
+    await db.commit()
 
     cloud_warnings = check_cloud_compliance(req.targets)
 
     from backend.tasks.scan_worker import run_scan_task
     try:
-        run_scan_task.delay(task.id)
+        run_scan_task.delay(scan_task_id)
     except Exception as e:
         from backend.core.error_handler import logger
         logger.warning(f"Celery dispatch failed ({e}), running scan synchronously")

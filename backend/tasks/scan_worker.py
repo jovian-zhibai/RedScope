@@ -87,7 +87,12 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
     with SyncSession() as db:
         task = db.get(ScanTask, scan_task_id)
         if not task:
-            return {"error": "Task not found"}
+            # 静默返回会让任务永远停在 pending，日志里什么都看不到。
+            import logging as _logging
+            _logging.getLogger("scan_worker").error(
+                f"scan_task_id={scan_task_id} 在库里不存在（多半是投递时事务未提交）"
+            )
+            return {"error": "Task not found", "scan_task_id": scan_task_id}
 
         task.status = "running"
         task.started_at = datetime.now()
@@ -128,6 +133,8 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
             db.commit()
 
             engine_vulns = 0
+            result = None          # targets 为空时循环不执行，避免未绑定
+            engine_failed = False  # 多 target 时任一失败即算该引擎失败
             try:
                 from backend.core.engine_orchestrator import orchestrator
                 from backend.core.proxy_router import ProxyRouter
@@ -169,6 +176,7 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
                             await _notify_critical_instant(critical_findings, task.task_name or f"扫描#{task.id}")
 
                     if not result.success:
+                        engine_failed = True
                         engine_run.error_message = (engine_run.error_message or "") + (result.error or "")[:1000]
 
                     task.scanned_count = i + 1
@@ -177,7 +185,10 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
                     db.commit()
                     task_self.update_state(state="PROGRESS", meta={"progress": task.progress})
 
-                engine_run.status = "completed"
+                # 之前这里无条件写 completed：runner 不可达、镜像不存在等
+                # 失败路径只记了 error_message，状态还是成功 —— 任务看着跑完了，
+                # 实际一个资产都没产出。必须按实际结果决定。
+                engine_run.status = "failed" if engine_failed else "completed"
                 engine_run.vulns_found = engine_vulns
                 engine_run.finished_at = datetime.now()
                 # Always store stderr summary for debugging

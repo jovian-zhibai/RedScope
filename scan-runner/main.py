@@ -3,6 +3,7 @@ This is the ONLY component with Docker daemon access.
 Backend communicates with it via HTTP API — never touches Docker directly."""
 
 import asyncio
+import json
 import os
 import shlex
 import uuid
@@ -13,6 +14,12 @@ from pydantic import BaseModel
 
 app = FastAPI(title="RedScope Scan Runner", version="1.0.0")
 
+
+@app.on_event("startup")
+async def _startup():
+    _load_jobs()
+    _reconcile_jobs()
+
 SCAN_OUTPUT_BASE = os.environ.get("SCAN_OUTPUT_DIR", "/app/output")
 SCAN_OUTPUT_VOLUME = os.environ.get("SCAN_OUTPUT_VOLUME", "redscope_scan_output")
 ALLOWED_IMAGES_PREFIX = os.environ.get("ALLOWED_IMAGES", "").split(",") if os.environ.get("ALLOWED_IMAGES") else []
@@ -20,7 +27,87 @@ RUNNER_SECRET = os.environ.get("RUNNER_SECRET", "")
 MAX_CONCURRENT_JOBS = int(os.environ.get("MAX_CONCURRENT_JOBS", "10"))
 NUCLEI_TEMPLATES_VOL = "redscope_nuclei_templates"
 
+# job 状态原来只在内存里：scan-runner 一重启（compose recreate、docker
+# restart、甚至健康检查失败后的自动重启），进行中的任务就永久卡在 running，
+# 而扫描容器还在后台跑，没人认领。落盘到共享卷，重启即可恢复。
+JOBS_FILE = Path(os.environ.get("JOBS_FILE", "/app/output/.jobs.json"))
 jobs: dict[str, dict] = {}
+_JOBS_TERMINAL = ("completed", "failed", "cancelled")
+
+
+def _load_jobs() -> None:
+    if not JOBS_FILE.exists():
+        return
+    try:
+        data = json.loads(JOBS_FILE.read_text(encoding="utf-8"))
+        jobs.update(data if isinstance(data, dict) else {})
+    except Exception as e:
+        print(f"[JOBS] load failed: {e}", flush=True)
+
+
+def _save_jobs() -> None:
+    try:
+        JOBS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = JOBS_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(JOBS_FILE)
+    except Exception as e:
+        print(f"[JOBS] save failed: {e}", flush=True)
+
+
+def _reconcile_jobs() -> None:
+    """启动时把「重启前还在 running、但容器已经没了」的 job 标成 failed，
+    不让它们继续伪装成运行中。"""
+    import docker as _docker
+
+    try:
+        client = _docker.from_env(timeout=10)
+    except Exception as e:
+        print(f"[JOBS] reconcile skipped, docker unavailable: {e}", flush=True)
+        return
+    changed = False
+    for job_id, job in jobs.items():
+        if job.get("status") not in ("running", "pending"):
+            continue
+        cid = job.get("container_id")
+        c = None
+        if cid:
+            try:
+                c = client.containers.get(cid)
+            except Exception:
+                c = None
+
+        if c is not None and c.status == "exited":
+            # 容器已经跑完了，但重启把等它的线程杀掉了 —— 直接按退出码结算，
+            # 不能因为「容器还在」就当成任务还活着。
+            exit_code = (c.attrs.get("State") or {}).get("ExitCode", -1)
+            job["status"] = "completed" if exit_code == 0 else "failed"
+            job["exit_code"] = exit_code
+            if exit_code != 0:
+                job["error"] = f"runner 重启期间任务结束，退出码 {exit_code}"
+            job["finished_at"] = datetime.now().isoformat()
+            changed = True
+            print(f"[JOBS] reconciled {job_id} -> {job['status']} (exited {exit_code})", flush=True)
+            continue
+
+        if c is not None and c.status in ("running", "created"):
+            # 容器还在跑，但重启后没有线程继续 wait 它，永远不会有人结算。
+            # 标 failed 并提示重跑，比留着「运行中」诚实。
+            job["status"] = "failed"
+            job["error"] = "runner 重启，任务跟踪中断（容器仍可能在后台运行，请确认后重跑）"
+            job["finished_at"] = datetime.now().isoformat()
+            changed = True
+            print(f"[JOBS] reconciled {job_id} -> failed (container alive, orphaned)", flush=True)
+            continue
+
+        # 容器已经不在了
+        job["status"] = "failed"
+        job["error"] = "runner 重启导致任务中断（扫描容器已不在）"
+        job["finished_at"] = datetime.now().isoformat()
+        changed = True
+        print(f"[JOBS] reconciled {job_id} -> failed (container missing)", flush=True)
+    if changed:
+        _save_jobs()
 _job_semaphore = asyncio.Semaphore(MAX_CONCURRENT_JOBS)
 
 
@@ -75,6 +162,7 @@ async def create_job(req: JobRequest, request: Request):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     jobs[job_id] = {"status": "running", "started_at": datetime.now().isoformat(), "container_id": None}
+    _save_jobs()
 
     async def run():
         async with _job_semaphore:
@@ -149,29 +237,58 @@ async def create_job(req: JobRequest, request: Request):
                 )
 
                 jobs[job_id]["container_id"] = container.id
+                _save_jobs()
 
                 loop = asyncio.get_event_loop()
-                result = await loop.run_in_executor(None, lambda: container.wait(timeout=3600))
-                exit_code = result.get("StatusCode", -1)
+                # 默认 15 分钟。之前是 3600：卡死的任务会挂一小时，
+                # 前端只看到「运行中」，没人知道它已经死了。
+                job_timeout = int(os.environ.get("SCAN_JOB_TIMEOUT", "900"))
+                try:
+                    result = await loop.run_in_executor(None, lambda: container.wait(timeout=job_timeout))
+                    exit_code = result.get("StatusCode", -1)
+                    timed_out = False
+                except Exception as wait_err:
+                    print(f"[SCAN] job {job_id} timeout/error after {job_timeout}s: {wait_err}", flush=True)
+                    try:
+                        container.kill()
+                    except Exception:
+                        pass
+                    exit_code = -1
+                    timed_out = True
 
-                stdout = container.logs(stdout=True, stderr=False)
-                stderr = container.logs(stdout=False, stderr=True)
-                (output_dir / "stdout.log").write_bytes(stdout)
-                (output_dir / "stderr.log").write_bytes(stderr)
+                # 读日志失败不能让整个 job 失败：容器可能被外部 rm、
+                # 或被 auto_remove 清掉，但扫描产物（result.xml）已经落在共享卷里。
+                try:
+                    stdout = container.logs(stdout=True, stderr=False)
+                    stderr = container.logs(stdout=False, stderr=True)
+                    (output_dir / "stdout.log").write_bytes(stdout)
+                    (output_dir / "stderr.log").write_bytes(stderr)
+                except Exception as log_err:
+                    stdout, stderr = b"", f"[日志读取失败: {log_err}]".encode()
+                    print(f"[SCAN] logs unavailable for {job_id}: {log_err}", flush=True)
 
-                container.remove(force=True)
+                try:
+                    container.remove(force=True)
+                except Exception as rm_err:
+                    print(f"[SCAN] container already gone for {job_id}: {rm_err}", flush=True)
 
+                err_text = stderr.decode(errors="replace")[:2000]
+                if timed_out and not err_text:
+                    err_text = f"扫描超时（{job_timeout}s），已强制终止"
                 jobs[job_id].update({
                     "status": "completed" if exit_code == 0 else "failed",
                     "exit_code": exit_code,
                     "output_dir": str(output_dir),
-                    "error": stderr.decode(errors="replace")[:2000] if exit_code != 0 else "",
-                    "stderr_summary": stderr.decode(errors="replace")[:2000],
+                    "error": err_text if exit_code != 0 else "",
+                    "stderr_summary": err_text,
+                    "timed_out": timed_out,
                     "finished_at": datetime.now().isoformat(),
                 })
+                _save_jobs()
 
             except Exception as e:
                 jobs[job_id].update({"status": "failed", "error": str(e), "finished_at": datetime.now().isoformat()})
+                _save_jobs()
                 try:
                     client = docker.from_env()
                     client.containers.get(f"rs_scan_{job_id}").remove(force=True)
@@ -217,15 +334,32 @@ async def cancel_job(job_id: str, request: Request):
             pass
 
     jobs[job_id]["status"] = "cancelled"
+    _save_jobs()
     return {"status": "cancelled"}
 
 
 @app.get("/health")
 async def health():
+    """健康检查必须反映「能不能干活」，不能只反映「进程还活着」。
+
+    docker 连不上时返回 503：scan-runner 的全部价值就是起扫描容器，
+    daemon 不可用等于功能全废，但以前这里返回 200 + status=ok，
+    任何监控和 compose healthcheck 都发现不了。
+    """
     import docker
+    from fastapi.responses import JSONResponse
+
     try:
-        client = docker.from_env()
-        client.ping()
-        return {"status": "ok", "docker": "connected"}
+        client = docker.from_env(timeout=10)
+        version = client.version().get("Version", "")
+        return {"status": "ok", "docker": "connected", "docker_version": version}
     except Exception as e:
-        return {"status": "degraded", "docker": "error"}
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "docker": "error",
+                "detail": f"{type(e).__name__}: {e}"[:300],
+                "hint": "容器可能缺少 docker.sock 的组权限（group_add: 0）或 daemon 未启动",
+            },
+        )

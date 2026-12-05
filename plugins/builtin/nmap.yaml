@@ -29,8 +29,13 @@ plugin:
       required: false
       description: "额外参数"
 
-  # -n 跳过反向 DNS：不加的话每个开放端口都要等解析超时，扫描会卡住
-  command: "nmap {scan_type} -n -p {ports} {extra_args} -oX /output/result.xml {target}"
+  # 扫描速度参数（血泪）：
+  #   -n            跳过反向 DNS，否则每个开放端口都等解析超时
+  #   -T4           激进时序，局域网必需；默认 T3 在 1 万端口上要跑十几分钟
+  #   --max-retries 1  默认重传 2 次，目标 DROP 端口时会把时间翻三倍
+  #   --host-timeout 5m  单主机硬上限，避免一台机器拖死整个任务
+  #   --min-rate 300     保底发包速率，防止被 RTT 自适应压到极低
+  command: "nmap {scan_type} -n -T4 --max-retries 1 --host-timeout 5m --min-rate 300 -p {ports} {extra_args} -oX /output/result.xml {target}"
 
   output:
     format: xml
