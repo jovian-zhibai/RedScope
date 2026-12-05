@@ -63,6 +63,10 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - scan_output:/app/output
+    # docker.sock 是 root:root 660，容器里 scanner(999) 不在该组，
+    # 不加这一行 scan-runner 永远连不上 daemon —— 扫描功能等于死着，但 /health 仍返回 200。
+    group_add:
+      - "0"
     ports:
       - "127.0.0.1:9090:9090"
     healthcheck:

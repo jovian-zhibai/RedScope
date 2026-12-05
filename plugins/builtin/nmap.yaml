@@ -29,7 +29,8 @@ plugin:
       required: false
       description: "额外参数"
 
-  command: "nmap {scan_type} -p {ports} {extra_args} -oX /output/result.xml {target}"
+  # -n 跳过反向 DNS：不加的话每个开放端口都要等解析超时，扫描会卡住
+  command: "nmap {scan_type} -n -p {ports} {extra_args} -oX /output/result.xml {target}"
 
   output:
     format: xml

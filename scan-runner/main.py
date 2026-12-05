@@ -110,16 +110,24 @@ async def create_job(req: JobRequest, request: Request):
                     if req.command and "-t" not in req.command:
                         req.command.extend(["-t", "/root/nuclei-templates"])
 
-                # Strip duplicate command name if image has entrypoint
+                # Strip duplicate command name if image has entrypoint.
+                # 不 strip 的话 `docker run nmap:7.95 nmap -sS ...` 会让 nmap 把
+                # "nmap" 当成目标主机（Failed to resolve "nmap"）。
                 try:
                     img = client.images.get(req.image)
                     entrypoint = img.attrs.get("Config", {}).get("Entrypoint") or []
+                    print(f"[SCAN] entrypoint={entrypoint!r} cmd_before={req.command!r}", flush=True)
                     if entrypoint and req.command:
                         ep_bin = Path(entrypoint[0]).name
                         if req.command[0] == ep_bin:
                             req.command = req.command[1:]
-                except Exception:
-                    pass
+                            print(f"[SCAN] stripped -> {req.command!r}", flush=True)
+                        else:
+                            print(f"[SCAN] NOT stripped: {req.command[0]!r} != {ep_bin!r}", flush=True)
+                    else:
+                        print(f"[SCAN] skip strip: entrypoint={entrypoint!r} cmd={bool(req.command)}", flush=True)
+                except Exception as e:
+                    print(f"[SCAN] strip failed: {type(e).__name__}: {e}", flush=True)
 
                 print(f"[SCAN] image={req.image} command={req.command}", flush=True)
 
@@ -133,6 +141,7 @@ async def create_job(req: JobRequest, request: Request):
                     cpu_count=req.cpu_count,
                     read_only=not is_nuclei,
                     cap_drop=["ALL"],
+                    # nmap -sS / fscan 要发原始包，没有 NET_RAW 会静默卡住（不报错、无输出）
                     cap_add=["NET_RAW"],
                     tmpfs={"/tmp": "", "/root/.config": "", "/root/.local": "", "/home": ""},
                     volumes=volumes,
