@@ -93,6 +93,8 @@ services:
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
       ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      # CI 用它固定管理员密码；生产留空则随机生成
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
     volumes:
       - scan_output:/app/output
       - ./plugins:/app/plugins
@@ -133,6 +135,8 @@ services:
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
       ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      # CI 用它固定管理员密码；生产留空则随机生成
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
     volumes:
       - scan_output:/app/output  # rw needed for _run_local fallback; Docker scans go through scan-runner
       - ./plugins:/app/plugins:ro
