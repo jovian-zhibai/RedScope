@@ -53,6 +53,8 @@ run_suite "冒烟测试（33 项）"        python3 scripts/e2e_smoke.py
 run_suite "任务状态诚实性"          python3 scripts/verify_scan_status.py
 run_suite "报告生成与导出"          python3 scripts/test_reports.py
 run_suite "基线与知识库"            python3 scripts/test_baseline_knowledge.py
+run_suite "作战模块（会话/凭据/截图/模板）" python3 scripts/test_ops.py
+run_suite "导入导出"                python3 scripts/test_import_export.py
 
 # 引擎：只跑本地有镜像的，缺镜像的明确跳过而不是假装失败
 say ""

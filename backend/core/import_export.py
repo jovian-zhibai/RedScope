@@ -112,3 +112,55 @@ def _is_ip(s: str) -> bool:
         return True
     except ValueError:
         return False
+
+
+def import_project_archive(db: Session, project_id: int, data: dict) -> dict:
+    """把归档快照里的资产与漏洞导入到指定项目。
+
+    只有导出没有导入，等于备份了恢复不回来 —— 迁项目、并项目、跨环境搬
+    数据这些场景全都做不了。这里按归档格式反向写回。
+    """
+    n_assets = n_findings = 0
+    skipped = 0
+
+    for a in data.get("assets") or []:
+        if not isinstance(a, dict):
+            skipped += 1
+            continue
+        host = str(a.get("host") or "").strip()
+        if not host:
+            skipped += 1
+            continue
+        port = a.get("port")
+        db.add(Asset(
+            project_id=project_id,
+            asset_type="ip" if _is_ip(host) else "domain",
+            host=host,
+            port=int(port) if str(port or "").isdigit() else None,
+            application=a.get("application"),
+            importance=a.get("importance") or "normal",
+            discovered_by="archive_import",
+        ))
+        n_assets += 1
+
+    for f in data.get("findings") or []:
+        if not isinstance(f, dict):
+            skipped += 1
+            continue
+        title = str(f.get("title") or "").strip()
+        if not title:
+            skipped += 1
+            continue
+        db.add(Finding(
+            project_id=project_id,
+            title=title[:500],
+            severity=f.get("severity") or "info",
+            vuln_type=f.get("vuln_type"),
+            description=f.get("description"),
+            solution=f.get("solution"),
+            fix_status=f.get("fix_status") or "unfixed",
+        ))
+        n_findings += 1
+
+    db.commit()
+    return {"assets": n_assets, "findings": n_findings, "skipped": skipped}

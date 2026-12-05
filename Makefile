@@ -1,4 +1,4 @@
-.PHONY: setup dev build up down test test-smoke test-engines test-reports test-scan-status test-knowledge test-all migrate backup restore clean help
+.PHONY: setup dev build up down test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-all migrate backup restore clean help
 
 # ── 构建 ────────────────────────────────────────────────────────────────
 # DOCKER_BUILDKIT=0 不是可选项，是这个环境下唯一能成功的构建方式。
@@ -73,6 +73,12 @@ test-scan-status:
 test-knowledge:
 	@python3 scripts/test_baseline_knowledge.py
 
+test-ops:
+	@python3 scripts/test_ops.py
+
+test-import-export:
+	@python3 scripts/test_import_export.py
+
 migrate:
 	cd backend && alembic revision --autogenerate -m "$(msg)"
 	cd backend && alembic upgrade head
@@ -101,3 +107,5 @@ help:
 	@echo "  make test-reports  报告生成与四种格式导出"
 	@echo "  make test-scan-status  任务状态诚实性（成功/失败/超时/僵尸）"
 	@echo "  make test-knowledge    基线 + 知识库"
+	@echo "  make test-ops          会话/凭据/截图/录制/风险接受/模板"
+	@echo "  make test-import-export 插件包/项目归档/CSV/Nessus 导入导出"

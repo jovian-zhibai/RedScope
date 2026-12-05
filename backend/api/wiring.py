@@ -208,10 +208,25 @@ async def import_csv_assets(project_id: int, _=Depends(require_project), file: U
     from backend.database_sync import SyncSession as SS
 
     content = await file.read()
-    csv_text = content.decode("utf-8-sig")
+    try:
+        csv_text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(400, "文件不是 UTF-8 编码，请另存为 UTF-8 后重试")
 
-    with SS() as sync_db:
-        count = import_assets_from_csv(sync_db, project_id, csv_text)
+    try:
+        with SS() as sync_db:
+            count = import_assets_from_csv(sync_db, project_id, csv_text)
+    except Exception as e:
+        raise HTTPException(400, f"CSV 解析失败: {e}")
+
+    # 0 条不是"成功导入 0 个"，几乎总是表头不对或列名没认出来。
+    # 返回 200 会让用户以为导进去了。
+    if count == 0:
+        head = csv_text.splitlines()[0] if csv_text.strip() else "(空文件)"
+        raise HTTPException(
+            400,
+            f"没有解析到任何资产。表头需要包含 host 或 ip 列，当前表头: {head[:120]}",
+        )
 
     return {"imported": count, "message": f"成功导入 {count} 个资产"}
 
@@ -222,10 +237,22 @@ async def import_nessus_report(project_id: int, _=Depends(require_project), file
     from backend.database_sync import SyncSession as SS
 
     content = await file.read()
-    xml_text = content.decode("utf-8")
+    try:
+        xml_text = content.decode("utf-8", "ignore")
+    except Exception:
+        raise HTTPException(400, "无法读取文件内容")
 
-    with SS() as sync_db:
-        count = import_nessus_xml(sync_db, project_id, xml_text)
+    try:
+        with SS() as sync_db:
+            count = import_nessus_xml(sync_db, project_id, xml_text)
+    except Exception as e:
+        raise HTTPException(400, f"Nessus 解析失败: {e}")
+
+    if count == 0:
+        raise HTTPException(
+            400,
+            "没有解析到任何漏洞：请确认是 Nessus 导出的 .nessus 文件，且包含 severity>=1 的 ReportItem",
+        )
 
     return {"imported": count, "message": f"成功导入 {count} 个漏洞"}
 
@@ -255,6 +282,48 @@ async def export_project_archive(project_id: int, _=Depends(require_project), db
         archive = export_project_archive(sync_db, project_id)
 
     return archive
+
+
+class ArchiveImportRequest(BaseModel):
+    assets: list = []
+    findings: list = []
+    mode: str = "merge"   # merge 追加 / replace 先清空再导入
+
+
+@router.post("/projects/{project_id}/import/archive")
+async def import_project_archive_endpoint(
+    project_id: int,
+    req: ArchiveImportRequest,
+    _=Depends(require_project),
+    db: AsyncSession = Depends(get_db),
+):
+    """导入项目归档快照。此前只有导出，恢复不回来。"""
+    from backend.core.import_export import import_project_archive
+    from backend.database_sync import SyncSession as SS
+
+    if not req.assets and not req.findings:
+        raise HTTPException(400, "归档中没有任何资产或漏洞，请检查文件是否选错")
+
+    if req.mode == "replace":
+        from sqlalchemy import delete
+
+        await db.execute(delete(Asset).where(Asset.project_id == project_id))
+        await db.execute(delete(Finding).where(Finding.project_id == project_id))
+        await db.commit()
+
+    with SS() as sync_db:
+        res = import_project_archive(sync_db, project_id, {
+            "assets": req.assets, "findings": req.findings,
+        })
+
+    if res["assets"] == 0 and res["findings"] == 0:
+        raise HTTPException(400, "归档解析后没有可导入的记录，请检查字段是否完整")
+
+    return {
+        **res,
+        "message": f"导入 {res['assets']} 个资产、{res['findings']} 个漏洞"
+                   + (f"，跳过 {res['skipped']} 条无效记录" if res["skipped"] else ""),
+    }
 
 
 # ─── Pipeline Execution ──────────────────────────────────
