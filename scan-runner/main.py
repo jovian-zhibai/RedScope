@@ -381,3 +381,69 @@ async def health():
                 "hint": "容器可能缺少 docker.sock 的组权限（group_add: 0）或 daemon 未启动",
             },
         )
+
+
+# ─── 靶场（Labs）─────────────────────────────────────────────
+# 靶场容器由这里起，因为只有 scan-runner 持有 docker.sock。
+# backend 侧只做代理，不碰 docker。
+
+from labs import LABS, get_lab, list_labs, start_lab, stop_lab, lab_status
+
+
+def _verify_secret(request: Request):
+    """与 /jobs 一致的鉴权。"""
+    if RUNNER_SECRET and request.headers.get("X-Runner-Secret") != RUNNER_SECRET:
+        raise HTTPException(403, "Invalid runner secret")
+
+
+@app.get("/labs")
+async def labs_list(request: Request):
+    _verify_secret(request)
+    import docker as _d
+
+    client = _d.from_env(timeout=10)
+    out = []
+    for lab in list_labs():
+        st = lab_status(client, lab["name"])
+        out.append({**lab, "state": st["state"]})
+    return {"items": out}
+
+
+@app.post("/labs/{lab_name}/up")
+async def labs_up(lab_name: str, request: Request):
+    _verify_secret(request)
+    import docker as _d
+
+    if not get_lab(lab_name):
+        raise HTTPException(404, f"未知靶场: {lab_name}")
+    client = _d.from_env(timeout=30)
+    try:
+        return start_lab(client, lab_name)
+    except Exception as e:
+        raise HTTPException(500, f"启动靶场失败: {e}")
+
+
+@app.post("/labs/{lab_name}/down")
+async def labs_down(lab_name: str, request: Request):
+    _verify_secret(request)
+    import docker as _d
+
+    if not get_lab(lab_name):
+        raise HTTPException(404, f"未知靶场: {lab_name}")
+    client = _d.from_env(timeout=30)
+    try:
+        return stop_lab(client, lab_name)
+    except Exception as e:
+        raise HTTPException(500, f"停止靶场失败: {e}")
+
+
+@app.get("/labs/{lab_name}")
+async def labs_detail(lab_name: str, request: Request):
+    _verify_secret(request)
+    import docker as _d
+
+    lab = get_lab(lab_name)
+    if not lab:
+        raise HTTPException(404, f"未知靶场: {lab_name}")
+    client = _d.from_env(timeout=10)
+    return {**lab.to_dict(), **lab_status(client, lab_name)}

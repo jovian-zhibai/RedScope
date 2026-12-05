@@ -10,6 +10,7 @@ COPY scan-runner/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY scan-runner/main.py /app/main.py
+COPY scan-runner/labs.py /app/labs.py
 
 RUN groupadd -r scanner && useradd -r -g scanner scanner
 RUN mkdir -p /app/output && chown -R scanner:scanner /app/output
