@@ -21,6 +21,13 @@ class Finding(Base):
     found_by = Column(String(30))
     is_verified = Column(Boolean, default=False)
     is_false_positive = Column(Boolean, default=False)
+    # 置信度：判断这条 finding 有多可信，用来压误报。
+    # high   — 多引擎交叉命中，或有 CVE 编号 + 明确证据
+    # medium — 单引擎命中，证据能自洽（200 + 敏感内容）
+    # low    — 只有路径存在、证据弱（403/301、无内容验证）
+    # reason 存判定依据，客户问"凭什么说这是真的"时有据可查
+    confidence = Column(String(10), default="medium")
+    confidence_reason = Column(String(256))
     business_impact = Column(String(20))
     combined_risk_score = Column(Numeric(3, 1))
     evidence = Column(JSONB)

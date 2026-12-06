@@ -348,6 +348,22 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
                 detail = detail or extra.get("detail")
                 solution = solution or extra.get("solution")
 
+            # 置信度：同一次扫描里，别的引擎有没有报同一个问题。
+            # 两个引擎都报了 → 误报概率大降 → high。
+            # 注意跨引擎统计只能查库：单个引擎的解析结果里看不到别的引擎
+            # 报了什么，而且后跑的引擎能看到先跑的，形成交叉验证。
+            from backend.core.confidence import assess
+            from sqlalchemy import func as _func
+            _others = db.execute(
+                select(_func.count(Finding.id.distinct())).where(
+                    Finding.project_id == project_id,
+                    Finding.title == f.get("title"),
+                    Finding.found_by != plugin.name,
+                    Finding.deleted_at.is_(None),
+                )
+            ).scalar() or 0
+            conf, conf_reason = assess(f, cross_engine_hits=1 + _others)
+
             finding = Finding(
                 project_id=project_id,
                 asset_id=asset_id,
@@ -361,6 +377,8 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
                 found_by=plugin.name,
                 evidence=f.get("evidence"),
                 dedup_hash=f.get("dedup_hash"),
+                confidence=conf,
+                confidence_reason=conf_reason,
             )
             db.add(finding)
             created_findings.append(finding)
