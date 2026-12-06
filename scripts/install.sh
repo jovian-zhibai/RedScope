@@ -105,7 +105,15 @@ ok "容器已启动"
 say "=== 3.5 准备 nuclei 模板 ==="
 # 模板是扫描能力的根。空模板 = 每次都扫出 0 漏洞，而且不报错。
 # 这里做三件事：确认卷存在、检查里面有没有模板、空了就从镜像里导一份。
-TPL_VOL="${COMPOSE_PROJECT_NAME:-$(basename "$ROOT")}_nuclei_templates"
+# 卷名前缀必须和 compose 实际用的一致。不能靠 basename 猜 ——
+# 目录名是 RedScope（大写），compose 项目名是小写 redscope，
+# 猜错就会新建一个空卷，然后「导入成功」到错误的卷里，
+# 真正在用的那个还是空的 → 扫描永远 0 漏洞。
+PROJECT=$(docker compose config --format json 2>/dev/null \
+    | python3 -c "import sys,json;print(json.load(sys.stdin).get('name',''))" 2>/dev/null \
+    || echo "")
+[ -z "$PROJECT" ] && PROJECT=$(basename "$ROOT" | tr '[:upper:]' '[:lower:]')
+TPL_VOL="${PROJECT}_nuclei_templates"
 if ! docker volume inspect "$TPL_VOL" >/dev/null 2>&1; then
     docker volume create "$TPL_VOL" >/dev/null
 fi
