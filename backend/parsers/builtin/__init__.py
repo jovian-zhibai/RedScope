@@ -257,7 +257,29 @@ def parse_sqlmap(file_path: str, output_dir: str) -> list[dict]:
 
 
 def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
+    """解析 dirsearch 的 JSON 结果。
+
+    降噪是关键：dirsearch 默认字典会扫出成百上千条 403 ——
+    `cgi-bin/awstats.pl [403]`、`cgi-bin/mt.cgi [403]` 这类，
+    只说明「服务器拒绝访问」，不代表存在可利用的东西。
+    把它们当 finding 会把报告淹掉（实测一个 Pikachu 靶场出了 83 条，
+    其中 70+ 条是 cgi-bin 的 403）。
+
+    收录规则：
+        200 / 301 / 302 + 敏感路径  -> medium（真能访问，且是敏感文件）
+        200 / 301 / 302 + 普通路径  -> info（只是个目录）
+        403 及以上                  -> 丢弃（没证据说明有问题）
+
+    敏感路径按「能直接拿到数据」判，不是按名字像不像。
+    """
     results = []
+    # 这些路径一旦 200，就是实打实的源码/配置/备份泄露
+    sensitive_patterns = [
+        ".git", ".svn", ".env", ".ds_store", ".bak", "backup",
+        "config", "database", ".sql", ".log", "phpinfo",
+        "wp-admin", "dockerfile", "docker-compose", "id_rsa",
+        ".htpasswd", ".ssh", "web.config", ".idea", "vendor/",
+    ]
     try:
         with open(file_path) as f:
             data = json.load(f)
@@ -265,27 +287,33 @@ def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
         entries = data if isinstance(data, list) else data.get("results", [])
         for item in entries:
             url = item.get("url", "")
-            status = item.get("status", 0)
-            if status in (200, 301, 302, 403):
+            status = int(item.get("status", 0) or 0)
+
+            # 403/401/500 只说明「拒绝了」，不构成发现
+            if status not in (200, 301, 302):
+                continue
+
+            path = (item.get("path", url) or url).lower()
+            hit = next((p for p in sensitive_patterns if p in path), "")
+            if hit:
+                severity = "medium"
+                title = f"敏感文件暴露: {url} [{status}]"
+                vuln_type = "info_leak"
+                desc = f"发现可直接访问的敏感路径（{hit}），HTTP {status}"
+            else:
                 severity = "info"
                 title = f"目录发现: {url} [{status}]"
-                path = item.get("path", url)
-                sensitive_patterns = [".git", ".env", ".bak", "backup", "admin", "config",
-                                      "phpinfo", ".sql", ".log", "wp-admin", ".svn"]
-                for pat in sensitive_patterns:
-                    if pat in path.lower():
-                        severity = "medium"
-                        title = f"敏感文件发现: {url} [{status}]"
-                        break
+                vuln_type = "directory"
+                desc = f"发现路径 {path}，HTTP {status}"
 
-                results.append({
-                    "title": title,
-                    "vuln_type": "info_leak" if severity != "info" else "directory",
-                    "severity": severity,
-                    "description": f"发现路径 {path}, HTTP状态码 {status}",
-                    "host": url,
-                    "dedup_hash": _dedup_hash("dirsearch", url),
-                })
+            results.append({
+                "title": title,
+                "vuln_type": vuln_type,
+                "severity": severity,
+                "description": desc,
+                "host": url,
+                "dedup_hash": _dedup_hash("dirsearch", url),
+            })
     except Exception as e:
         logger.error(f"[dirsearch] Parse failed for {file_path}: {e}", exc_info=True)
     return results
