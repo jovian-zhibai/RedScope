@@ -80,10 +80,11 @@ services:
     # - 原生 Docker：socket 是 root:docker 660，GID 因发行版而异（999/1001/998）
     # - OrbStack：宿主 socket 是符号链接（GID 可能显示为 1），
     #   但容器内挂进去的实际是 root:root 660（GID=0）
-    # 两个都加，两种环境都能连上。多一个组不影响安全（docker.sock 本身
-    # 就是 root 权限，能写 socket 就等于能控制宿主机）。
+    # 只需要 docker.sock 的 GID 一个组。
+    # 不要额外写死 - "0"：DOCKER_GID 未设置时默认就是 0，
+    # 两个 0 会让 compose 校验直接报
+    # "group_add items at 0 and 1 are equal" 并拒绝启动。
     group_add:
-      - "0"
       - "${DOCKER_GID:-0}"
     ports:
       - "127.0.0.1:9090:9090"
