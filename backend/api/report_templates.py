@@ -47,10 +47,38 @@ def _serialize(t: ReportTemplate) -> dict:
 
 
 async def ensure_builtin_templates(db: AsyncSession) -> None:
-    """首次访问时把内置模板种进去（幂等）。"""
-    existing = await db.execute(select(ReportTemplate).where(ReportTemplate.is_builtin == True))  # noqa: E712
-    if existing.scalars().first():
+    """把内置模板种进去，并且给已有模板补齐新增的章节（幂等）。
+
+    为什么不能只在空表时种：升级会新增章节（比如「测试方法与覆盖范围」），
+    老部署里模板已经存在，直接 return 就永远拿不到新章节 ——
+    客户用模板出报告时这一章会凭空消失，而且没有任何报错。
+    """
+    existing = (await db.execute(
+        select(ReportTemplate).where(ReportTemplate.is_builtin == True)  # noqa: E712
+    )).scalars().all()
+
+    if existing:
+        by_name = {t.name: t for t in existing}
+        patched = False
+        for spec in BUILTIN_TEMPLATES:
+            tpl = by_name.get(spec["name"])
+            if not tpl:
+                continue
+            cur = tpl.sections if isinstance(tpl.sections, list) else []
+            have = {s.get("key") for s in cur if isinstance(s, dict)}
+            added = [dict(s, enabled=True) for s in spec["sections"]
+                     if s.get("key") not in have]
+            if added:
+                # 按目录顺序插入，别一股脑塞到末尾
+                order = {s["key"]: i for i, s in enumerate(SECTION_CATALOG)}
+                merged = cur + added
+                merged.sort(key=lambda s: order.get(s.get("key"), 999))
+                tpl.sections = merged
+                patched = True
+        if patched:
+            await db.commit()
         return
+
     for spec in BUILTIN_TEMPLATES:
         db.add(ReportTemplate(
             name=spec["name"],

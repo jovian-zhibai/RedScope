@@ -13,6 +13,7 @@
      路径遍历只认 /etc/passwd 特征串 —— 宁可漏报也不制造误报
 """
 import json
+import os
 import logging
 import re
 import time
@@ -45,12 +46,21 @@ PASSWD_SIGNS = ["root:x:0:0", "daemon:x:1:1", "nobody:x:", "/bin/bash"]
 SKIP_LINK = ("logout", "signout", "sign_out", "log_out", "exit", "quit", "delete")
 
 
-def _collect_targets(base, client, max_pages=30, on_page=None):
+def _collect_targets(base, client, max_pages=None, on_page=None):
     """收集「端点 → {method, params}」映射。
 
     GET 和 POST 都要收：现代应用大量参数走 POST（登录、搜索、提交），
     只测 GET 会漏掉一半以上的注入面。
     """
+    if max_pages is None:
+        # 默认 150 页。原来是 30，压测时发现 1000 页的站点 5 秒就「扫完」了 ——
+        # 不是快，是只走了 30 个页面，后面的入口全没进过爬虫队列。
+        # 真实系统入口页通常在前 30 页，但二级功能页往往在第 50~150 页之间。
+        try:
+            max_pages = int(os.environ.get("PARAM_FUZZ_MAX_PAGES", "150"))
+        except Exception:
+            max_pages = 150
+
     found = {}
 
     def add(url, names, method="get"):

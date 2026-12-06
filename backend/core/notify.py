@@ -95,6 +95,43 @@ async def notify_auth_expiring(webhook_url: str, channel: str, project_name: str
     await send_webhook(channel, webhook_url, title, content)
 
 
+async def notify_asset_change(changes: list[dict]):
+    """资产状态变化通知。
+
+    只推变化（上线/下线），不推「巡检完成，一切正常」——
+    每天一条「都正常」的通知，一周之内就没人看了。
+    """
+    if not changes:
+        return
+    offline = [c for c in changes if not c.get("to")]
+    online = [c for c in changes if c.get("to")]
+
+    lines = []
+    if offline:
+        lines.append(f"**离线 {len(offline)} 个**")
+        for c in offline[:10]:
+            lines.append(f"· {c.get('project','')} {c.get('host')}:{c.get('port')}")
+    if online:
+        lines.append(f"**恢复在线 {len(online)} 个**")
+        for c in online[:10]:
+            lines.append(f"· {c.get('project','')} {c.get('host')}:{c.get('port')}")
+
+    title = f"⚠️ 资产变化 {len(changes)} 项"
+    content = "\n".join(lines)
+
+    import os
+    channel = os.environ.get("NOTIFY_CHANNEL", "feishu_app")
+    webhook = os.environ.get("NOTIFY_WEBHOOK_URL", "")
+    try:
+        if webhook:
+            await send_webhook(channel, webhook, title, content)
+        else:
+            await _send_feishu_app(title, content)
+    except Exception as e:
+        import logging
+        logging.getLogger("redscope.notify").warning(f"[notify] 资产变化通知失败: {e}")
+
+
 async def _send_feishu_app(title: str, content: str):
     """自建应用直发。
 

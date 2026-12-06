@@ -336,6 +336,7 @@ SECTION_CATALOG = [
     {"key": "cover",       "title": "封面",         "desc": "标题、项目名、客户、日期、保密声明"},
     {"key": "summary",     "title": "测试概述",     "desc": "整体结论与风险分布"},
     {"key": "scope",       "title": "测试范围",     "desc": "授权范围与目标清单"},
+    {"key": "coverage",    "title": "测试方法与覆盖范围", "desc": "用了哪些引擎、是否登录态、哪些没覆盖、结果可信度"},
     {"key": "findings",    "title": "漏洞详情",     "desc": "每个漏洞的描述、复现、修复建议"},
     {"key": "retest",      "title": "复测结果",     "desc": "整改后的复测结论"},
     {"key": "statistics",  "title": "统计",         "desc": "按等级/类型的数量统计"},

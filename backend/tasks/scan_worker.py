@@ -471,5 +471,78 @@ def sync_vulnerability_intel():
 
 
 @celery_app.task(name="asset_monitor")
-def monitor_asset_changes(project_id: int):
-    pass
+def monitor_asset_changes(project_id: int | None = None):
+    """资产变化巡检：每天对已发现资产做一次存活探测。
+
+    为什么需要：安服是持续过程，客户资产每天都在变 —— 新开一个端口、
+    多一个测试环境、某个服务下线。不巡检的话，报告永远是扫描那天的快照，
+    客户三个月后拿到的还是「当时的结论」。
+
+    这里只做存活状态对比（在线→离线、离线→在线），不发全量扫描：
+    全量扫描成本高、有风险，应该由人决定什么时候做。
+    """
+    import asyncio
+    import logging
+    import httpx
+
+    log = logging.getLogger("asset_monitor")
+    from backend.models.asset import Asset
+    from backend.models.project import Project
+
+    changes = []
+    try:
+        with SyncSession() as db:
+            q = db.query(Asset).filter(Asset.deleted_at.is_(None))
+            if project_id:
+                q = q.filter(Asset.project_id == project_id)
+            assets = q.all()
+            if not assets:
+                log.info("[asset_monitor] 没有资产需要巡检")
+                return {"checked": 0, "changes": 0}
+
+            proj_names = {p.id: p.name for p in db.query(Project).all()}
+
+            with httpx.Client(verify=False, follow_redirects=True, timeout=10,
+                              headers={"User-Agent": "Mozilla/5.0 (compatible; RedScope-AssetMonitor)"}) as cli:
+                for a in assets:
+                    if a.protocol == "https":
+                        url = a.url or f"https://{a.host}:{a.port}"
+                    else:
+                        url = a.url or f"http://{a.host}:{a.port}"
+                    was = bool(a.is_alive)
+                    try:
+                        r = cli.get(url)
+                        now_alive = r.status_code < 500
+                    except Exception:
+                        now_alive = False
+
+                    if now_alive != was:
+                        changes.append({
+                            "project": proj_names.get(a.project_id, ""),
+                            "host": a.host,
+                            "port": a.port,
+                            "from": was,
+                            "to": now_alive,
+                        })
+                        a.is_alive = now_alive
+                    if now_alive:
+                        from datetime import datetime as _dt
+                        a.last_seen_at = _dt.utcnow()
+            db.commit()
+
+        # 有变化才通知。每次都推「资产正常」会让人关掉通知。
+        if changes:
+            try:
+                from backend.core.notify import notify_asset_change
+                asyncio.run(notify_asset_change(changes))
+            except Exception as e:
+                log.warning(f"[asset_monitor] 通知发送失败: {e}")
+            for c in changes:
+                state = "恢复在线" if c["to"] else "离线"
+                log.warning(f"[asset_monitor] {c['project']} {c['host']}:{c['port']} {state}")
+
+        log.info(f"[asset_monitor] 巡检 {len(assets)} 个资产，{len(changes)} 个变化")
+        return {"checked": len(assets), "changes": len(changes)}
+    except Exception as e:
+        log.error(f"[asset_monitor] 巡检失败: {e}", exc_info=True)
+        return {"error": str(e)[:200]}

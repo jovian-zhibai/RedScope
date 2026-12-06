@@ -31,10 +31,22 @@ celery_app.conf.beat_schedule = {
         "schedule": 60 * 60 * 24 * 7,          # 每周
         "options": {"expires": 3600},
     },
+    # 资产存活巡检：每天 03:00 跑一次。
+    # 挑凌晨是避开客户业务高峰，巡检本身虽然很轻，但没必要在白天发请求。
+    "asset-monitor": {
+        "task": "asset_monitor",
+        "schedule": 60 * 60 * 24,
+        "options": {"expires": 3600},
+    },
 }
-celery_app.conf.beat_schedule["weekly-report"]["schedule"] = __import__("celery.schedules", fromlist=["crontab"]).crontab(
+from celery.schedules import crontab  # noqa: E402
+
+celery_app.conf.beat_schedule["weekly-report"]["schedule"] = crontab(
     day_of_week=1, hour=9, minute=0
 )
+# 资产巡检固定凌晨 3 点，而不是「启动后每 24 小时」——
+# 后者会随部署时间漂移，半夜重启一次就变成白天跑。
+celery_app.conf.beat_schedule["asset-monitor"]["schedule"] = crontab(hour=3, minute=0)
 
 celery_app.autodiscover_tasks(["backend.tasks"])
 
