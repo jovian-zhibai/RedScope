@@ -1,4 +1,4 @@
-.PHONY: setup dev build up down test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-write test-all migrate backup restore clean help preflight install test-concurrency test-all-plus
+.PHONY: setup dev build up down pull-engines pull-templates test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-write test-all migrate backup restore clean help preflight install test-concurrency test-all-plus
 
 # ── 构建 ────────────────────────────────────────────────────────────────
 # DOCKER_BUILDKIT=0 不是可选项，是这个环境下唯一能成功的构建方式。
@@ -126,3 +126,33 @@ test-concurrency:
 
 test-all-plus: test test-concurrency
 	@echo "全量 + 压测完成"
+
+# ── 引擎镜像 ────────────────────────────────────────────────
+# 国内现场 registry 常被拦，默认走镜像源；有代理时设 RSPULL_PREFIX= 走官方源
+RSPULL_PREFIX ?= docker.1ms.run/
+
+pull-engines:
+	@echo "镜像前缀: $(RSPULL_PREFIX)（改官方源：make pull-engines RSPULL_PREFIX=）"
+	@for spec in \
+		instrumentisto/nmap:latest \
+		projectdiscovery/nuclei:v3.3.8 \
+		projectdiscovery/httpx:v1.6.9 \
+		projectdiscovery/subfinder:v2.6.7 \
+		sec32/dirsearch:latest \
+		osodevops/wafw00f:latest \
+		secsi/whatweb:latest \
+		ayasechan/fscan:latest ; do \
+		img=$${spec%:*}; tag=$${spec##*:}; \
+		echo "→ $$img:$$tag"; \
+		docker pull $(RSPULL_PREFIX)$$img:$$tag >/dev/null 2>&1 \
+			&& docker tag $(RSPULL_PREFIX)$$img:$$tag $$img:$$tag \
+			&& echo "   ✓" \
+			|| echo "   ✗ 失败（换代理或换镜像源）"; \
+	done
+	@echo ""
+	@echo "验证：bash scripts/preflight.sh"
+
+pull-templates:
+	@echo "拉取 nuclei 模板（走代理时设 HTTPS_PROXY）"
+	@docker run --rm -v redscope_nuclei_templates:/t --entrypoint sh projectdiscovery/nuclei:v3.3.8 \
+		-c "nuclei -update-templates -duc 2>&1 | tail -3; ls /t | head -3"
