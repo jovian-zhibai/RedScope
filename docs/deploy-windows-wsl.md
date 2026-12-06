@@ -41,6 +41,25 @@ docker tag  docker.1ms.run/projectdiscovery/nuclei:v3.3.8 projectdiscovery/nucle
 
 `docker save` 只在**同架构**机器之间可靠（例如两台 x86 服务器互传）。
 
+**怎么快速判断镜像架构对不对**：看大小。
+
+```bash
+docker images --format "{{.Repository}}:{{.Tag}} {{.Size}}" | grep nuclei
+# 544MB   ← arm64 残缺副本（Mac 上 dockersave 传过来的），x86 上起不来
+# 1.33GB  ← amd64 完整版，正确
+```
+
+标签存在 ≠ 镜像能用。`docker pull` 会说 "Image is up to date" 因为标签在，
+但 `docker run` 时才会报 `apply layer error`。**看到明显偏小就是坏的**：
+
+```bash
+docker rmi -f projectdiscovery/nuclei:v3.3.8
+docker pull --platform linux/amd64 projectdiscovery/nuclei:v3.3.8
+docker run --rm --platform linux/amd64 --entrypoint nuclei projectdiscovery/nuclei:v3.3.8 -version
+```
+
+最后一次验证那行 `Nuclei Engine Version: v3.3.8` 必须能打出来 —— 打不出来就是镜像坏的。
+
 ---
 
 ### 1. 镜像名对不上（`No such image: rs-xxx`）

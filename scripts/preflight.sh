@@ -141,6 +141,26 @@ else
     ok "8 个引擎镜像齐全"
 fi
 
+# 镜像「存在」不等于「能用」：从别的架构机器 docker save 过来的镜像，
+# tag 在但 layer 残缺，pull 会说 "up to date"，要到 run 才报 apply layer error。
+# 判断不能只看体积 —— nmap 镜像本来只有 61MB，正常得很。
+# 所以对全部引擎做一次「能不能跑」的实测。
+can_run() {
+    local img="$1" probe="$2"
+    docker image inspect "$img" >/dev/null 2>&1 || return 0   # 不存在已在上文报过
+    if docker run --rm --entrypoint sh "$img" -c "$probe" >/dev/null 2>&1; then
+        return 0
+    fi
+    bad "$img 存在但跑不起来（layer 残缺或架构不符）"
+    echo "      修：docker rmi -f $img && docker pull --platform linux/amd64 $img"
+}
+can_run projectdiscovery/nuclei:v3.3.8 "nuclei -version"
+can_run instrumentisto/nmap:latest "nmap --version"
+can_run projectdiscovery/httpx:v1.6.9 "httpx -version"
+# dirsearch 镜像里没有 PATH 上的 dirsearch 命令，工具本体在 /home/dirsearch/
+can_run sec32/dirsearch:latest "python3 /home/dirsearch/dirsearch.py --help"
+ok "引擎镜像可用性检查完成"
+
 # nuclei 模板库：空模板 = 扫了但什么都发现不了
 tpl_vols=$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E 'nuclei.?templates' || true)
 if [ -z "$tpl_vols" ]; then
