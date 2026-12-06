@@ -6,7 +6,7 @@ plugin:
   category: fuzz
 
   docker:
-    image: "ffuf/ffuf:latest"
+    image: "parrotsec/ffuf:latest"  # 原镜像名失效，改用 Parrot 官方多架构镜像
 
   inputs:
     - name: url

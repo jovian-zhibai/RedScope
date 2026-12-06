@@ -1,11 +1,15 @@
 <template>
-  <!-- 布局全部由路由级组件承担：/v2/* 挂 LayoutV2，
-       登录页自己不带布局（meta.noLayout）。
-       V1 的内联布局（sidebar / 搜索 / 快速建项目 / 终端）已全部迁到
-       LayoutV2.vue，这里不再需要任何分支判断。 -->
-  <router-view />
+  <!--
+    ElConfigProvider 统一 Element Plus 的语言。
+    不配的话，24 个页面的表格空状态全是英文「No Data」，
+    分页器是「Go to / items per page」，日期选择器是英文月份 ——
+    整个界面中文、组件英文，看起来很业余。
+  -->
+  <el-config-provider :locale="zhCn">
+    <router-view />
+  </el-config-provider>
 </template>
 
 <script setup>
-// 无逻辑。布局、主题、快捷键都在 LayoutV2.vue。
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 </script>

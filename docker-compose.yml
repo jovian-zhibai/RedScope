@@ -69,7 +69,7 @@ services:
       # 上根本不存在（ekultek/wafw00f、cyal1/dirsearch、lnxbil/whatweb、
       # shadowlianmc/fscan），留着只会让人以为「配好了」。
       # sqlmap / afrog / ffuf 暂无可用镜像，等有可靠来源再加回来。
-      ALLOWED_IMAGES: "instrumentisto/nmap,projectdiscovery/nuclei,projectdiscovery/subfinder,projectdiscovery/httpx,sec32/dirsearch,osodevops/wafw00f,secsi/whatweb,ayasechan/fscan"
+      ALLOWED_IMAGES: "instrumentisto/nmap,projectdiscovery/nuclei,projectdiscovery/subfinder,projectdiscovery/httpx,sec32/dirsearch,osodevops/wafw00f,secsi/whatweb,ayasechan/fscan,parrotsec/sqlmap,parrotsec/ffuf"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - scan_output:/app/output
@@ -81,11 +81,15 @@ services:
     # - OrbStack：宿主 socket 是符号链接（GID 可能显示为 1），
     #   但容器内挂进去的实际是 root:root 660（GID=0）
     # 只需要 docker.sock 的 GID 一个组。
-    # 不要额外写死 - "0"：DOCKER_GID 未设置时默认就是 0，
-    # 两个 0 会让 compose 校验直接报
-    # "group_add items at 0 and 1 are equal" 并拒绝启动。
+    # 既要 GID 0 也要探测到的 GID。
+    # 原因：OrbStack 下宿主的 /var/run/docker.sock 是符号链接，挂进容器后
+    # 变成 root:root 660（GID 0）；而原生 Docker 是 root:docker 660（GID 999/1001）。
+    # 只加探测值的话，OrbStack 环境访问不了 socket，/health 返回 503，
+    # backend 因为 depends_on 健康检查起不来 —— 整个平台全挂，但报错只在
+    # scan-runner 日志里出现一句 PermissionError。
     group_add:
-      - "${DOCKER_GID:-0}"
+      - "0"
+      - "${DOCKER_GID:-999}"
     ports:
       - "127.0.0.1:9090:9090"
     healthcheck:

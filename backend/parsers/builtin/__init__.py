@@ -35,6 +35,10 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
         "whatweb": parse_whatweb,
         "wafw00f": parse_wafw00f,
         "param-fuzz": parse_param_fuzz,
+    "ssrf-check": parse_generic_builtin,
+    "tls-check": parse_generic_builtin,
+    "ssrf-check": parse_generic_builtin,
+    "tls-check": parse_generic_builtin,
         "authz-check": parse_param_fuzz,
         "web-attacks": parse_param_fuzz,
     }
@@ -86,6 +90,22 @@ def _clean_nul(value: Any) -> Any:
 
 def _dedup_hash(*args) -> str:
     return hashlib.md5("|".join(str(a) for a in args).encode()).hexdigest()
+
+
+def parse_generic_builtin(file_path: str, output_dir: str) -> list[dict]:
+    """读取内置引擎写的 result.json（已经是标准 finding 结构）。
+
+    ssrf-check / tls-check 自己就把结果整理成 finding 格式了，
+    解析器只负责读出来，不做二次加工 —— 加工在引擎里做，
+    那里拿得到完整上下文（响应体、证书、时延）。
+    """
+    try:
+        with open(file_path) as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception as e:
+        logger.error(f"[generic] 解析 {file_path} 失败: {e}")
+        return []
 
 
 def parse_param_fuzz(file_path: str, output_dir: str) -> list[dict]:

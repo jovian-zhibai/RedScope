@@ -116,25 +116,40 @@ echo "DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)" >> .env
 
 ### 扫描引擎与镜像
 
-11 个引擎插件自带镜像名，但**只有实际拉得到、跑得通的才算数**。当前实测：
+16 个引擎，**只有实际拉得到、跑得通的才算数**。当前实测状态：
+
+#### 内置引擎（不起容器，直接在后端进程里跑）
+
+| 引擎 | 测什么 | 实测 |
+|---|---|---|
+| `param-fuzz` | SQL 注入 / XSS / 路径遍历 | ✅ DVWA 命中 6 条 |
+| `authz-check` | 垂直 / 水平越权 | ✅ DVWA 命中 1 条，0 误报 |
+| `web-attacks` | CSRF / 文件上传 / 弱口令 | ✅ 上传与弱口令各命中 1 条 |
+| `ssrf-check` | SSRF（含云元数据读取） | ✅ 检出本机服务访问 |
+| `tls-check` | 证书 / 协议版本 / 降级风险 | ✅ 自签名与域名不匹配可检出 |
+
+内置引擎的好处：几百行 HTTP 逻辑，打镜像的启动开销比扫描本身还大。
+
+#### 容器引擎
 
 | 引擎 | 用途 | 镜像 | 实测 |
 |---|---|---|---|
-| nmap | 端口与服务识别 | `instrumentisto/nmap:7.95` | ✅ 10000 端口 36 秒 |
-| httpx | HTTP 探活与指纹 | `projectdiscovery/httpx:v1.6.9` | ✅ 识别 Server/技术栈 |
-| nuclei | 模板化漏洞扫描 | `projectdiscovery/nuclei:v3.3.8` | ✅ 7162 模板，检出私钥泄露 |
-| subfinder | 子域枚举 | `projectdiscovery/subfinder:v2.6.7` | ✅ 50 个资产 |
-| dirsearch | 目录与文件爆破 | `sec32/dirsearch:latest` | ✅ 检出 28 条 |
+| nmap | 端口与服务识别 | `instrumentisto/nmap:7.95` | ✅ |
+| httpx | HTTP 探活与指纹 | `projectdiscovery/httpx:v1.6.9` | ✅ |
+| nuclei | 模板化漏洞扫描（含 644 个 OOB 模板） | `projectdiscovery/nuclei:v3.3.8` | ✅ |
+| subfinder | 子域枚举 | `projectdiscovery/subfinder:v2.6.7` | ✅ |
+| dirsearch | 目录与文件爆破 | `sec32/dirsearch:latest` | ✅ |
 | whatweb | Web 指纹 | `secsi/whatweb:latest` | ✅ |
 | wafw00f | WAF 识别 | `osodevops/wafw00f:latest` | ✅ |
 | fscan | 内网综合扫描 | `ayasechan/fscan:latest` | ✅ |
-| sqlmap | SQL 注入 | — | ❌ 镜像 manifest v1，containerd 2.1 不支持 |
-| afrog | 漏洞扫描 | — | ❌ ghcr 拉取被拒 |
-| ffuf | 目录爆破 | — | ❌ 镜像名失效 |
+| sqlmap | SQL 注入 | `parrotsec/sqlmap:latest` | ✅ 1.10.4 |
+| ffuf | 目录 / 参数 Fuzz | `parrotsec/ffuf:latest` | ✅ |
+| afrog | 漏洞扫描（与 nuclei 重叠） | — | ⚠️ 无官方镜像，默认禁用 |
 
-后三个需要自建镜像或换可靠来源。**除 nmap 外都是个人维护的第三方镜像**，扫描器又要挂进目标网络，生产环境建议自己构建并锁版本。
+**afrog 默认关闭**：官方只发 GitHub 二进制，`ghcr.io/zan8in/afrog` 拉取被拒。
+能力上和 nuclei 高度重叠，nuclei 的模板库更全。要用就自建镜像再改 `image`。
 
-镜像白名单在 `docker-compose.yml` 的 `ALLOWED_IMAGES`——scan-runner 只肯执行名单内的仓库，这是防止有人借平台跑任意镜像。
+镜像白名单在 `docker-compose.yml` 的 `ALLOWED_IMAGES` —— scan-runner 只肯执行名单内的仓库，防止有人借平台跑任意镜像。
 
 ### 测试
 

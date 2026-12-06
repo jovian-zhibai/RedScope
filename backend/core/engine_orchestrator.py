@@ -15,7 +15,7 @@ from backend.core.error_handler import logger
 
 # 不起容器、直接在 backend 进程里跑的引擎。
 # 这些引擎的逻辑就是几百行 HTTP 请求，单独打镜像启动开销比扫描本身还大。
-BUILTIN_ENGINES = {"param-fuzz", "authz-check", "web-attacks"}
+BUILTIN_ENGINES = {"param-fuzz", "authz-check", "web-attacks", "ssrf-check", "tls-check"}
 
 
 class EngineResult:
@@ -46,6 +46,10 @@ class EngineOrchestrator:
             from backend.engines import authz_check as _eng
         elif plugin.name == "web-attacks":
             from backend.engines import web_attacks as _eng
+        elif plugin.name == "ssrf-check":
+            from backend.engines import ssrf_check as _eng
+        elif plugin.name == "tls-check":
+            from backend.engines import tls_check as _eng
         else:
             from backend.engines import param_fuzz as _eng
 

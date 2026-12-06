@@ -19,7 +19,7 @@ async def list_plugins():
             "description": p.description, "category": p.category,
             "docker_image": p.docker_image, "local_binary": p.local_binary,
             "proxy_supported": p.proxy.supported,
-            "is_enabled": True,
+            "is_enabled": getattr(p, "enabled", True),
             "inputs": [{"name": i.name, "type": i.type, "required": i.required,
                         "default": i.default, "description": i.description, "options": i.options}
                        for i in p.inputs],
@@ -46,13 +46,27 @@ async def reload_plugins(_=Depends(require_manager)):
 
 @router.put("/{plugin_id}/toggle")
 async def toggle_plugin(plugin_id: str, _=Depends(require_manager), db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Plugin).where((Plugin.id == int(plugin_id) if plugin_id.isdigit() else False) | (Plugin.name == plugin_id)))
+    # 原来写的是 (Plugin.id == int(plugin_id) if plugin_id.isdigit() else False)
+    # | (Plugin.name == plugin_id)。plugin_id 不是数字时，左边是 Python 的
+    # False，False | SQLAlchemy 表达式直接抛 TypeError → 500。
+    # 按名字切换插件是个常用路径，等于这个功能一直是坏的。
+    from sqlalchemy import or_
+    if plugin_id.isdigit():
+        cond = or_(Plugin.id == int(plugin_id), Plugin.name == plugin_id)
+    else:
+        cond = Plugin.name == plugin_id
+    result = await db.execute(select(Plugin).where(cond))
     plugin = result.scalar_one_or_none()
     if not plugin:
         raise HTTPException(404, "插件不存在")
     plugin.is_enabled = not plugin.is_enabled
     await db.flush()
     await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
+
+    # 同步内存。扫描调度读的是 plugin_manager 里的对象，
+    # 只改库不改内存的话，界面显示已禁用、扫描照样执行。
+    plugin_manager.set_enabled(plugin.name, plugin.is_enabled)
+
     return {"name": plugin.name, "is_enabled": plugin.is_enabled}
 
 

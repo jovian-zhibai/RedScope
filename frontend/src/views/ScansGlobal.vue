@@ -40,7 +40,15 @@
         <template #default="{ row }">{{ row.created_at?.split('T')[0] }}</template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!tasks.length && !loading" description="暂无扫描任务" />
+    <el-empty v-if="!tasks.length && !loading" description="还没有扫描任务">
+      <template #description>
+        <p style="margin-bottom: 8px;">还没有扫描任务</p>
+        <p style="font-size: 12px; opacity: 0.65;">
+          扫描要在项目里发起：先建项目 → 配授权范围 → 选引擎
+        </p>
+      </template>
+      <el-button type="primary" @click="$router.push('/v2/projects')">去项目管理</el-button>
+    </el-empty>
   </div>
 </template>
 <script setup>

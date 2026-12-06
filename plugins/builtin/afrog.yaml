@@ -4,6 +4,10 @@ plugin:
   version: "3.0.9"
   description: "指纹识别+漏洞验证一体化扫描器，国产软件覆盖好"
   category: vuln_scan
+  # 官方没有发布 Docker 镜像（只有 GitHub 二进制），ghcr.io/zan8in 拉取被拒。
+  # 能力上和 nuclei 高度重叠，nuclei 的模板库更全，默认禁用。
+  # 客户要用就自建镜像再改 image。
+  enabled: false
   language: Go
 
   docker:

@@ -22,7 +22,15 @@
         <template #default="{ row }">{{ row.is_alive ? '🟢' : '🔴' }}</template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!assets.length && !loading" description="暂无资产" />
+    <el-empty description="暂无资产">
+      <template #description>
+        <p style="margin-bottom: 8px;">暂无资产</p>
+        <p style="font-size: 12px; opacity: 0.65;">
+          资产由 httpx / whatweb / nmap 扫描后自动入库
+        </p>
+      </template>
+      <el-button type="primary" @click="$router.push('/v2/projects')">去项目管理</el-button>
+    </el-empty>
   </div>
 </template>
 <script setup>

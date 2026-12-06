@@ -33,6 +33,19 @@
       <el-table-column prop="created_at" label="创建时间" width="120">
         <template #default="{ row }">{{ row.created_at?.split('T')[0] }}</template>
       </el-table-column>
+    
+      <!-- 操作列：原来表格没有任何操作入口，
+           建错的项目只能去 API 删，客户根本不知道该点哪 -->
+      <el-table-column label="操作" width="150" fixed="right">
+        <template #default="{ row }">
+          <el-button size="small" text type="primary" @click="router.push('/v2/projects/' + row.id)">
+            进入
+          </el-button>
+          <el-button size="small" text type="danger" @click="removeProject(row)">
+            删除
+          </el-button>
+        </template>
+      </el-table-column>
     </el-table>
     <el-pagination v-if="projects.length > pageSize" :current-page="currentPage" :page-size="pageSize" :total="projects.length" @current-change="currentPage = $event" layout="prev, pager, next, total" style="margin-top: 12px; justify-content: flex-end;" />
 
@@ -114,6 +127,24 @@ const templates = ref([])
 const selectedTemplate = ref(null)
 const templateProjectName = ref('')
 const templateClientName = ref('')
+
+const removeProject = async (row) => {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除项目「${row.name}」？\n该项目下的资产、漏洞、扫描记录会一并删除，不可恢复。`,
+      '删除项目',
+      { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+    )
+  } catch { return }
+  try {
+    await api.delete(`/projects/${row.id}`)
+    ElMessage.success('已删除')
+    await loadProjects()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '删除失败')
+  }
+}
+
 const pageSize = ref(20)
 const currentPage = ref(1)
 const pagedProjects = computed(() => {

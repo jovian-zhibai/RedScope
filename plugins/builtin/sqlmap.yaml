@@ -7,7 +7,7 @@ plugin:
   language: Python
 
   docker:
-    image: "paoloo/sqlmap:latest"
+    image: "parrotsec/sqlmap:latest"  # 原来用 paoloo/sqlmap，manifest v1 在 containerd 2.x 上拉不动
 
   inputs:
     - name: url

@@ -1,5 +1,53 @@
 # Changelog
 
+> 完整历史见 [Releases](https://github.com/jovian-zhibai/RedScope/releases)。
+> 本文件只记录近期的结构性改动。
+
+## v2.3.0 (2026-12-07)
+
+「能交付」版本。这一版把「功能都在但跑不出结果」的问题清完了。
+
+### 检测能力
+
+- **新增 SSRF 检测**（内置引擎）：自动识别 url/ip/host/server 类参数，
+  检测云元数据读取、本机服务访问、时延异常三种证据等级
+- **新增 TLS 配置检测**（内置引擎）：证书过期 / 自签名 / 域名不匹配 /
+  协议版本过旧 / 接受 TLS 1.0
+- **sqlmap 换镜像**：`paoloo/sqlmap`（manifest v1 拉不动）→ `parrotsec/sqlmap`
+- **ffuf 换镜像**：`ffuf/ffuf`（名称失效）→ `parrotsec/ffuf`
+- **afrog 默认关闭**：官方无 Docker 镜像，能力与 nuclei 重叠
+- 引擎白名单补上 sqlmap / ffuf —— 之前即使装了镜像也会被 scan-runner 拒绝
+
+### 修复的关键问题
+
+- **插件开关完全无效**：列表硬编码 `is_enabled: True`，扫描时也不检查，
+  客户以为禁用了某引擎，实际每次扫描都还在跑。现在开关写库 + 同步内存 +
+  扫描跳过，启动时把库里的状态灌回内存
+- **插件 toggle 500**：SQLAlchemy 表达式里混了 Python 的 `False`，
+  非数字 ID 直接 TypeError
+- **缺删除端点**：用户停用、知识条目删除都返回 405
+- **docker.sock GID 探测错误**：macOS/OrbStack 下 `/var/run/docker.sock`
+  是符号链接，`stat` 不加 `-L` 读到的是链接自身的组（daemon=1），
+  scan-runner 访问不了 docker → `/health` 503 → backend 起不来 → 全平台挂
+- **爬虫只跟一层链接**：1000 页的站点只扫到 6 页，BFS 改造后能爬到 150 页
+
+### 界面
+
+- **删除 V1 界面**：V1/V2 是同一套页面配两套壳，统一到 V2；
+  31 条旧路由改为重定向，书签不失效
+- **Element Plus 按需引入**：vendor chunk 从 958 kB 降到按组件拆分，
+  首屏 JS 从 ~1.4 MB 降到 ~500 kB（gzip 430 kB → 140 kB）
+- **图标按需注册**：原来全量注册约 1000 个，实际只用 20 个
+- **中文 locale**：24 个页面的表格空状态从英文「No Data」改为中文
+- **补 404 页**：访问不存在的地址不再白屏
+- **项目管理加操作列**：原来表格没有任何操作入口，建错的项目只能走 API 删
+
+### 文档
+
+- 新增 `docs/使用指南.md`：按一次真实交付的流程走完全程
+- README 引擎表更新为 16 个引擎，标注实测状态
+
+
 ## v1.0.0 (2026-06-24)
 
 首个发布版本。

@@ -235,6 +235,42 @@ async def admin_update_user(user_id: int, req: AdminUpdateUserRequest, request: 
     return {"message": "更新成功"}
 
 
+
+
+@router.delete("/users/{user_id}")
+async def admin_delete_user(user_id: int, request: Request, db: AsyncSession = Depends(get_db)):
+    """停用用户（软删除）。
+
+    为什么不物理删除：用户可能关联了项目、扫描记录、审计日志。
+    直接删外键会断，历史记录会失去操作人。停用后无法登录，
+    但历史数据完整，符合审计要求。
+    """
+    if request.state.role != "admin":
+        raise HTTPException(403, "仅管理员可停用用户")
+
+    # 不能停用自己 —— 容易把自己锁在外面，且没有任何场景需要这么做
+    if user_id == getattr(request.state, "user_id", None):
+        raise HTTPException(400, "不能停用自己的账号")
+
+    user = await db.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "用户不存在")
+
+    # 不能停用最后一个可用管理员，否则系统再也没人能管
+    if user.role == "admin":
+        from sqlalchemy import func, select as _select
+        cnt = await db.scalar(
+            _select(func.count()).select_from(User).where(
+                User.role == "admin", User.is_active.is_(True)
+            )
+        )
+        if (cnt or 0) <= 1:
+            raise HTTPException(400, "这是最后一个可用管理员，不能停用")
+
+    user.is_active = False
+    await db.commit()
+    return {"status": "disabled", "id": user_id, "username": user.username}
+
 @router.get("/settings/system")
 async def get_system_settings(request: Request, db: AsyncSession = Depends(get_db)):
     if request.state.role != "admin":

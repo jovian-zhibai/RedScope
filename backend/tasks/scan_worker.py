@@ -34,7 +34,7 @@ def _engines_for_strategy(strategy: str) -> list[str]:
     return STRATEGY_ENGINES.get(strategy, STRATEGY_ENGINES["standard"])
 
 
-WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz", "authz-check", "web-attacks"}
+WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz", "authz-check", "web-attacks", "ssrf-check", "tls-check"}
 PORT_ENGINES = {"nmap", "fscan"}
 
 
@@ -179,6 +179,18 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
 
         for engine_idx, engine_name in enumerate(engines):
             plugin = plugin_manager.get_plugin(engine_name)
+            # 禁用的引擎直接跳过，并在任务里记一条说明。
+            # 客户在「工具引擎」页面关掉某个引擎，意思就是不要再跑它 ——
+            # 静默照跑是最不尊重人的做法，尤其是 nmap 这种又慢又有响声的。
+            if plugin and not getattr(plugin, "enabled", True):
+                import logging as _lg2
+                _lg2.getLogger("scan_worker").info(
+                    f"[{engine_name}] 已被禁用，跳过"
+                )
+                completed_steps += 1
+                task.progress = int(completed_steps / total_steps * 100) if total_steps > 0 else 100
+                db.commit()
+                continue
             if not plugin:
                 engine_run = EngineRun(
                     scan_task_id=task.id, engine_name=engine_name, status="failed",

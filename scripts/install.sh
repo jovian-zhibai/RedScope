@@ -78,24 +78,19 @@ say "=== 3. 启动服务 ==="
 # docker.sock 的 GID 因发行版而异（Ubuntu 系 1001、Debian 系 999、CentOS 系 998）。
 # compose 里写死一个值，换台机器 scan-runner 就连不上 daemon ——
 # 但 /health 依然返回 200，扫描时却全挂，极难排查。
-DOCKER_GID=$(stat -c '%g' /var/run/docker.sock 2>/dev/null || stat -f '%g' /var/run/docker.sock 2>/dev/null || echo "")
+# -L 必须加：macOS / OrbStack 下 /var/run/docker.sock 是符号链接，
+# 不加 -L 读到的是链接本身的组（daemon=1），不是目标 socket 的组。
+# 用错的 GID 会让 scan-runner 访问不了 docker，/health 返回 503，
+# backend 因健康检查依赖起不来 —— 整个平台全挂，报错却只有一句 PermissionError。
+DOCKER_GID=$(stat -L -c '%g' /var/run/docker.sock 2>/dev/null || stat -L -f '%g' /var/run/docker.sock 2>/dev/null || echo "")
 if [ -n "$DOCKER_GID" ]; then
     if grep -q "DOCKER_GID" .env 2>/dev/null; then
         sed -i.bak "s/^DOCKER_GID=.*/DOCKER_GID=$DOCKER_GID/" .env && rm -f .env.bak
     else
         echo "DOCKER_GID=$DOCKER_GID" >> .env
     fi
-    # compose 里 group_add 读这个变量
-    python3 - "$DOCKER_GID" <<'PYEOF'
-import re, sys, pathlib
-gid = sys.argv[1]
-p = pathlib.Path("docker-compose.yml")
-t = p.read_text(encoding="utf-8")
-if 'group_add' in t and 'DOCKER_GID' not in t:
-    t = re.sub(r'group_add:\s*\n\s*- "[^"]*"', 'group_add:\n      - "${DOCKER_GID:-0}"', t)
-    t = re.sub(r'group_add:\s*\n\s*- \S+', 'group_add:\n      - "${DOCKER_GID:-0}"', t)
-    p.write_text(t, encoding="utf-8")
-PYEOF
+    # docker-compose.yml 里的 group_add 已经同时包含 "0" 和 ${DOCKER_GID}，
+    # 不需要再改写文件（OrbStack 需要 0，原生 Docker 需要真实 GID）。
     ok "docker.sock GID = $DOCKER_GID 已写入 .env"
 fi
 

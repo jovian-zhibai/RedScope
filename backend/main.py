@@ -18,6 +18,59 @@ from backend.api import (
 )
 
 
+async def _sync_plugins_to_db():
+    """把 plugin_manager 里的插件写进 plugins 表（幂等）。
+
+    只补不覆盖 is_enabled：管理员手动关掉的引擎不该在重启后被打开。
+    """
+    from sqlalchemy import select
+    from backend.database import async_session
+    from backend.models.scan_task import Plugin
+    from backend.core.plugin_manager import plugin_manager
+
+    try:
+        async with async_session() as db:
+            existing = (await db.execute(select(Plugin))).scalars().all()
+            by_name = {p.name: p for p in existing}
+            added = 0
+            for pc in plugin_manager.list_plugins():
+                row = by_name.get(pc.name)
+                if row:
+                    # 已存在：只更新展示信息，不动 is_enabled
+                    row.display_name = pc.display_name or row.display_name
+                    row.description = pc.description or row.description
+                    row.category = pc.category or row.category
+                    row.docker_image = pc.docker_image or row.docker_image
+                    row.is_builtin = True
+                else:
+                    db.add(Plugin(
+                        name=pc.name,
+                        display_name=pc.display_name or pc.name,
+                        description=pc.description or "",
+                        category=pc.category or "",
+                        run_mode="builtin" if pc.name in ("param-fuzz", "authz-check", "web-attacks") else "docker",
+                        docker_image=pc.docker_image or "",
+                        command_template=pc.command or "",
+                        is_enabled=getattr(pc, "enabled", True),
+                        is_builtin=True,
+                        proxy_supported=bool(getattr(pc.proxy, "supported", False)),
+                    ))
+                    added += 1
+            await db.commit()
+
+            # 把库里的启用状态灌回内存。
+            # DB 才是权威：管理员关掉某个引擎后重启服务，不该又被打开。
+            from sqlalchemy import select as _sel
+            rows = (await db.execute(_sel(Plugin))).scalars().all()
+            for r in rows:
+                plugin_manager.set_enabled(r.name, bool(r.is_enabled))
+
+            if added:
+                logger.info(f"[plugins] 同步 {added} 个插件到数据库")
+    except Exception as e:
+        logger.error(f"[plugins] 同步失败: {e}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("RedScope starting up...")
@@ -26,6 +79,11 @@ async def lifespan(app: FastAPI):
     from backend.core.plugin_manager import plugin_manager
     plugin_manager.load_all()
     logger.info(f"Loaded {len(plugin_manager.list_plugins())} plugins")
+
+    # 把 YAML 里的插件同步进数据库（幂等 upsert）。
+    # 不同步的话：列表读 YAML（14 个），开关写 plugins 表（0 条），
+    # 点「启用/禁用」必然 404 —— 架构上两套数据源，谁都不知道对方存在。
+    await _sync_plugins_to_db()
     yield
     logger.info("RedScope shutting down...")
 

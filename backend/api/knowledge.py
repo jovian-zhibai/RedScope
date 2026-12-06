@@ -108,6 +108,24 @@ async def create_knowledge(req: KnowledgeCreate, request: Request, db: AsyncSess
     return {"id": vuln.id, "title": vuln.title}
 
 
+@router.delete("/{knowledge_id}")
+async def delete_knowledge(knowledge_id: int, request: Request, db: AsyncSession = Depends(get_db)):
+    """删除知识条目。
+
+    之前只有增和查，没有删 —— 情报录入错了只能一直挂着，
+    时间长了库里全是脏数据，搜出来还干扰判断。
+    """
+    if getattr(request.state, "role", "") not in ("admin", "manager", "leader"):
+        raise HTTPException(403, "需要管理员或组长权限")
+
+    item = await db.get(VulnKnowledge, knowledge_id)
+    if not item:
+        raise HTTPException(404, "知识条目不存在")
+    await db.delete(item)
+    await db.commit()
+    return {"status": "deleted", "id": knowledge_id}
+
+
 @router.post("/fetch-nvd")
 async def trigger_nvd_fetch(request: Request):
     if request.state.role not in ("admin", "leader"):

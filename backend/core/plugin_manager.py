@@ -65,6 +65,10 @@ class PluginConfig:
     proxy: PluginProxy = field(default_factory=PluginProxy)
     # Auth
     auth: PluginAuth = field(default_factory=PluginAuth)
+    # 是否启用。列表和扫描都要看这个字段 ——
+    # 之前页面上开关能点、状态也显示，但扫描时压根不检查，
+    # 客户以为禁用了 nmap，实际每次扫描都还在跑。
+    enabled: bool = True
 
 
 class PluginManager:
@@ -116,6 +120,9 @@ class PluginManager:
         return PluginConfig(
             name=p["name"],
             display_name=p.get("display_name", p["name"]),
+            # yaml 里写 enabled: false 的插件（比如 afrog，官方没有可靠
+            # Docker 镜像）默认就是关闭的，管理员可以在界面里打开。
+            enabled=bool(p.get("enabled", True)),
             version=p.get("version", ""),
             description=p.get("description", ""),
             category=p.get("category", "custom"),
@@ -142,6 +149,14 @@ class PluginManager:
 
     def get_plugin(self, name: str) -> PluginConfig | None:
         return self._plugins.get(name)
+
+    def set_enabled(self, name: str, enabled: bool) -> bool:
+        """改内存里的启用状态（和数据库配套调用）。"""
+        p = self.get_plugin(name)
+        if not p:
+            return False
+        p.enabled = bool(enabled)
+        return True
 
     def list_plugins(self) -> list[PluginConfig]:
         return list(self._plugins.values())

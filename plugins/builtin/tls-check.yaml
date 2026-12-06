@@ -1,0 +1,29 @@
+plugin:
+  name: tls-check
+  display_name: TLS 配置检测
+  version: "1.0.0"
+  description: 证书有效期/自签名/域名匹配、协议版本、降级风险（对应 OWASP A02）
+  category: recon
+  run_mode: builtin
+  command: ""
+  output_format: json
+  output_path: /app/output/{task_id}/result.json
+
+  provides:
+    - tls_misconfig
+    - cert_validity
+    - weak_protocol
+
+  inputs:
+    - name: target
+      type: string
+      required: true
+      description: 目标 URL（https）
+
+  auth:
+    supported: false
+    flag: ''
+
+  proxy:
+    supported: false
+    flag: ''
