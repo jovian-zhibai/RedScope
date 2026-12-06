@@ -35,6 +35,16 @@
         <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
       </el-table-column>
       <el-table-column prop="vuln_type" label="类型" width="120" />
+      <el-table-column prop="confidence" label="置信度" width="90">
+        <template #default="{ row }">
+          <el-tooltip v-if="row.confidence" :content="row.confidence_reason || '无判定依据'" placement="top">
+            <el-tag :type="row.confidence === 'high' ? 'success' : row.confidence === 'medium' ? 'warning' : 'info'" size="small">
+              {{ {high:'高', medium:'中', low:'低'}[row.confidence] || row.confidence }}
+            </el-tag>
+          </el-tooltip>
+          <span v-else style="color: var(--rs-text-3)">-</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="cvss_score" label="CVSS" width="70">
         <template #default="{ row }">{{ row.cvss_score || '-' }}</template>
       </el-table-column>
@@ -79,11 +89,37 @@
         <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">漏洞描述</h4>
         <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary);">{{ detailFinding.description || '无描述' }}</div>
 
-        <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">复现步骤</h4>
-        <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary);">{{ detailFinding.detail || '无复现步骤' }}</div>
+        <template v-if="detailFinding.confidence">
+          <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">置信度</h4>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <el-tag :type="detailFinding.confidence === 'high' ? 'success' : detailFinding.confidence === 'medium' ? 'warning' : 'info'" size="small">
+              {{ {high:'高置信度', medium:'中置信度', low:'低置信度'}[detailFinding.confidence] || detailFinding.confidence }}
+            </el-tag>
+            <span v-if="detailFinding.confidence_reason" style="font-size: 12px; color: var(--rs-text-3);">
+              {{ detailFinding.confidence_reason }}
+            </span>
+          </div>
+          <div v-if="detailFinding.confidence === 'low'" style="margin-top: 8px; font-size: 12px; color: var(--rs-warning);">
+            ⚠ 此项为待验证线索，建议人工确认后再决定是否上报
+          </div>
+        </template>
 
-        <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">修复建议</h4>
-        <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary);">{{ detailFinding.solution || '无修复建议' }}</div>
+        <template v-if="detailFinding.detail">
+          <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">问题说明</h4>
+          <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary); line-height: 1.7;">{{ detailFinding.detail }}</div>
+        </template>
+
+        <template v-if="detailFinding.solution">
+          <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">修复建议</h4>
+          <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary); line-height: 1.7;">{{ detailFinding.solution }}</div>
+        </template>
+
+        <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">复现步骤</h4>
+        <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary);">
+          <template v-if="detailFinding.curl_command">{{ detailFinding.curl_command }}</template>
+          <template v-else-if="detailFinding.evidence">技术细节见该条目的 evidence 字段</template>
+          <template v-else>无复现步骤</template>
+        </div>
 
         <div style="margin: 12px 0;">
           <el-button size="small" @click="aiGenerateDesc" :loading="aiGenerating">AI 生成描述/修复建议</el-button>

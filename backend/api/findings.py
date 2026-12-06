@@ -61,6 +61,12 @@ async def list_findings(
             "asset_id": f.asset_id, "fix_status": f.fix_status,
             "is_verified": f.is_verified, "is_false_positive": f.is_false_positive,
             "found_by": f.found_by,
+            # 详情和置信度：前端列表要看置信度标签，详情抽屉要看问题说明和修复建议
+            "confidence": f.confidence,
+            "confidence_reason": f.confidence_reason,
+            "description": f.description,
+            "detail": f.detail,
+            "solution": f.solution,
             "created_at": f.created_at.isoformat() if f.created_at else None,
         }
         for f in findings
