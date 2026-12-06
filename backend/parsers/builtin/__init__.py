@@ -35,6 +35,7 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
         "whatweb": parse_whatweb,
         "wafw00f": parse_wafw00f,
         "param-fuzz": parse_param_fuzz,
+        "authz-check": parse_param_fuzz,
     }
     parser = parsers.get(engine_name)
     if not parser:

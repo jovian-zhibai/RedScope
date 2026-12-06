@@ -34,7 +34,7 @@ def _engines_for_strategy(strategy: str) -> list[str]:
     return STRATEGY_ENGINES.get(strategy, STRATEGY_ENGINES["standard"])
 
 
-WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz"}
+WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz", "authz-check"}
 PORT_ENGINES = {"nmap", "fscan"}
 
 

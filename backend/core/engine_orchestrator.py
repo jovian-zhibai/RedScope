@@ -15,7 +15,7 @@ from backend.core.error_handler import logger
 
 # 不起容器、直接在 backend 进程里跑的引擎。
 # 这些引擎的逻辑就是几百行 HTTP 请求，单独打镜像启动开销比扫描本身还大。
-BUILTIN_ENGINES = {"param-fuzz"}
+BUILTIN_ENGINES = {"param-fuzz", "authz-check"}
 
 
 class EngineResult:
@@ -41,7 +41,10 @@ class EngineOrchestrator:
         这样后面的解析流程完全不用改。
         """
         import json as _json
-        from backend.engines import param_fuzz as _pf
+        if plugin.name == "authz-check":
+            from backend.engines import authz_check as _eng
+        else:
+            from backend.engines import param_fuzz as _eng
 
         out_dir = Path(os.environ.get("SCAN_OUTPUT_DIR", "/app/output")) / task_id
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -61,6 +64,10 @@ class EngineOrchestrator:
         if isinstance(ac, dict):
             if ac.get("cookie"):
                 auth["cookie"] = ac["cookie"]
+            if ac.get("accounts"):
+                auth["accounts"] = ac["accounts"]
+            if ac.get("login_url"):
+                auth["login_url"] = ac["login_url"]
             lg = ac.get("login")
             if isinstance(lg, dict) and lg.get("user"):
                 auth["login"] = {
@@ -82,7 +89,7 @@ class EngineOrchestrator:
         try:
             loop = asyncio.get_running_loop()
             results = await loop.run_in_executor(
-                None, _pf.run, targets, auth, str(out_dir / "result.json")
+                None, _eng.run, targets, auth, str(out_dir / "result.json")
             )
             logger.info(f"[{plugin.name}] 内置引擎完成，{len(results)} 条发现 -> {out_dir}")
             return EngineResult(plugin.name, True, output_path=str(out_dir))

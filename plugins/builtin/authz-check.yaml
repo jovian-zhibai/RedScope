@@ -1,0 +1,34 @@
+plugin:
+  name: authz-check
+  display_name: "越权检测"
+  version: "2.2.0"
+  description: "用两个账号对比同一接口的访问结果，检测垂直/水平越权。需要配置高权限和低权限两个账号。"
+  category: vuln
+  language: Python
+
+  # 内置引擎，不起容器。
+
+  inputs:
+    - name: target
+      type: string
+      required: true
+      description: "目标 URL"
+    - name: accounts
+      type: array
+      required: true
+      description: "两个账号 [{\"user\",\"pass\",\"role\":\"high|low\"}]"
+    - name: login_url
+      type: string
+      required: false
+      description: "登录接口地址，默认 <origin>/login.php"
+
+  output:
+    format: json
+    path: "/output/result.json"
+
+  provides:
+    - auth_bypass
+    - idor
+
+  proxy:
+    supported: false
