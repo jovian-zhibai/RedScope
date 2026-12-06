@@ -27,6 +27,19 @@ class PluginProxy:
 
 
 @dataclass
+class PluginAuth:
+    """容器引擎的认证注入方式。
+
+    为什么各引擎要自己声明：Cookie 参数的写法完全不同 ——
+    nuclei/httpx/ffuf 是 -H "Cookie: x"，dirsearch 是 --header，
+    sqlmap 是 --cookie="x"。写死在代码里等于每个引擎加一个 if。
+    """
+    supported: bool = False
+    flag: str = ""  # e.g., '-H "Cookie: {cookie}"'
+
+
+
+@dataclass
 class PluginConfig:
     name: str
     display_name: str
@@ -50,6 +63,8 @@ class PluginConfig:
     provides: list[str] = field(default_factory=list)
     # Proxy
     proxy: PluginProxy = field(default_factory=PluginProxy)
+    # Auth
+    auth: PluginAuth = field(default_factory=PluginAuth)
 
 
 class PluginManager:
@@ -115,6 +130,10 @@ class PluginManager:
             output_path=output.get("path", "/output/result.txt"),
             parser=output.get("parser", ""),
             provides=p.get("provides", []),
+            auth=PluginAuth(
+                supported=bool((p.get("auth") or {}).get("supported", False)),
+                flag=(p.get("auth") or {}).get("flag", ""),
+            ),
             proxy=PluginProxy(
                 supported=proxy_raw.get("supported", False),
                 flag=proxy_raw.get("flag", ""),
@@ -139,6 +158,13 @@ class PluginManager:
 
         for key, value in params.items():
             cmd = cmd.replace(f"{{{key}}}", str(value))
+
+        # 认证注入：需要登录态才能扫到登录后的功能。
+        # 匿名扫描只能看到公开页，而公开页恰恰是系统里最安全的部分。
+        auth_cookie = params.get("__auth_cookie")
+        if auth_cookie and plugin.auth.supported and plugin.auth.flag:
+            cookie_flag = plugin.auth.flag.replace("{cookie}", str(auth_cookie))
+            cmd = f"{cmd} {cookie_flag}"
 
         if proxy_url and plugin.proxy.supported:
             proxy_flag = plugin.proxy.flag.replace("{proxy_url}", proxy_url)

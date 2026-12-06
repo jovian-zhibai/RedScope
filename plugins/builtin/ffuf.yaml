@@ -27,6 +27,12 @@ plugin:
     format: json
     path: "/output/result.json"
 
+  # 认证注入：需要登录态才能扫到登录后的功能，
+  # 匿名扫描只能看到公开页（通常是系统里最安全的部分）。
+  auth:
+    supported: true
+    flag: '-H "Cookie: {cookie}"'
+
   proxy:
     supported: true
     flag: "-x {proxy_url}"

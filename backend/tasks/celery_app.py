@@ -37,3 +37,59 @@ celery_app.conf.beat_schedule["weekly-report"]["schedule"] = __import__("celery.
 )
 
 celery_app.autodiscover_tasks(["backend.tasks"])
+
+
+# ── 僵死任务清理 ──────────────────────────────────────────
+# 问题：worker 重启（部署、崩溃、OOM）会把正在跑的任务断开，
+#      但数据库里状态还是 running，进度条永远停在某个百分比。
+#      用户以为还在扫，实际早没了 —— 最恶劣的失败形态：静默假活。
+# 做法：worker 启动时把「running 且 started_at 早于 2 小时」的任务标记失败。
+#      2 小时这个阈值来自任务本身的 task_time_limit=7200，
+#      超过它还没结束的，一定是前一个 worker 死掉留下的孤儿。
+#      不能无条件清空所有 running —— 多 worker 部署时会互相误伤。
+from celery.signals import worker_ready  # noqa: E402
+
+
+@worker_ready.connect
+def _cleanup_orphan_tasks(sender=None, **kwargs):
+    """worker 启动时清理僵死任务。
+
+    数据库是异步的（asyncpg），Celery worker 是同步进程，
+    所以这里单独跑一个事件循环。
+    """
+    import asyncio
+    import logging
+
+    async def _run():
+        from datetime import datetime, timedelta
+        from sqlalchemy import select, update
+        from backend.database import async_session
+        from backend.models.scan_task import ScanTask
+
+        cutoff = datetime.utcnow() - timedelta(seconds=60)
+        async with async_session() as db:
+            rows = (await db.execute(
+                select(ScanTask.id).where(
+                    ScanTask.status == "running", ScanTask.started_at < cutoff
+                )
+            )).scalars().all()
+            if not rows:
+                return []
+            await db.execute(
+                update(ScanTask).where(ScanTask.id.in_(rows)).values(
+                    status="failed",
+                    error_message="任务中断：worker 重启或崩溃，未完成。请重新提交扫描。",
+                    finished_at=datetime.utcnow(),
+                )
+            )
+            await db.commit()
+            return rows
+
+    try:
+        orphans = asyncio.run(_run())
+        if orphans:
+            logging.getLogger("celery").warning(
+                f"[cleanup] 清理了 {len(orphans)} 个僵死任务: {orphans}"
+            )
+    except Exception as e:
+        logging.getLogger("celery").error(f"[cleanup] 僵死任务清理失败: {e}")

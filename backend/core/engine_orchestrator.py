@@ -162,6 +162,17 @@ class EngineOrchestrator:
         if any(inp.name == "target_file" for inp in plugin.inputs):
             params.setdefault("target_file", "/output/targets.txt")
 
+        # 把认证 Cookie 注入容器引擎的命令行。
+        # 之前只有内置引擎支持认证，nuclei/dirsearch 等仍是匿名扫描 ——
+        # 真实系统里这意味着登录后的功能全扫不到。
+        try:
+            from backend.core.credential_cipher import open_ as _open_auth
+            _ac = _open_auth(params.get("auth_config") or {}, self.settings.secret_key)
+            if isinstance(_ac, dict) and _ac.get("cookie"):
+                params["__auth_cookie"] = _ac["cookie"]
+        except Exception:
+            pass
+
         cmd_str = plugin_manager.build_command(plugin, params, proxy_url)
 
         if plugin.docker_image:
