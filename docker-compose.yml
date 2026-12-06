@@ -56,6 +56,7 @@ services:
   # Backend and Celery worker call its HTTP API to run scan containers.
   # This architectural isolation means backend compromise does NOT give Docker access.
   scan-runner:
+    image: rs-scan-runner:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.scanner
@@ -74,7 +75,14 @@ services:
     # docker.sock 的 GID 因发行版而异（Ubuntu 1001 / Debian 999 / CentOS 998），
     # 写死一个值换台机器就连不上 daemon —— 但 /health 仍返回 200，扫描静默全挂。
     # install.sh 会探测真实 GID 写进 .env 的 DOCKER_GID。
+    # 同时加入 0(root) 和探测到的 GID：
+    # - 原生 Docker：socket 是 root:docker 660，GID 因发行版而异（999/1001/998）
+    # - OrbStack：宿主 socket 是符号链接（GID 可能显示为 1），
+    #   但容器内挂进去的实际是 root:root 660（GID=0）
+    # 两个都加，两种环境都能连上。多一个组不影响安全（docker.sock 本身
+    # 就是 root 权限，能写 socket 就等于能控制宿主机）。
     group_add:
+      - "0"
       - "${DOCKER_GID:-0}"
     ports:
       - "127.0.0.1:9090:9090"
@@ -95,6 +103,7 @@ services:
         max-file: "5"
 
   backend:
+    image: rs-backend:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.backend
@@ -140,6 +149,7 @@ services:
         max-file: "5"
 
   celery_worker:
+    image: rs-celery_worker:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.backend
@@ -178,10 +188,14 @@ services:
         max-file: "5"
 
   celery_beat:
+    image: rs-backend:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.backend
-    command: celery -A backend.tasks.celery_app beat -l info
+    # --schedule 必须指向可写目录：容器以非 root 用户跑，/app 是 root 所有，
+    # 默认的 'celerybeat-schedule' 会 Permission denied 然后无限重启，
+    # 连带把 compose 卡住 —— backend/frontend 停在 Created 起不来。
+    command: celery -A backend.tasks.celery_app beat -l info --schedule=/app/output/celerybeat-schedule
     environment:
       DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -200,6 +214,7 @@ services:
     restart: unless-stopped
 
   frontend:
+    image: rs-frontend:latest
     build:
       context: .
       dockerfile: docker/Dockerfile.frontend
