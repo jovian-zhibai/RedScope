@@ -4,7 +4,16 @@ FROM python:3.12-slim AS builder
 WORKDIR /build
 
 COPY backend/requirements.txt /build/requirements.txt
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+# pip 默认走国内源：实测 pypi.org 直连 10s、清华源 1.4s，
+# 而且国内网络对 pypi 的 TLS 握手经常超时。
+# 用 ARG 而不是写死，海外用户可以在 build 时覆盖回官方源：
+#   docker build --build-arg PIP_INDEX_URL=https://pypi.org/simple ...
+ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+ARG PIP_TRUSTED_HOST=pypi.tuna.tsinghua.edu.cn
+RUN pip install --no-cache-dir --prefix=/install \
+        -i "${PIP_INDEX_URL}" \
+        --trusted-host "${PIP_TRUSTED_HOST}" \
+        -r requirements.txt
 
 # Stage 2: Runtime
 FROM python:3.12-slim

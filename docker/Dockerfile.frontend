@@ -2,7 +2,9 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm install
+# npm 同样走国内源（npmmirror），可用 build-arg 覆盖
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+RUN npm config set registry "${NPM_REGISTRY}" && npm install
 COPY frontend/ ./
 RUN npm run build
 

@@ -140,12 +140,21 @@ def parse_nuclei(file_path: str, output_dir: str) -> list[dict]:
                     "severity": severity,
                     "cvss_score": float(cvss_score) if cvss_score else None,
                     "description": desc,
-                    "detail": f"Template: {template_id}\nMatcher: {matcher_name}\nHost: {host}\nCVE: {cve}" if cve else f"Template: {template_id}\nMatcher: {matcher_name}\nHost: {host}",
-                    "solution": "\n".join(reference) if isinstance(reference, list) else str(reference),
+                    # detail / solution 故意留空：由 backend 的知识库按 vuln_type 填。
+                    # 原来这里塞的是 "Template: xxx / Matcher: xxx / Host: xxx",
+                    # 客户看不懂，而且同一个漏洞每次都长得一样，没有信息量。
+                    # 技术细节全部进 evidence，想深挖的人看得到，报告正文不占地方。
+                    "detail": None,
+                    "solution": None,
                     "evidence": {
+                        "template_id": template_id,
+                        "matcher": matcher_name,
+                        "matched_cve": cve,
+                        "references": reference if isinstance(reference, list) else [str(reference)],
                         "request": item.get("request", ""),
                         "response": item.get("response", "")[:2000],
                         "curl_command": item.get("curl-command", ""),
+                        "template_description": desc,
                     },
                     "host": host,
                     "matched_cve": cve,
