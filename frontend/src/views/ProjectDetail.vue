@@ -97,7 +97,7 @@
         <!-- Risk Acceptances -->
         <div v-if="riskAcceptances.length" style="margin-top: 12px;">
           <h4 style="margin-bottom: 8px;">客户风险接受记录 ({{ riskAcceptances.length }})</h4>
-          <el-table :data="riskAcceptances" size="small" style="width: 100%;">
+          <el-table row-key="id" :data="riskAcceptances" size="small" style="width: 100%;">
             <el-table-column prop="finding_id" label="漏洞ID" width="80" />
             <el-table-column prop="client_name" label="客户" width="120" />
             <el-table-column prop="accepted_by" label="接受人" width="120" />
@@ -126,19 +126,22 @@
           <h4 style="margin-bottom: 8px;">攻击链推导</h4>
           <div style="white-space: pre-wrap; font-size: 13px;">{{ attackChainText }}</div>
         </div>
-        <el-table :data="reports" style="width: 100%;">
+        <el-table :data="reports" :key="reportsKey" row-key="id" style="width: 100%;">
           <el-table-column prop="title" label="报告名称" min-width="200" />
           <el-table-column prop="report_type" label="类型" width="100" />
           <el-table-column prop="format" label="格式" width="80" />
           <el-table-column prop="generated_at" label="生成时间" width="180"><template #default="{ row }">{{ row.generated_at?.replace('T', ' ').slice(0, 19) || '生成中...' }}</template></el-table-column>
           <el-table-column label="操作" width="180">
             <template #default="{ row }">
+              <!-- 用独立 v-if 而不是 if/else-if/else 链：el-table 在数据更新时
+                   会复用行 vnode，条件链的旧分支有时不被销毁，结果是
+                   「生成中」和「预览 下载」同时出现。独立判断互不影响。 -->
               <template v-if="row.has_file">
                 <el-button size="small" @click.stop="previewReport(row.id)">预览</el-button>
                 <el-button size="small" type="primary" @click.stop="downloadReport(row.id)">下载</el-button>
               </template>
-              <el-tag v-else-if="!row.generated_at" size="small" type="warning">生成中</el-tag>
-              <el-tag v-else size="small" type="info">文件不可用</el-tag>
+              <el-tag v-if="!row.has_file && !row.generated_at" size="small" type="warning" key="pending">生成中</el-tag>
+              <el-tag v-if="!row.has_file && row.generated_at" size="small" type="info" key="nofile">文件不可用</el-tag>
             </template>
           </el-table-column>
         </el-table>
@@ -189,7 +192,7 @@
           <el-button v-if="activeSessionId" type="warning" size="small" @click="endSession" :loading="endingSession">结束当前 Session</el-button>
           <span v-if="activeSessionId" style="color: var(--rs-success); font-size: 13px; line-height: 32px;">● 工作中</span>
         </div>
-        <el-table :data="sessions" style="width: 100%;">
+        <el-table row-key="id" :data="sessions" style="width: 100%;">
           <el-table-column prop="title" label="标题" min-width="200" />
           <el-table-column prop="status" label="状态" width="80">
             <template #default="{ row }">
@@ -241,7 +244,7 @@
             <h4>终端录制 / Playbook</h4>
             <el-button size="small" @click="showRecordForm = true"><el-icon><Plus /></el-icon> 保存录制</el-button>
           </div>
-          <el-table :data="recordings" style="width: 100%;" size="small">
+          <el-table row-key="id" :data="recordings" style="width: 100%;" size="small">
             <el-table-column prop="title" label="标题" min-width="150" />
             <el-table-column prop="commands_count" label="命令数" width="80" />
             <el-table-column prop="duration_seconds" label="时长(秒)" width="80" />
@@ -368,6 +371,7 @@ const authExpiringSoon = computed(() => {
 const activeTab = ref('assets')
 const workflowStep = ref(0)
 const reports = ref([])
+const reportsKey = ref(0)
 const generating = ref(false)
 const matching = ref(false)
 const heatmapData = ref(null)
@@ -526,20 +530,29 @@ const generateReport = async () => {
     const res = await api.post(`/projects/${pid}/reports/generate`, { title: `${project.value.name} - 渗透测试报告` })
     ElMessage.success('报告生成任务已提交')
 
-    // 生成是异步任务，提交后立刻拉列表只会拿到「生成中」。之前就停在这里，
-    // 用户不手动刷新会一直看着「生成中...」以为卡死了。这里轮询到落盘为止。
+    // 生成是异步任务：接口立刻返回 report id，落盘要等 worker。
+    // 必须盯住「这一条」报告，而不是列表整体 —— 列表里本来就有历史报告
+    // （都已完成），用「是否全部完成」判断会立刻为真，轮询等于没做；
+    // 用「是否已有完成的」判断又会被旧数据命中。
+    const newId = res?.id
+    const isDone = () => {
+      const target = reports.value.find((x) => x.id === newId)
+      return !!(target && target.generated_at)
+    }
     const refresh = async () => {
       const r = await api.get(`/projects/${pid}/reports`)
       reports.value = r.items || []
-      return reports.value.some((x) => x.generated_at)
+      reportsKey.value++
+      return isDone()
     }
-    if (!(await refresh())) {
+    if (newId && !(await refresh())) {
       ElMessage.info('报告生成中，完成后会自动刷新…')
-      for (let i = 0; i < 20; i++) {
-        await new Promise((res) => setTimeout(res, 2000))
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 2000))
         if (await refresh()) break
       }
     }
+    await refresh()
   } finally { generating.value = false }
 }
 
