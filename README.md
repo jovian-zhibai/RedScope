@@ -44,35 +44,39 @@
 ```bash
 git clone https://github.com/jovian-zhibai/RedScope.git
 cd RedScope
-
-# 生成配置（四个密钥必须自己填，别用示例值）
-cat > .env <<EOF
-ENVIRONMENT=development
-DB_PASSWORD=$(openssl rand -hex 16)
-REDIS_PASSWORD=$(openssl rand -hex 16)
-SECRET_KEY=$(openssl rand -hex 32)
-RUNNER_SECRET=$(openssl rand -hex 20)
-ALLOW_PUBLIC_REGISTRATION=false
-EOF
-
-make up        # 等价于 DOCKER_BUILDKIT=0 docker compose up -d --build
+bash scripts/install.sh
 ```
 
-> **`DOCKER_BUILDKIT=0` 不是可选项。** 国内网络下 buildkit 拉基础镜像会走 IPv6
-> （`2a03:2880:...:443`）并超时，报 `failed to fetch anonymous token`。而
-> `docker compose up` **不检查构建结果**，会照常用上一次的旧镜像启动——表现就是
-> “代码改了没生效”，极难排查。Makefile 里已经把 `DOCKER_BUILDKIT=0` 固定下来，
-> 用 `make build` / `make up` 就不会踩到。若坚持手敲 compose，请自行加这个前缀。
+`install.sh` 会依次做七件事：部署前体检 → 生成随机密钥 → 构建四个镜像 →
+探测 docker.sock GID → 起服务 → 准备 nuclei 模板 → 冒烟自检（33 项）。
 
-**拿初始密码**（只在首次启动、库里没有管理员时生成一次）：
+跑完会打印登录信息，打开 **http://127.0.0.1:3000** 用 `admin` 登录。
+
+**初始密码**在 `data/init-password`，**登录后立即修改**。
+
+> **构建网络**：pip / npm 默认走国内源（清华 / npmmirror），不需要配代理也能构建。
+> 海外环境可以用 `--build-arg PIP_INDEX_URL=https://pypi.org/simple` 覆盖。
+>
+> **`DOCKER_BUILDKIT=0` 不是可选项。** 国内网络下 buildkit 拉基础镜像会走 IPv6
+> 并超时，报 `failed to fetch anonymous token`。而 `docker compose up` **不检查
+> 构建结果**，会照常用上一次的旧镜像启动——表现就是「代码改了没生效」。
+> `install.sh` 和 Makefile 都已固定这个前缀。
+
+### 手动部署（不走 install.sh）
 
 ```bash
-docker logs redscope-backend-1 2>&1 | grep 初始密码
-# 或者读文件
-cat data/init-password
+cp .env.example .env
+# 四个密钥必须改：DB_PASSWORD / REDIS_PASSWORD / SECRET_KEY / RUNNER_SECRET
+DOCKER_BUILDKIT=0 docker compose up -d --build
 ```
 
-打开 **http://127.0.0.1:3000**，用 `admin` + 上面的密码登录，**登录后立即改密码**。
+注意 `docker-compose.yml` 里 `group_add` 读 `${DOCKER_GID}`，手动部署时要自己写：
+
+```bash
+echo "DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)" >> .env
+```
+
+不写的话 scan-runner 连不上 docker daemon，但 `/health` 照样返回 200 —— 扫描会静默全挂。
 
 ### 扫描引擎与镜像
 
