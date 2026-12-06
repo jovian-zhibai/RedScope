@@ -117,6 +117,83 @@ else
     warn "未配置镜像加速源，拉取 projectdiscovery/* 等大镜像可能超时"
 fi
 
+say "=== 5b. 扫描能力（引擎镜像 + 模板） ==="
+# 这一段来自实际换机部署踩到的坑：容器都起来了、健康检查全绿，
+# 但引擎镜像没拉、模板库是空的 —— 扫描会"成功完成，0 漏洞"。
+# 这种假阴性比报错危险：用户会以为目标真的干净。
+ENGINES="instrumentisto/nmap projectdiscovery/nuclei projectdiscovery/httpx projectdiscovery/subfinder sec32/dirsearch osodevops/wafw00f secsi/whatweb ayasechan/fscan"
+missing=""
+for img in $ENGINES; do
+    if ! docker image inspect "$img:latest" >/dev/null 2>&1; then
+        # 有些镜像没有 :latest tag（如 nuclei:v3.3.8），退一步按仓库名匹配
+        if ! docker images --format '{{.Repository}}' 2>/dev/null | grep -qx "$img"; then
+            missing="$missing $img"
+        fi
+    fi
+done
+if [ -n "$missing" ]; then
+    bad "缺少引擎镜像:$missing"
+    echo "      拉取示例（国内走镜像源）："
+    echo "        docker pull docker.1ms.run/projectdiscovery/nuclei:v3.3.8"
+    echo "        docker tag  docker.1ms.run/projectdiscovery/nuclei:v3.3.8 projectdiscovery/nuclei:v3.3.8"
+    echo "      不拉也能起服务，但扫描会静默返回 0 结果。"
+else
+    ok "8 个引擎镜像齐全"
+fi
+
+# nuclei 模板库：空模板 = 扫了但什么都发现不了
+tpl_vols=$(docker volume ls --format '{{.Name}}' 2>/dev/null | grep -E 'nuclei.?templates' || true)
+if [ -z "$tpl_vols" ]; then
+    warn "未找到 nuclei 模板 volume（首次扫描时 nuclei 会自行下载，国内可能失败）"
+else
+    tpl_ok=0
+    for v in $tpl_vols; do
+        cnt=$(docker run --rm -v "$v":/t --entrypoint sh alpine:latest -c 'ls /t 2>/dev/null | wc -l' 2>/dev/null || echo 0)
+        if [ "${cnt:-0}" -gt 5 ]; then
+            ok "模板 volume $v 有内容（${cnt} 项）"
+            tpl_ok=1
+        else
+            warn "模板 volume $v 是空的 —— nuclei 将无模板可跑"
+        fi
+    done
+    [ "$tpl_ok" -eq 0 ] && warn "所有模板 volume 都是空的，先跑一次 nuclei -update-templates"
+fi
+
+# docker 组 GID vs scan-runner 的 group_add
+# scan-runner 靠 group_add 拿到 docker.sock 的访问权。原生 Linux 上 compose
+# 里写死 GID，换台机器 docker 组 GID 不是 1001 就会连不上 daemon
+# （/health 仍返回 200，但扫描全失败）。
+# Docker Desktop / OrbStack 不适用：宿主侧 socket 属 daemon 组或由虚拟机
+# 转发，但容器内看到的是 root:root，group_add "0" 就是对的。
+is_desktop=0
+if docker info 2>/dev/null | grep -qiE "docker desktop|desktop-linux|orbstack"; then
+    is_desktop=1
+fi
+if [ -S /var/run/docker.sock ] && [ "$is_desktop" -eq 0 ]; then
+    sock_gid=$(stat -c '%g' /var/run/docker.sock 2>/dev/null || stat -f '%g' /var/run/docker.sock 2>/dev/null || echo "")
+    compose_gid=$(grep -A2 'group_add' docker-compose.yml 2>/dev/null | grep -oE '"[0-9]+"' | tr -d '"' | head -1)
+    if [ -n "$sock_gid" ] && [ -n "$compose_gid" ]; then
+        if [ "$sock_gid" = "$compose_gid" ]; then
+            ok "docker.sock GID(${sock_gid}) 与 compose group_add 一致"
+        else
+            bad "docker.sock GID=${sock_gid}，但 compose group_add=${compose_gid}"
+            echo "      scan-runner 会连不上 daemon（/health 仍 200，扫描全失败）"
+            echo "      修：把 docker-compose.yml 里 group_add 改成 \"${sock_gid}\""
+        fi
+    fi
+elif [ "$is_desktop" -eq 1 ]; then
+    ok "Docker Desktop 环境，跳过 docker 组 GID 比对"
+fi
+
+say "=== 5c. 代理（可选） ==="
+# WSL2 / 容器环境常需要代理才能拉镜像。daemon 级代理要改 systemd 配置，
+# 客户端级只需环境变量 —— 两种都提一句，避免现场卡在拉取上。
+if [ -n "${HTTP_PROXY:-}${HTTPS_PROXY:-}" ]; then
+    ok "当前 shell 有代理设置"
+else
+    warn "当前 shell 无代理（若镜像拉取超时，配 HTTP_PROXY/HTTPS_PROXY 或加镜像加速源）"
+fi
+
 say "=== 6. 构建能力 ==="
 # 本项目已知问题：buildkit 在部分环境静默失败，必须用 DOCKER_BUILDKIT=0
 ok "构建时务必使用 DOCKER_BUILDKIT=0（README 有说明）"
