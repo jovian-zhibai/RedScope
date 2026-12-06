@@ -70,9 +70,14 @@ services:
       # shadowlianmc/fscan），留着只会让人以为「配好了」。
       # sqlmap / afrog / ffuf 暂无可用镜像，等有可靠来源再加回来。
       ALLOWED_IMAGES: "instrumentisto/nmap,projectdiscovery/nuclei,projectdiscovery/subfinder,projectdiscovery/httpx,sec32/dirsearch,osodevops/wafw00f,secsi/whatweb,ayasechan/fscan,parrotsec/sqlmap,parrotsec/ffuf"
+      # ffuf 跑在 scan-runner 起的子容器里，字典要 bind mount 到子容器。
+      # 子容器由宿主 docker 创建，所以这里必须给宿主的绝对路径 ——
+      # 给容器内路径的话 ffuf 一启动就报 wordlist not found，扫完 0 条。
+      WORDLISTS_HOST_PATH: ${PWD:-.}/data/wordlists
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - scan_output:/app/output
+      - ./data/wordlists:/app/wordlists:ro
     # docker.sock 的 GID 因发行版而异（Ubuntu 1001 / Debian 999 / CentOS 998），
     # 写死一个值换台机器就连不上 daemon —— 但 /health 仍返回 200，扫描静默全挂。
     # install.sh 会探测真实 GID 写进 .env 的 DOCKER_GID。
@@ -93,7 +98,9 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9090/health"]
+      # 不用 curl：镜像里已经把它去掉了（apt 源不可用，而且代码里根本没用它）。
+      # 用 python 发同样的请求，镜像是 python:3.12-slim，一定有的。
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:9090/health',timeout=4).status==200 else 1)"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -218,6 +225,11 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
 
   frontend:
     image: rs-frontend:latest
@@ -231,6 +243,11 @@ services:
     depends_on:
       - backend
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     deploy:
       resources:
         limits:

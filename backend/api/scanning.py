@@ -3,6 +3,12 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 import logging
+
+# 这里只 import 了 logging 却没建 logger，第 111 行 logger.warning 会 NameError。
+# 那个分支是「Celery 派发失败 → 降级同步执行」的兜底路径，
+# 一旦 Redis 抖动就走到这里，本该降级成功，实际直接崩，扫描提交不了。
+logger = logging.getLogger(__name__)
+
 from backend.database import get_db
 from backend.core.rbac import require_project
 from backend.core.credential_cipher import seal

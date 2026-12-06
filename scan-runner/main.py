@@ -235,6 +235,22 @@ async def create_job(req: JobRequest, request: Request):
 
                 volumes = {SCAN_OUTPUT_VOLUME(): {"bind": "/scan_output", "mode": "rw"}}
 
+                # 字典目录：ffuf / dirsearch 这类需要字典的引擎靠它。
+                # 镜像里不带字典（Parrot 的 ffuf 镜像一个 wordlist 都没有），
+                # 不挂的话 ffuf 启动就报 Wordlist not found，扫完 0 条。
+                _wl_host = os.environ.get("WORDLISTS_HOST_PATH", "")
+                # 注意：这里**不能**用 Path(_wl_host).is_dir() 判断 ——
+                # 那是宿主路径，在 scan-runner 容器内根本不存在，判断必然 False，
+                # 结果就是字典一个都没挂上（ffuf 报 stat /wordlists/common.txt: no such file）。
+                # 子容器由宿主 docker 创建，路径要在宿主侧解析，这里只做非空判断。
+                if _wl_host:
+                    volumes[_wl_host] = {"bind": "/wordlists", "mode": "ro"}
+                    # 用 print 不用 logger：这个模块没有 logger，
+                    # 上一版在这里写 logger.info 直接 NameError，
+                    # 每引擎都返回 "name 'logger' is not defined"，
+                    # 扫描一秒失败、没有任何输出文件。runner 全程用 print。
+                    print(f"[wordlists] 挂载 {_wl_host} -> /wordlists", flush=True)
+
                 # Rewrite output paths in command: /output -> /scan_output/{job_id}
                 scan_subdir = f"/scan_output/{job_id}"
                 req.command = [arg.replace("/output", scan_subdir) for arg in req.command]

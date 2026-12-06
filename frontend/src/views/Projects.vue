@@ -11,6 +11,23 @@
     </div>
 
     <el-table :data="pagedProjects" style="width: 100%;" row-class-name="dark-row" @row-click="goToProject">
+      <!-- 空状态分两种：请求失败 vs 确实没有项目。
+           以前都显示「暂无数据」，客户看到红字报错配「暂无数据」会以为数据被删了。 -->
+      <template #empty>
+        <div class="empty-state">
+          <template v-if="loadError">
+            <div class="empty-title" style="color:#f56c6c">{{ loadError }}</div>
+            <el-button size="small" style="margin-top:12px" @click="loadProjects">重试</el-button>
+          </template>
+          <template v-else>
+            <div class="empty-title">还没有项目</div>
+            <div class="empty-desc">渗透测试从建一个项目开始：填客户名、授权期和测试范围</div>
+            <el-button type="primary" size="small" style="margin-top:12px" @click="showCreate = true">
+              新建项目
+            </el-button>
+          </template>
+        </div>
+      </template>
       <el-table-column prop="name" label="项目名称" min-width="200" />
       <el-table-column prop="mode" label="模式" width="100">
         <template #default="{ row }">
@@ -152,11 +169,28 @@ const pagedProjects = computed(() => {
   return projects.value.slice(start, start + pageSize.value)
 })
 
+// loadError 用来区分「真的没有项目」和「请求挂了」。
+// 之前两种情况都走 el-table 的「暂无数据」，客户会以为项目被删了。
+const loadError = ref('')
+
 const loadProjects = async () => {
+  loadError.value = ''
   try {
     const res = await api.get('/projects')
     projects.value = res.items || []
-  } catch (e) { ElMessage.error('加载项目失败') }
+  } catch (e) {
+    // 把真实原因带出来：401 是登录过期，500 是服务端，超时是网络
+    const status = e?.response?.status
+    const detail = e?.response?.data?.detail
+    let msg = '加载项目失败'
+    if (status === 401) msg = '登录已过期，请重新登录'
+    else if (status === 403) msg = '没有权限查看项目列表'
+    else if (status >= 500) msg = `服务端错误（${status}），请查看后端日志`
+    else if (!status) msg = '连不上后端服务，请确认服务已启动'
+    else if (detail) msg = `加载项目失败：${detail}`
+    loadError.value = msg
+    ElMessage.error(msg)
+  }
 }
 
 const createProject = async () => {
@@ -196,3 +230,9 @@ onMounted(async () => {
   if (route.query.action === 'create') showCreate.value = true
 })
 </script>
+
+<style scoped>
+.empty-state { padding: 40px 0; text-align: center; }
+.empty-title { font-size: 14px; color: var(--el-text-color-secondary, #909399); }
+.empty-desc { font-size: 12px; color: var(--el-text-color-placeholder, #a8abb2); margin-top: 6px; }
+</style>

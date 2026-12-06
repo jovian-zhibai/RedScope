@@ -35,12 +35,13 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
         "whatweb": parse_whatweb,
         "wafw00f": parse_wafw00f,
         "param-fuzz": parse_param_fuzz,
-    "ssrf-check": parse_generic_builtin,
-    "tls-check": parse_generic_builtin,
-    "ssrf-check": parse_generic_builtin,
-    "tls-check": parse_generic_builtin,
+        "ssrf-check": parse_generic_builtin,
+        "tls-check": parse_generic_builtin,
         "authz-check": parse_param_fuzz,
         "web-attacks": parse_param_fuzz,
+        # ffuf 之前没注册解析器 —— 引擎跑通了、result.json 也有内容，
+        # 但 parse_generic 兜底返回 []，最后是「已完成 + 0 条」。
+        "ffuf": parse_ffuf,
     }
     parser = parsers.get(engine_name)
     if not parser:
@@ -332,25 +333,110 @@ def parse_httpx(file_path: str, output_dir: str) -> list[dict]:
 
 
 def parse_sqlmap(file_path: str, output_dir: str) -> list[dict]:
+    """解析 sqlmap 结果。
+
+    **必须优先读 CSV，不是读 log。**
+    原实现只 rglob("log")，而 sqlmap 的检出结论在
+    `results-<时间>.csv` 里：
+
+        Target URL,Place,Parameter,Technique(s),Note(s)
+        http://x/sqli/?id=1&Submit=Submit,GET,id,BETU,
+
+    实测这一行说明 id 参数同时命中 Boolean 盲注、Error-based、
+    Time-based blind、UNION —— 四种技术都可用，是确凿的真漏洞。
+    但 log 文件里没有 "injectable" 字样，于是解析器返回 []，
+    任务显示 completed + 0 条。扫描对了，结果丢了。
+
+    Technique 字母含义（sqlmap 官方）：
+        B Boolean-based blind    E Error-based
+        T Time-based blind       U UNION query
+        S Stacked queries        Q Inline queries
+    """
+    import csv
+
     results = []
-    target_dir = Path(output_dir)
-    try:
-        for log_file in target_dir.rglob("log"):
+    base = Path(output_dir)
+
+    TECH = {
+        "B": "布尔盲注", "E": "报错注入", "T": "时间盲注",
+        "U": "UNION 查询", "S": "堆叠查询", "Q": "内联查询",
+    }
+
+    # 1) 优先：多目标模式的汇总 CSV
+    for csv_file in sorted(base.rglob("results-*.csv")):
+        try:
+            with open(csv_file, "r", encoding="utf-8", errors="replace", newline="") as f:
+                rows = list(csv.DictReader(f))
+        except Exception as e:
+            logger.warning(f"[sqlmap] 读 CSV 失败 {csv_file}: {e}")
+            continue
+
+        for row in rows:
+            url = (row.get("Target URL") or "").strip()
+            param = (row.get("Parameter") or "").strip()
+            place = (row.get("Place") or "GET").strip()
+            techs = (row.get("Technique(s)") or "").strip()
+            if not url or not param:
+                continue
+
+            tech_names = [TECH.get(c.upper(), c) for c in techs if c.strip()]
+            tech_txt = "、".join(tech_names) if tech_names else "注入"
+
+            detail = (
+                f"sqlmap 确认 {place} 参数「{param}」存在 SQL 注入。\n"
+                f"可用的注入技术：{tech_txt}（{techs}）。\n"
+                f"报错注入和 UNION 说明可以**直接读出数据库内容**；"
+                f"时间盲注说明即使页面不回显也能取数据。"
+            )
+            note = (row.get("Note(s)") or "").strip()
+            if note:
+                detail += f"\n补充：{note}"
+
+            results.append({
+                "title": f"SQL 注入 - {param} 参数（{tech_txt}）",
+                "vuln_type": "sqli",
+                "severity": "high",
+                "description": f"{place} 参数 {param} 可注入，技术：{tech_txt}",
+                "detail": detail,
+                "solution": (
+                    "1) 全部改用参数化查询（预编译语句），禁止字符串拼接 SQL；\n"
+                    "2) 数据库账号按最小权限分配，Web 应用不应有 DROP/GRANT 权限；\n"
+                    "3) 输入校验只作为补充，不能替代参数化。"
+                ),
+                "evidence": {
+                    "url": url,
+                    "parameter": param,
+                    "place": place,
+                    "techniques": techs,
+                    "raw_row": dict(row),
+                },
+                "dedup_hash": _dedup_hash("sqlmap", url, param),
+            })
+
+    if results:
+        return results
+
+    # 2) 兜底：单目标模式的 log 文件
+    for log_file in base.rglob("log"):
+        try:
             content = log_file.read_text(errors="replace")
-            if "is vulnerable" in content.lower() or "injectable" in content.lower():
-                parts = str(log_file.parent.name)
-                results.append({
-                    "title": f"SQL注入漏洞 - {parts}",
-                    "vuln_type": "sqli",
-                    "severity": "high",
-                    "description": "SQLMap检测到SQL注入漏洞",
-                    "detail": content[:4000],
-                    "solution": "使用参数化查询,对用户输入进行严格过滤和转义",
-                    "evidence": {"raw_log": content[:2000]},
-                    "dedup_hash": _dedup_hash("sqlmap", parts),
-                })
-    except Exception as e:
-        logger.error(f"[sqlmap] Parse failed for {file_path}: {e}", exc_info=True)
+        except Exception:
+            continue
+        low = content.lower()
+        if "injectable" not in low and "is vulnerable" not in low:
+            continue
+        target = log_file.parent.name
+        results.append({
+            "title": f"SQL 注入漏洞 - {target}",
+            "vuln_type": "sqli",
+            "severity": "high",
+            "description": f"sqlmap 在 {target} 检测到 SQL 注入",
+            "detail": content[:3000],
+            "solution": "使用参数化查询，对用户输入做白名单校验。",
+            "evidence": {"raw_log": content[:2000]},
+            "dedup_hash": _dedup_hash("sqlmap", target),
+        })
+
     return results
 
 
@@ -410,6 +496,97 @@ def _aggregate_dir_leaks(results: list[dict]) -> list[dict]:
             "dedup_hash": _dedup_hash("dirsearch-leak", prefix),
         })
     return merged
+
+
+def parse_ffuf(file_path: str, output_dir: str) -> list[dict]:
+    """解析 ffuf 的 JSON 输出（目录/路径爆破）。
+
+    ffuf 的 -of json 结构：
+        {"results": [{"status": 200, "url": "...", "length": 123, ...}],
+         "commandline": "...", "config": {...}}
+
+    收录规则和 dirsearch 一致（见 skill #15）：
+        200/301/302 + 敏感路径  → medium「敏感文件暴露」
+        200/301/302 + 普通路径  → info「目录发现」
+        403/401/5xx             → 丢弃（只是服务器拒绝，不是发现）
+
+    不这样过滤的话，一个站点能刷出上百条 403 噪音，真发现被埋掉。
+    """
+    import json
+
+    if not file_path or not Path(file_path).exists():
+        return []
+
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+            data = json.load(f)
+    except Exception:
+        return []
+
+    rows = data.get("results") if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return []
+
+    # 敏感路径词表：按「能不能真拿到东西」建，不用 admin 这种谁都能命中的泛词
+    SENSITIVE = (
+        ".git", ".svn", ".env", ".DS_Store", "Dockerfile", "docker-compose",
+        "id_rsa", "id_dsa", ".ssh", "web.config", ".htaccess", ".htpasswd",
+        "backup", ".sql", ".bak", ".zip", ".tar.gz", "config.php",
+        "phpinfo", "install.php", "setup.php", "test.php", "info.php",
+        "vendor/", "composer.json", "package.json", ".aws", ".npmrc",
+        "swagger", "api-docs", ".well-known",
+    )
+
+    out = []
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        status = r.get("status")
+        url = r.get("url") or ""
+        length = r.get("length")
+        redirect = r.get("redirectlocation") or ""
+
+        # 403/401/5xx 只说明服务器拒绝，不代表存在可利用的东西
+        if status in (401, 403) or (isinstance(status, int) and status >= 500):
+            continue
+        if status not in (200, 301, 302):
+            continue
+
+        low = url.lower()
+        hit = next((s for s in SENSITIVE if s.lower() in low), "")
+
+        if hit:
+            sev = "medium"
+            title = f"敏感文件/目录可访问 - {hit}"
+            detail = (f"请求 {url} 返回 {status}，命中敏感路径特征「{hit}」。"
+                      f"这类文件通常包含源码、凭据、备份数据或调试信息。")
+            solution = ("1) 删除或移出 Web 根目录这些文件；\n"
+                        "2) Nginx/Apache 配置禁止访问 .git、.env、*.sql、*.bak；\n"
+                        "3) 上线前做一次目录扫描自检。")
+        else:
+            sev = "info"
+            title = f"目录/路径发现 - {url.rsplit('/', 1)[-1] or url}"
+            detail = f"请求 {url} 返回 {status}（响应 {length} 字节）。"
+            solution = "确认该路径是否为预期暴露；不需要的应移除或加访问控制。"
+
+        out.append({
+            "title": title,
+            "vuln_type": "info_leak" if hit else "directory",
+            "severity": sev,
+            "description": detail,
+            "detail": detail,
+            "solution": solution,
+            "evidence": {
+                "url": url,
+                "status": status,
+                "length": length,
+                "redirect": redirect,
+                "matched": hit,
+            },
+            "dedup_hash": _dedup_hash("ffuf", r.get("host") or url, title),
+        })
+
+    return out
 
 
 def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:

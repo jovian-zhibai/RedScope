@@ -76,6 +76,15 @@ async def lifespan(app: FastAPI):
     logger.info("RedScope starting up...")
     await init_db()
     logger.info("Database initialized")
+
+    # 补业务索引。测试库数据少感觉不到，客户几万条 findings 时
+    # 没有索引就是全表扫描，列表页直接卡住。
+    try:
+        from backend.db_indexes import ensure_indexes
+        from backend.database import engine
+        await ensure_indexes(engine)
+    except Exception as e:
+        logger.warning(f"[index] 初始化索引失败（不影响启动）: {e}")
     from backend.core.plugin_manager import plugin_manager
     plugin_manager.load_all()
     logger.info(f"Loaded {len(plugin_manager.list_plugins())} plugins")
@@ -183,7 +192,10 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    proj_query = select(Project).order_by(Project.updated_at.desc())
+    # 必须过滤软删：delete_project 只置 deleted_at，
+    # 这里不过滤的话，删掉的项目照样算进「活跃项目 / 漏洞总数 / 修复率」，
+    # 客户删完项目一看仪表盘数字没变，会以为删除没生效。
+    proj_query = select(Project).where(Project.deleted_at == None).order_by(Project.updated_at.desc())
     if role != "admin":
         proj_query = proj_query.where(Project.created_by == user_id)
 
@@ -281,6 +293,12 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
                 "project_name": project_name_map.get(f.project_id, ""),
             })
 
+    try:
+        from backend.core.plugin_manager import plugin_manager
+        _plugin_count = len(plugin_manager.list_plugins())
+    except Exception:
+        _plugin_count = 0
+
     return {
         "active_projects": len(projects),
         "total_findings": total_findings,
@@ -289,6 +307,9 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
         "active_scans": active_scans,
         "recent_projects": projects_data,
         "recent_findings": recent_findings_data,
+        # 前端首页要显示「工具引擎 N 个」，之前没返回这个字段，
+        # 页面上就是「工具引擎 None 个」。
+        "plugin_count": _plugin_count,
     }
 
 
@@ -299,7 +320,9 @@ async def global_scans(request: Request, db: AsyncSession = Depends(get_db)):
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    proj_query = select(Project.id, Project.name)
+    # 软删的项目不该出现在全局列表里 —— 客户删掉的项目还挂在扫描页上，
+    # 会以为删除没生效（仪表盘那边是同一个 bug）。
+    proj_query = select(Project.id, Project.name).where(Project.deleted_at == None)
     if role != "admin":
         proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query)
@@ -340,7 +363,7 @@ async def global_findings(
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    proj_query = select(Project.id, Project.name)
+    proj_query = select(Project.id, Project.name).where(Project.deleted_at == None)
     if role != "admin":
         proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query)
@@ -382,7 +405,7 @@ async def global_assets(request: Request, search: str = None, db: AsyncSession =
 
     user_id = getattr(request.state, "user_id", 0)
     role = getattr(request.state, "role", "viewer")
-    proj_query = select(Project.id, Project.name)
+    proj_query = select(Project.id, Project.name).where(Project.deleted_at == None)
     if role != "admin":
         proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query)
@@ -432,7 +455,11 @@ async def global_search(q: str = "", request: Request = None, db: AsyncSession =
     is_admin = getattr(request.state, 'role', '') == 'admin' if request else False
     user_id = getattr(request.state, 'user_id', 0) if request else 0
 
-    proj_query = select(Project).where(Project.name.ilike(pattern) | Project.client_name.ilike(pattern))
+    # 全局搜索同样要排除已删项目，否则搜出来点进去是 404
+    proj_query = select(Project).where(
+        Project.deleted_at == None,
+        Project.name.ilike(pattern) | Project.client_name.ilike(pattern),
+    )
     if not is_admin:
         proj_query = proj_query.where(Project.created_by == user_id)
     proj_result = await db.execute(proj_query.limit(5))

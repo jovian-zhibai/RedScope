@@ -2,9 +2,11 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# 原来这里装 curl，但 scan-runner 代码里根本没用到它 ——
+# 健康检查是 python HTTP 请求，容器编排是 docker SDK。
+# 而 apt 源在国内/离线环境经常不可用（Unable to locate package curl），
+# 白白让整个镜像构建失败。直接去掉。
+# 需要排查容器内网络时用 python3 -c "import urllib.request; ..." 即可。
 
 COPY scan-runner/requirements.txt /app/requirements.txt
 ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple

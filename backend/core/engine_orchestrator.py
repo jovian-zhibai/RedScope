@@ -13,6 +13,38 @@ from backend.core.plugin_manager import PluginConfig, plugin_manager
 from backend.utils.sanitizer import sanitize_target
 from backend.core.error_handler import logger
 
+def _form_login_cookie(login_url: str, user: str, password: str,
+                       security: str | None, targets: list[str] | None) -> str:
+    """用表单登录换一个 Cookie 串，供容器引擎（nuclei/dirsearch/sqlmap/ffuf）使用。
+
+    容器引擎没法自己登录 —— sqlmap 有 --forms 但行为不可控，
+    nuclei 根本没有登录能力。所以统一在编排层登录一次，
+    把 Cookie 塞进各自命令行（yaml 里的 auth.flag 声明语法）。
+
+    登录逻辑复用内置引擎那一份（web_attacks.auto_login），
+    它已经处理了 token 抓取、失败回读校验、难度档位设置这些坑。
+    """
+    try:
+        import httpx
+        from urllib.parse import urlparse
+        from backend.engines.param_fuzz import auto_login
+
+        pu = urlparse(login_url)
+        base = f"{pu.scheme}://{pu.netloc}"
+
+        client = httpx.Client(timeout=20, verify=False, follow_redirects=True)
+        try:
+            ok = auto_login(client, base, f"{user}:{password}", security)
+            if not ok:
+                return ""
+            return "; ".join(f"{k}={v}" for k, v in client.cookies.items())
+        finally:
+            client.close()
+    except Exception as e:
+        logger.warning(f"[auth] 表单登录异常: {e}")
+        return ""
+
+
 # 不起容器、直接在 backend 进程里跑的引擎。
 # 这些引擎的逻辑就是几百行 HTTP 请求，单独打镜像启动开销比扫描本身还大。
 BUILTIN_ENGINES = {"param-fuzz", "authz-check", "web-attacks", "ssrf-check", "tls-check"}
@@ -165,6 +197,15 @@ class EngineOrchestrator:
             _is_http = _first.startswith(("http://", "https://"))
             params.setdefault("template_set", "http" if _is_http else "network")
 
+        # ffuf 必须有 FUZZ 标记，否则它启动就报
+        # `Keyword FUZZ defined, but not found in headers, method, URL or POST data`
+        # 然后拿整个 URL 当唯一请求发一次，扫完 0 条。
+        # 用户填目标时不会记得加 /FUZZ（这是工具细节，不该由用户记）。
+        if plugin.name == "ffuf":
+            _u = str(params.get("url") or "")
+            if _u and "FUZZ" not in _u:
+                params["url"] = _u.rstrip("/") + "/FUZZ"
+
         # 需要目标文件的插件：模板里是 {target_file}，runner 会在共享卷里
         # 生成 /scan_output/<job_id>/targets.txt，这里先写成 /output/targets.txt，
         # runner 会把 /output 前缀重写到该 job 的目录。
@@ -174,13 +215,31 @@ class EngineOrchestrator:
         # 把认证 Cookie 注入容器引擎的命令行。
         # 之前只有内置引擎支持认证，nuclei/dirsearch 等仍是匿名扫描 ——
         # 真实系统里这意味着登录后的功能全扫不到。
+        #
+        # 更早的问题是：只在 auth_config 里**已经有 cookie** 时才注入。
+        # 用户填的是表单登录（url/user/pass），从来没生成过 cookie，
+        # 于是永远匿名 —— 每个请求被 302 到 login.php，工具报「无漏洞」。
+        # sqlmap 实测就是这个形状：日志里 `got a 302 redirect to login.php`。
+        # 现在：有 login 配置就先真登录一次拿 session cookie。
         try:
             from backend.core.credential_cipher import open_ as _open_auth
             _ac = _open_auth(params.get("auth_config") or {}, self.settings.secret_key)
-            if isinstance(_ac, dict) and _ac.get("cookie"):
-                params["__auth_cookie"] = _ac["cookie"]
-        except Exception:
-            pass
+            if isinstance(_ac, dict):
+                _cookie = _ac.get("cookie")
+                _login = _ac.get("login") or {}
+                if not _cookie and _login.get("url") and _login.get("user"):
+                    _cookie = _form_login_cookie(
+                        _login.get("url"), _login.get("user"), _login.get("pass", ""),
+                        _login.get("security"), targets,
+                    )
+                    if _cookie:
+                        logger.info(f"[auth] 表单登录成功，已为容器引擎注入 Cookie（{len(_cookie)} 字节）")
+                    else:
+                        logger.warning("[auth] 表单登录失败，本轮仍是匿名扫描")
+                if _cookie:
+                    params["__auth_cookie"] = _cookie
+        except Exception as e:
+            logger.warning(f"[auth] 注入认证失败: {e}")
 
         cmd_str = plugin_manager.build_command(plugin, params, proxy_url)
 

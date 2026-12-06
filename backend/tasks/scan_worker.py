@@ -22,12 +22,63 @@ settings = get_settings()
 plugin_manager.load_all()
 
 
+# 扫描策略预设。
+#
+# 之前这四档里**一个内置引擎都没有** —— param-fuzz / web-attacks /
+# authz-check / ssrf-check / tls-check 全不在列表里。
+# 结果是：用户按「快速 / 标准 / 深度」跑，注入、XSS、文件包含、越权、
+# SSRF 这些真漏洞一个都测不出来，只能手动去勾引擎。
+# 这类缺口最伤：产品看起来「跑完了」，报告里却只有目录扫描和 CVE。
+#
+# 分档逻辑：
+#   passive  —— 不碰目标业务，只做资产测绘（子域、指纹、证书）
+#   quick    —— 端口 + 已知 CVE，10 分钟内能出结果
+#   standard —— 加上参数级检测和 Web 攻击面（绝大多数渗透用这档）
+#   deep     —— 全量，含越权、SSRF、TLS、目录爆破
 STRATEGY_ENGINES = {
-    "quick": ["nmap"],
-    "standard": ["nmap", "nuclei"],
-    "deep": ["nmap", "nuclei", "httpx", "dirsearch"],
-    "passive": ["subfinder", "httpx"],
+    "passive": ["subfinder", "httpx", "tls-check"],
+    "quick": ["nmap", "nuclei"],
+    "standard": ["nmap", "nuclei", "httpx", "param-fuzz", "web-attacks", "tls-check"],
+    "deep": ["nmap", "nuclei", "httpx", "dirsearch",
+             "param-fuzz", "web-attacks", "authz-check", "ssrf-check", "tls-check"],
 }
+
+
+
+def _unified_dedup_hash(f: dict) -> str:
+    """统一的去重指纹：域名 + 漏洞类型 + 路径，**不含引擎名**。
+
+    为什么不用解析器给的 dedup_hash：各解析器都把引擎名算进去了
+    （_dedup_hash("nuclei", host, template)），导致同一漏洞被不同引擎
+    报出时指纹不同 —— dedup_findings 按指纹分组，永远合不上。
+    实测库里 fix_status='merged' 的记录数是 0，去重从来没生效过。
+
+    只取域名和路径、不取完整 URL：同一个注入点带不同参数时应当合并，
+    带不同路径时不应合并。
+    """
+    import hashlib
+    from urllib.parse import urlparse
+
+    raw_host = ""
+    ev = f.get("evidence")
+    if isinstance(ev, dict):
+        raw_host = ev.get("url") or ev.get("host") or ev.get("target") or ""
+    if not raw_host:
+        raw_host = f.get("host") or ""
+    title = f.get("title") or ""
+
+    host_key, path_key = "", ""
+    if raw_host:
+        pu = urlparse(raw_host if "://" in raw_host else f"http://{raw_host}")
+        host_key = (pu.hostname or "").lower()
+        path_key = (pu.path or "").rstrip("/")
+    else:
+        # 没有 URL 时退化成用标题里的路径片段
+        path_key = title[:60]
+
+    vtype = (f.get("vuln_type") or "").lower().strip()
+    raw = f"{host_key}|{vtype}|{path_key}"
+    return hashlib.md5(raw.encode()).hexdigest()
 
 
 def _engines_for_strategy(strategy: str) -> list[str]:
@@ -464,7 +515,7 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
                 solution=solution,
                 found_by=plugin.name,
                 evidence=f.get("evidence"),
-                dedup_hash=f.get("dedup_hash"),
+                dedup_hash=_unified_dedup_hash(f),
                 confidence=conf,
                 confidence_reason=conf_reason,
             )

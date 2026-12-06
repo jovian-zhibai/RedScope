@@ -39,6 +39,13 @@ _STRONG_LEAK_MARKERS = (
     "wp-config.php", "config.php.bak", ".sql",
 )
 
+# 整个版本库目录可访问：能还原出源码、数据库口令、API Key、内网地址。
+# 单个 .git/config 只是信息泄露，整个 .git 可读就是源码全丢 —— 该判 high。
+# 用正则精确到路径段，避免误伤 .gitignore / .gitattributes 这类无害文件
+# （它们本来就在仓库里，是正常暴露的静态文件）。
+import re as _re
+_REPO_DIR_RE = _re.compile(r"(^|/)(\.git|\.svn|\.hg)(/|$)", _re.I)
+
 # 这些只说明「有个入口」，不说明有问题
 _WEAK_MARKERS = ("robots.txt", "sitemap.xml", "crossdomain.xml", "readme")
 
@@ -53,7 +60,9 @@ def assess(finding: dict, cross_engine_hits: int = 1) -> tuple[str, str]:
     title = (finding.get("title") or "").lower()
     sev = (finding.get("severity") or "info").lower()
     evidence = finding.get("evidence") or {}
-    url = (finding.get("host") or "").lower()
+    # URL 来源有好几处：nuclei 放 host，ffuf/sqlmap 放 evidence.url，
+    # 有的解析器塞进 title。只看 host 会让 .git、敏感路径这些规则全部落空。
+    url = (finding.get("host") or evidence.get("url") or evidence.get("target") or "").lower()
 
     # ── 最高优先级：CVE 命中 ──────────────────────────────
     # nuclei 的 CVE 模板要么有 matcher 验证响应内容，要么有 interactsh 回连，
@@ -61,6 +70,15 @@ def assess(finding: dict, cross_engine_hits: int = 1) -> tuple[str, str]:
     cve = evidence.get("matched_cve") or finding.get("matched_cve") or ""
     if cve:
         return "high", f"命中 {cve}，模板 matcher 已验证（非猜测）"
+
+    # ── sqlmap 实证注入 ──────────────────────────────────
+    # sqlmap 的检出不是「猜测」：报错注入要真的把数据库报错打回来，
+    # 时间盲注要真的测出稳定延迟，UNION 要真的拼出列数。
+    # 这些是**主动利用成功**的证据，比任何模板匹配都硬，必须给 high。
+    # 之前只按「high 级单引擎检出」兜底成 medium，客户会以为需要复核 ——
+    # 实际上 sqlmap 已经帮他验证完了。
+    if evidence.get("techniques") or (finding.get("found_by") == "sqlmap" and "注入" in title):
+        return "high", f"sqlmap 主动验证注入成功（技术：{evidence.get('techniques', '未知')}）"
 
     # ── 交叉验证 ─────────────────────────────────────────
     # 两个不同引擎同时报同一个问题，误报概率大幅下降。
@@ -91,9 +109,23 @@ def assess(finding: dict, cross_engine_hits: int = 1) -> tuple[str, str]:
     if any(w in title or w in url for w in _WEAK_MARKERS):
         return "low", "仅发现约定文件（robots/sitemap），无敏感内容"
 
+    # ── 整个版本库目录可访问 ─────────────────────────────
+    # skill 里实测过：.git 暴露时 dirsearch 会一条条刷出 .git/config、
+    # .git/HEAD、.git/objects/… 几十条，客户看到「40 个高危」，
+    # 实际修复动作只有一件事 —— 删掉 .git。这里给 high 并说明危害。
+    if _REPO_DIR_RE.search(url) or _REPO_DIR_RE.search(title):
+        status = evidence.get("status")
+        if status == 200 or "[200]" in title:
+            return "high", "版本库目录（.git/.svn）可访问，源码可完整还原"
+        return "medium", "版本库目录存在，但未能确认可读取"
+
     # ── 强泄露标记 + 200 ─────────────────────────────────
     if any(m in title or m in url for m in _STRONG_LEAK_MARKERS):
-        if "[200]" in title:
+        # 优先看 evidence 里的真实状态码：ffuf/sqlmap 解析器把 status
+        # 放进了 evidence，标题里只有文件名，不看 evidence 就会误判成
+        # 「状态码不足以确认」（实测 .git 的 200 被漏判成 low）。
+        status = evidence.get("status")
+        if status == 200 or "[200]" in title:
             # 有两百状态码说明真能下到东西
             resp = evidence.get("response") or ""
             if len(resp) > 200:

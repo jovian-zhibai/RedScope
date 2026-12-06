@@ -1,5 +1,9 @@
 """Notification system: sends alerts via webhook (WeCom, DingTalk, Feishu, Email)."""
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 import httpx
 from enum import Enum
 

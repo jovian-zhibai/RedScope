@@ -20,10 +20,25 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    proxychains4 \
-    nmap \
-    curl \
+# apt 换国内源：默认 deb.debian.org 在国内经常超时或解析不到包
+# （实测报 Unable to locate package curl，整个镜像构建直接失败）。
+# ARG 可覆盖，海外部署时传 --build-arg APT_MIRROR=deb.debian.org。
+ARG APT_MIRROR=mirrors.tuna.tsinghua.edu.cn
+
+# 只装真正需要的：
+#   cairo/pango/gdk-pixbuf + Noto CJK —— weasyprint 渲染中文 PDF 需要
+#   libpq5 —— psycopg2 运行时（asyncpg 不需要，但保留兼容旧代码路径）
+# 删掉的：nmap / proxychains4 / curl
+#   nmap 和 proxychains 只在 backend 里**生成配置文本**，实际扫描
+#   跑在 scan-runner 起的独立容器里，backend 装它们纯属浪费 200MB+。
+#   curl 也没用到（健康检查用 python requests）。
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+        sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    if [ -f /etc/apt/sources.list ]; then \
+        sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list; \
+    fi; \
+    apt-get update && apt-get install -y --no-install-recommends \
     libpq5 \
     libcairo2 \
     libpango-1.0-0 \

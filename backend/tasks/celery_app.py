@@ -38,6 +38,14 @@ celery_app.conf.beat_schedule = {
         "schedule": 60 * 60 * 24,
         "options": {"expires": 3600},
     },
+    # 授权到期检查：每天 09:00。
+    # 过期后继续扫是违法的事，不能靠人记 —— notify.py 里早就写了
+    # notify_auth_expiring，但从来没人调用，等于空壳。
+    "auth-expiry": {
+        "task": "auth_expiry_check",
+        "schedule": 60 * 60 * 24,
+        "options": {"expires": 3600},
+    },
 }
 from celery.schedules import crontab  # noqa: E402
 
@@ -47,6 +55,7 @@ celery_app.conf.beat_schedule["weekly-report"]["schedule"] = crontab(
 # 资产巡检固定凌晨 3 点，而不是「启动后每 24 小时」——
 # 后者会随部署时间漂移，半夜重启一次就变成白天跑。
 celery_app.conf.beat_schedule["asset-monitor"]["schedule"] = crontab(hour=3, minute=0)
+celery_app.conf.beat_schedule["auth-expiry"]["schedule"] = crontab(hour=9, minute=0)
 
 celery_app.autodiscover_tasks(["backend.tasks"])
 
