@@ -14,7 +14,7 @@ from backend.api import (
     auth, projects, scope, assets, scanning, findings, knowledge, plugins,
     reports, operational, terminal, manual_testing, baseline,
     wiring, sessions, tools, ai_scan, cicd_audit, log_analysis, api_logic, tls_probe, mobile_scan,
-    scan_ingest, alert_triage, labs_api,
+    scan_ingest, alert_triage, labs_api, report_templates,
 )
 
 
@@ -70,6 +70,7 @@ app.include_router(scan_ingest.router, prefix="/api/v1/projects/{project_id}/fin
 app.include_router(knowledge.router, prefix="/api/v1/knowledge", tags=["漏洞情报"])
 app.include_router(plugins.router, prefix="/api/v1/plugins", tags=["插件管理"])
 app.include_router(reports.router, prefix="/api/v1/projects/{project_id}/reports", tags=["报告生成"])
+app.include_router(report_templates.router, prefix="/api/v1/report-templates", tags=["报告模板"])
 app.include_router(operational.router, prefix="/api/v1/projects/{project_id}/ops", tags=["作战管理"])
 app.include_router(terminal.router, prefix="/ws", tags=["终端"])
 app.include_router(manual_testing.router, prefix="/api/v1/testing", tags=["手工测试"])

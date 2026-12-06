@@ -41,6 +41,7 @@ const routes = [
   { path: '/plugins', name: 'Plugins', component: () => import('../views/Plugins.vue'), meta: { title: '工具管理' } },
   { path: '/baseline', name: 'Baseline', component: () => import('../views/Baseline.vue'), meta: { title: '基线合规' } },
   { path: '/labs', name: 'Labs', component: () => import('../views/Labs.vue'), meta: { title: '靶场自检' } },
+  { path: '/report-templates', name: 'ReportTemplates', component: () => import('../views/ReportTemplates.vue'), meta: { title: '报告模板' } },
   { path: '/workflow', name: 'Workflow', component: () => import('../views/Placeholder.vue'),
     meta: { title: '工单审批', description: '审批流：扫描授权申请、高危操作复核、交付物发布前审核。后端接口尚未实现。' } },
   { path: '/users', redirect: '/settings' },

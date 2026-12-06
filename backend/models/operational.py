@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, func
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, func, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from backend.database import Base
 
@@ -295,3 +295,83 @@ class SystemSetting(Base):
     key = Column(String(128), primary_key=True)
     value = Column(String(4096), nullable=False, default="")
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class ReportTemplate(Base):
+    """报告模板：把「这份报告长什么样」变成可复用的配置。
+
+    之前的报告只有 report_type 和 include_sections 两个参数，每次生成
+    都要重新选一遍，而且样式（封面、公司抬头、章节顺序）写死在代码里。
+    客户交付场景下这是不可接受的——同一家公司出的报告应该长得一致。
+
+    sections 是有序列表，每一项对应 ReportGenerator 的一个渲染方法：
+        [{"key": "cover", "title": "封面", "enabled": true}, ...]
+    顺序即章节顺序，enabled=false 表示跳过。
+    """
+
+    __tablename__ = "report_templates"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    name = Column(String(256), nullable=False)
+    description = Column(Text)
+    report_type = Column(String(32), default="pentest")   # pentest / retest / quick
+
+    # 有序章节：key 决定调哪个渲染器，title 是文档里的标题
+    sections = Column(JSONB, default=list)
+    # 封面与页眉：公司名、logo 路径、保密声明、副标题
+    cover_config = Column(JSONB, default=dict)
+    # 样式：主色调（十六进制）、正文字体、正文字号
+    style_config = Column(JSONB, default=dict)
+
+    is_builtin = Column(Boolean, default=False)          # 内置模板不可删
+    created_by = Column(Integer, ForeignKey("users.id"))
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+
+# 章节清单：key 必须与 ReportGenerator 的渲染方法一一对应
+# title 只写章节名，不带编号 —— 编号由渲染器按实际选中的章节顺序生成，
+# 否则选了「快速交付」模板会出现「一、三、七」这种跳号。
+SECTION_CATALOG = [
+    {"key": "cover",       "title": "封面",         "desc": "标题、项目名、客户、日期、保密声明"},
+    {"key": "summary",     "title": "测试概述",     "desc": "整体结论与风险分布"},
+    {"key": "scope",       "title": "测试范围",     "desc": "授权范围与目标清单"},
+    {"key": "findings",    "title": "漏洞详情",     "desc": "每个漏洞的描述、复现、修复建议"},
+    {"key": "retest",      "title": "复测结果",     "desc": "整改后的复测结论"},
+    {"key": "statistics",  "title": "统计",         "desc": "按等级/类型的数量统计"},
+    {"key": "timeline",    "title": "攻击时间线",   "desc": "按时间排序的操作记录"},
+    {"key": "remediation", "title": "修复优先级建议", "desc": "汇总的整改优先级"},
+]
+
+_DEFAULT_SECTIONS = [dict(s, enabled=True) for s in SECTION_CATALOG]
+
+BUILTIN_TEMPLATES = [
+    {
+        "name": "标准渗透测试报告",
+        "description": "完整交付版：覆盖测试概述、范围、漏洞详情、复测、统计、时间线、修复建议。",
+        "report_type": "pentest",
+        "sections": _DEFAULT_SECTIONS,
+    },
+    {
+        "name": "快速交付报告",
+        "description": "只留关键章节：封面 + 概述 + 漏洞详情 + 修复建议。适合时间紧、只要结论的场景。",
+        "report_type": "quick",
+        "sections": [
+            {"key": "cover", "title": "封面", "enabled": True},
+            {"key": "summary", "title": "测试概述", "enabled": True},
+            {"key": "findings", "title": "漏洞详情", "enabled": True},
+            {"key": "remediation", "title": "修复优先级建议", "enabled": True},
+        ],
+    },
+    {
+        "name": "复测报告",
+        "description": "整改后复测：概述 + 复测结果 + 统计，突出「修了没有」。",
+        "report_type": "retest",
+        "sections": [
+            {"key": "cover", "title": "封面", "enabled": True},
+            {"key": "summary", "title": "复测概述", "enabled": True},
+            {"key": "retest", "title": "复测结果", "enabled": True},
+            {"key": "statistics", "title": "统计", "enabled": True},
+        ],
+    },
+]

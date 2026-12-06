@@ -77,6 +77,10 @@
           <el-icon><Grid /></el-icon>
           <span class="v2-nav-text">靶场自检</span>
         </router-link>
+        <router-link to="/report-templates" class="v2-nav-item">
+          <el-icon><Document /></el-icon>
+          <span class="v2-nav-text">报告模板</span>
+        </router-link>
 
         <div class="v2-nav-label">系统</div>
         <router-link to="/v2/settings" class="v2-nav-item">

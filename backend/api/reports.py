@@ -18,6 +18,8 @@ class ReportGenerateRequest(BaseModel):
     include_sections: list[str] = ["summary", "findings", "statistics"]
     compliance_std: str | None = None
     format: str = "docx"
+    # 报告模板：决定章节顺序与封面。为空时按默认章节全出（向后兼容）
+    template_id: int | None = None
 
 
 @router.get("")
@@ -171,6 +173,7 @@ async def generate_report(project_id: int, req: ReportGenerateRequest, _=Depends
         project_id=project_id,
         title=req.title,
         report_type=req.report_type,
+        template_id=req.template_id,
         include_sections=req.include_sections,
         compliance_std=req.compliance_std,
         format=req.format,
@@ -182,6 +185,7 @@ async def generate_report(project_id: int, req: ReportGenerateRequest, _=Depends
     await db.commit()
 
     from backend.tasks.report_task import generate_report_task
-    generate_report_task.delay(rid, project_id)
+    # 传模板 id：报告按模板的章节顺序和封面生成
+    generate_report_task.delay(rid, project_id, report.template_id)
 
     return {"id": rid, "status": "generating", "message": "报告生成任务已提交"}

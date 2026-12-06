@@ -21,9 +21,14 @@ SEVERITY_COLOR = {"critical": RGBColor(0xF8, 0x51, 0x49), "high": RGBColor(0xD2,
 
 
 class ReportGenerator:
-    def __init__(self, db: Session, project_id: int):
+    def __init__(self, db: Session, project_id: int, template=None):
         self.db = db
         self.project = db.get(Project, project_id)
+        # 模板可为空：没选模板时按内置默认章节全出，保持向后兼容
+        self.template = template
+        self.sections = (template.sections or []) if template else []
+        self.cover_cfg = (template.cover_config or {}) if template else {}
+        self.style_cfg = (template.style_config or {}) if template else {}
         self.findings = list(db.execute(
             select(Finding).where(Finding.project_id == project_id, Finding.is_false_positive == False, Finding.deleted_at == None)
             .order_by(Finding.severity)
@@ -35,20 +40,61 @@ class ReportGenerator:
         ).scalars().all())
         self.settings = get_settings()
 
+    # 章节 key → 渲染方法。模板里的 sections 只认这些 key，其他一律忽略
+    # （防止模板里塞了不存在的章节导致整份报告生成失败）。
+    def _renderer_map(self) -> dict:
+        return {
+            "cover": self._add_cover,
+            "summary": self._add_summary,
+            "scope": self._add_scope,
+            "findings": self._add_findings_section,
+            "retest": self._add_retest_section,
+            "statistics": self._add_statistics,
+            "timeline": self._add_timeline_section,
+            "remediation": self._add_remediation,
+        }
+
     def generate_docx(self, output_path: str | None = None) -> str:
         doc = Document()
         style = doc.styles['Normal']
-        style.font.name = '微软雅黑'
-        style.font.size = Pt(10)
+        font_name = self.style_cfg.get("font") or "微软雅黑"
+        font_size = self.style_cfg.get("font_size") or 10
+        style.font.name = font_name
+        style.font.size = Pt(font_size)
 
-        self._add_cover(doc)
-        self._add_summary(doc)
-        self._add_scope(doc)
-        self._add_findings_section(doc)
-        self._add_retest_section(doc)
-        self._add_statistics(doc)
-        self._add_timeline_section(doc)
-        self._add_remediation(doc)
+        renderers = self._renderer_map()
+
+        if self.sections:
+            # 有模板：严格按模板顺序渲染，并重新编号。
+            # 编号必须按「实际启用的章节」连续生成 —— 模板里只留 3 章时，
+            # 硬编码的一/三/七会让报告看起来像缺页。
+            numerals = "一二三四五六七八九十"
+            seq = 0
+            for sec in self.sections:
+                if not isinstance(sec, dict):
+                    continue
+                if not sec.get("enabled", True):
+                    continue
+                key = sec.get("key")
+                fn = renderers.get(key)
+                if not fn:
+                    continue
+                title = sec.get("title") or ""
+                if key == "cover":
+                    fn(doc)          # 封面不编号
+                else:
+                    heading = f"{numerals[seq]}、{title}" if seq < len(numerals) else title
+                    seq += 1
+                    try:
+                        fn(doc, title=heading)
+                    except TypeError:
+                        # 方法没接 title 参数时退回无参调用
+                        fn(doc)
+        else:
+            # 没模板：保持原有默认顺序（向后兼容，老调用方不受影响）
+            for key in ("cover", "summary", "scope", "findings",
+                        "retest", "statistics", "timeline", "remediation"):
+                renderers[key](doc)
 
         if not output_path:
             output_dir = Path(self.settings.scan_output_dir) / "reports"
@@ -69,14 +115,25 @@ class ReportGenerator:
         subtitle = doc.add_paragraph()
         subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
         subtitle.add_run(f"\n{self.project.name}\n").font.size = Pt(16)
+        company = self.cover_cfg.get("company") or ""
+        if company:
+            subtitle.add_run(f"\n{company}\n").font.size = Pt(14)
         if self.project.client_name:
             subtitle.add_run(f"\n客户: {self.project.client_name}\n").font.size = Pt(12)
         subtitle.add_run(f"\n报告日期: {datetime.now().strftime('%Y年%m月%d日')}\n").font.size = Pt(12)
-        subtitle.add_run("\n\n机密文件 - 仅限授权人员查阅").font.color.rgb = RGBColor(0xF8, 0x51, 0x49)
+
+        # 保密声明可自定义（不同客户对措辞有要求），默认沿用原句
+        confidential = self.cover_cfg.get("confidential_text") or "机密文件 - 仅限授权人员查阅"
+        color_hex = self.style_cfg.get("primary_color") or "F85149"
+        try:
+            rgb = RGBColor.from_string(color_hex)
+        except Exception:
+            rgb = RGBColor(0xF8, 0x51, 0x49)
+        subtitle.add_run(f"\n\n{confidential}").font.color.rgb = rgb
         doc.add_page_break()
 
-    def _add_summary(self, doc: Document):
-        doc.add_heading("一、测试概述", level=1)
+    def _add_summary(self, doc: Document, title: str | None = None):
+        doc.add_heading(title or "一、测试概述", level=1)
         sev_counts = {}
         for f in self.findings:
             sev_counts[f.severity] = sev_counts.get(f.severity, 0) + 1
@@ -93,8 +150,8 @@ class ReportGenerator:
         if self.project.auth_start_date and self.project.auth_end_date:
             doc.add_paragraph(f"测试周期: {self.project.auth_start_date} 至 {self.project.auth_end_date}")
 
-    def _add_scope(self, doc: Document):
-        doc.add_heading("二、测试范围", level=1)
+    def _add_scope(self, doc: Document, title: str | None = None):
+        doc.add_heading(title or "二、测试范围", level=1)
         table = doc.add_table(rows=1, cols=4)
         table.style = 'Table Grid'
         headers = table.rows[0].cells
@@ -122,8 +179,8 @@ class ReportGenerator:
         pf.space_after = Pt(6)
         return p
 
-    def _add_findings_section(self, doc: Document):
-        doc.add_heading("三、漏洞详情", level=1)
+    def _add_findings_section(self, doc: Document, title: str | None = None):
+        doc.add_heading(title or "三、漏洞详情", level=1)
         for i, f in enumerate(self.findings, 1):
             doc.add_heading(f"3.{i} {f.title}", level=2)
 
@@ -174,8 +231,8 @@ class ReportGenerator:
                 doc.add_heading("请求证据", level=3)
                 self._add_code_block(doc, ev["request"])
 
-    def _add_statistics(self, doc: Document):
-        doc.add_heading("五、漏洞统计", level=1)
+    def _add_statistics(self, doc: Document, title: str | None = None):
+        doc.add_heading(title or "五、漏洞统计", level=1)
         table = doc.add_table(rows=1, cols=2)
         table.style = 'Table Grid'
         table.rows[0].cells[0].text = "风险等级"
@@ -187,7 +244,7 @@ class ReportGenerator:
                 row[0].text = SEVERITY_CN.get(sev, sev)
                 row[1].text = str(count)
 
-    def _add_retest_section(self, doc: Document):
+    def _add_retest_section(self, doc: Document, title: str | None = None):
         """整改复核表：客户说修完了、我们打一遍验证的结果。
 
         只在有复测记录时输出——没有复测就说明这单还没收尾，
@@ -197,7 +254,7 @@ class ReportGenerator:
         if not done:
             return
 
-        doc.add_heading("四、整改复核", level=1)
+        doc.add_heading(title or "四、整改复核", level=1)
         fixed = [f for f in done if f.retest_result == "fixed"]
         still = [f for f in done if f.retest_result == "still"]
         doc.add_paragraph(
@@ -229,10 +286,10 @@ class ReportGenerator:
             for f in still:
                 doc.add_paragraph(f"• [{SEVERITY_CN.get(f.severity)}] {f.title}", style='List Bullet')
 
-    def _add_timeline_section(self, doc: Document):
+    def _add_timeline_section(self, doc: Document, title: str | None = None):
         if not self.timeline:
             return
-        doc.add_heading("六、攻击时间线", level=1)
+        doc.add_heading(title or "六、攻击时间线", level=1)
         table = doc.add_table(rows=1, cols=4)
         table.style = 'Table Grid'
         h = table.rows[0].cells
@@ -247,8 +304,8 @@ class ReportGenerator:
             row[2].text = t.action or ""
             row[3].text = t.target_host or ""
 
-    def _add_remediation(self, doc: Document):
-        doc.add_heading("七、修复优先级建议", level=1)
+    def _add_remediation(self, doc: Document, title: str | None = None):
+        doc.add_heading(title or "七、修复优先级建议", level=1)
         critical_high = [f for f in self.findings if f.severity in ("critical", "high")]
         if critical_high:
             doc.add_paragraph("以下漏洞建议在 7 天内完成修复:")

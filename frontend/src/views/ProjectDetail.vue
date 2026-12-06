@@ -109,6 +109,9 @@
 
       <el-tab-pane label="报告" name="reports">
         <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <el-select v-model="selectedTemplateId" size="small" placeholder="选择模板（可选）" clearable style="width: 190px; margin-right: 8px;">
+            <el-option v-for="t in reportTemplates" :key="t.id" :label="t.name" :value="t.id" />
+          </el-select>
           <el-button type="primary" size="small" @click="generateReport" :loading="generating">生成渗透测试报告</el-button>
           <el-button size="small" @click="aiReportSummary" :loading="aiSummarizing">AI 生成总结</el-button>
           <el-button size="small" type="warning" @click="aiRepairRoadmap" :loading="roadmapping">AI 修复路线图</el-button>
@@ -370,7 +373,22 @@ const authExpiringSoon = computed(() => {
 })
 const activeTab = ref('assets')
 const workflowStep = ref(0)
+
+async function loadReportTemplates() {
+  try {
+    const r = await api.get('/report-templates')
+    reportTemplates.value = r.items || []
+    // 默认选中第一个内置模板，避免用户忘记选导致报告章节不全
+    const preferred = reportTemplates.value.find((x) => x.is_builtin) || reportTemplates.value[0]
+    if (preferred && !selectedTemplateId.value) selectedTemplateId.value = preferred.id
+  } catch (e) {
+    reportTemplates.value = []
+  }
+}
 const reports = ref([])
+// 报告模板：选中的模板决定章节顺序与封面
+const reportTemplates = ref([])
+const selectedTemplateId = ref(null)
 const reportsKey = ref(0)
 const generating = ref(false)
 const matching = ref(false)
@@ -423,6 +441,7 @@ const quickStartScan = async () => {
 }
 
 onMounted(async () => {
+  loadReportTemplates()
   try {
     project.value = await api.get(`/projects/${pid}`)
   } catch (e) {
@@ -527,7 +546,10 @@ const exportArchive = async () => {
 const generateReport = async () => {
   generating.value = true
   try {
-    const res = await api.post(`/projects/${pid}/reports/generate`, { title: `${project.value.name} - 渗透测试报告` })
+    const res = await api.post(`/projects/${pid}/reports/generate`, {
+      title: `${project.value.name} - 渗透测试报告`,
+      template_id: selectedTemplateId.value || null,
+    })
     ElMessage.success('报告生成任务已提交')
 
     // 生成是异步任务：接口立刻返回 report id，落盘要等 worker。
