@@ -163,6 +163,18 @@ def auto_login(client, base, pair, security=""):
             if sm:
                 sdata["user_token"] = sm.group(1)
             client.post(origin + "/security.php", data=sdata, timeout=TIMEOUT)
+            # 必须回读确认。设完之后 DVWA 会在页面里把该档位标 selected，
+            # 不校验的话「以为在 low 档扫、其实还在 impossible」——
+            # 低档才有的漏洞全部测不出来，结果是一份干净的假报告。
+            try:
+                chk = client.get(origin + "/security.php", timeout=TIMEOUT)
+                if f'value="{security}" selected' not in chk.text:
+                    logger.warning(
+                        f"[param-fuzz] 难度档位设置未生效（期望 {security}），"
+                        f"后续检测按当前档位进行，部分漏洞可能测不到"
+                    )
+            except Exception:
+                pass
         return True
     except Exception as e:
         logger.warning(f"[param-fuzz] 登录异常: {e}")

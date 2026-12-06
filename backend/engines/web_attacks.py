@@ -44,12 +44,20 @@ CSRF_FIELDS = (
 )
 
 # 小字典：覆盖最常见的弱口令，不要扩大 —— 宁可漏也不锁账号
+# 按真实泄露库的出现频率排序，不是按字母排。
+# 为什么要排：每账号只试前 N 个，排错了等于白试 ——
+# 实测 DVWA 的 gordonb 密码是 abc123，原字典里排第 10，
+# 而上限只有 5 次，永远试不到，明明能命中却报 0 条。
 WEAK_PASSWORDS = [
-    "123456", "password", "12345678", "admin", "123456789", "12345",
-    "1234", "111111", "123123", "abc123", "000000", "admin123",
-    "qwerty", "1qaz2wsx", "P@ssw0rd", "root", "test", "guest",
-    "password1", "letmein",
+    "123456", "password", "123456789", "12345678", "12345", "abc123",
+    "qwerty", "admin", "111111", "123123", "000000", "admin123",
+    "letmein", "1qaz2wsx", "P@ssw0rd", "root", "test", "guest",
+    "password1", "1234",
 ]
+
+# 每账号最多试几个。定 8 是折中：再多会显著提高锁账号风险，
+# 再少覆盖不到常见弱口令（abc123 在第 6 位）。
+MAX_PASSWORD_TRIES = 8
 
 SKIP_LINK = ("logout", "signout", "sign_out", "log_out", "exit", "quit")
 
@@ -172,28 +180,64 @@ def check_upload(base, client, marker_dir=None):
                 token = uuid.uuid4().hex[:8]
                 fname = f"rsc_{token}.txt"
                 payload = f"RedScope upload test {token}".encode()
-                data = {n: "1" for n in f["inputs"] if f["inputs"][n] != "file"}
+                # 隐藏字段不能一律填 "1"。
+                # MAX_FILE_SIZE 是 PHP 的客户端上传大小限制，填 1 等于告诉
+                # 服务端「超过 1 字节就拒绝」，文件直接被 PHP 丢掉，
+                # 而 DVWA 的 low.php 不做任何检查，拒绝发生在 PHP 层，
+                # 页面只会显示一句 "Your image was not uploaded."，
+                # 看起来像「没有上传漏洞」，实际是我们自己把请求搞坏的。
+                data = {}
+                for n, typ in f["inputs"].items():
+                    if typ == "file":
+                        continue
+                    low = n.lower()
+                    if "max_file_size" in low:
+                        data[n] = "10000000"
+                    elif "token" in low:
+                        mt = re.search(
+                            r"""name=['"]""" + re.escape(n) + r"""['"][^>]*value=['"]([^'"]+)""",
+                            html, re.I)
+                        data[n] = mt.group(1) if mt else "1"
+                    else:
+                        data[n] = "1"
                 files = {file_inputs[0]: (fname, payload, "text/plain")}
+                # action="#" / action="" 在真实应用里极常见（表单提交到当前页）。
+                # 直接 post("#") 是非法 URL，httpx 抛异常，被 except 吞掉，
+                # 结果就是「明明有上传点却一直报失败」—— 实测 DVWA 就是这么漏的。
+                action_url = urljoin(url, f["action"] or url)
                 try:
-                    up = client.post(f["action"], data=data, files=files, timeout=TIMEOUT)
+                    up = client.post(action_url, data=data, files=files, timeout=TIMEOUT)
                 except Exception:
                     continue
                 body_lo = up.text.lower()
+                # "succes" 而不是 "success"：DVWA 返回的是 "succesfully uploaded"，
+                # 少一个 s，匹配 "success" 直接漏掉。
                 ok_hint = any(w in body_lo for w in (
-                    "success", "uploaded", "成功", "上传成功", fname.lower(),
+                    "succes", "success", "uploaded", "成功", "上传成功", fname.lower(),
                 ))
                 if not ok_hint and up.status_code >= 400:
                     continue
 
-                # 找上传后的可访问路径
+                # 找上传后的可访问路径。
+                # 关键：从响应正文里把服务端自己吐出来的路径扒出来 ——
+                # DVWA 返回的是「/var/www/html/hackable/uploads/rsc_x.txt」，
+                # 只试 /uploads/ /files/ 这些常见目录永远找不到，
+                # 结果就是「明明传上去了却判成失败」。
                 candidates = []
-                for m in re.finditer(re.escape(fname), up.text, re.I):
-                    pass
+                for m in re.finditer(r'([\w./\-]*uploads?/[\w.\-]+)', up.text, re.I):
+                    seg = m.group(1)
+                    idx = seg.lower().rfind("upload")
+                    if idx > 0:
+                        seg = seg[idx - 1:] if seg[idx - 1] == "/" else seg[idx:]
+                    candidates.append(urljoin(base, seg.lstrip("/")))
                 for m in re.finditer(r'(?:src|href)=["\']([^"\']*' + re.escape(fname) + r')["\']', up.text, re.I):
                     candidates.append(urljoin(f["action"], m.group(1)))
                 for d in ("/uploads/", "/upload/", "/files/", "/static/uploads/",
-                          "/images/", "/upload/files/"):
+                          "/images/", "/upload/files/", "/hackable/uploads/"):
                     candidates.append(urljoin(base, d + fname))
+                # 去重，保序
+                _seen_c = set()
+                candidates = [c for c in candidates if not (c in _seen_c or _seen_c.add(c))]
 
                 accessible = ""
                 for c in candidates[:10]:
@@ -206,7 +250,13 @@ def check_upload(base, client, marker_dir=None):
                         continue
 
                 findings.append({
-                    "title": f"文件上传点 - {urlparse(f['action']).path}",
+                    # 标题要区分「只是有上传表单」和「真的传上去了还能访问」。
+                    # 前者是线索，后者才是漏洞 —— 混成一个名字，
+                    # 客户会觉得我们把「看到个表单」也算成高危。
+                    "title": (
+                        f"任意文件上传 - {urlparse(action_url).path}" if accessible
+                        else f"文件上传点 - {urlparse(action_url).path}"
+                    ),
                     "vuln_type": "file_upload",
                     "severity": "high" if accessible else "medium",
                     "description": (
@@ -215,8 +265,8 @@ def check_upload(base, client, marker_dir=None):
                         + " 仅上传了内容为标记串的 txt 文件，未尝试可执行脚本；"
                           "真实风险取决于扩展名过滤和服务端解析配置。"
                     ),
-                    "host": f["action"],
-                    "evidence": {"upload_url": f["action"], "filename": fname,
+                    "host": action_url,
+                    "evidence": {"upload_url": action_url, "filename": fname,
                                  "accepted": ok_hint, "accessible_at": accessible},
                     "confidence": "high" if accessible else "low",
                     "confidence_reason": (
@@ -239,36 +289,84 @@ def check_weak_password(base, client, users):
     if not users:
         return findings
     login_url = auth_login = None
+
+    # 必须用「未登录」的 client 去找登录表单。
+    # 传进来的 client 已经 auto_login 过了，访问首页看到的是登录后的界面，
+    # 里面根本没有账号密码输入框 —— 弱口令检测从第一行就直接返回 0 条，
+    # 看起来像「没有弱口令」，实际是压根没测。
+    import httpx as _httpx
+    from backend.core.scan_throttle import attach as _attach
+    probe = _httpx.Client(headers={"User-Agent": UA}, verify=False, follow_redirects=True)
+    _attach(probe)
     try:
-        r = client.get(base, timeout=TIMEOUT)
+        r = probe.get(base, timeout=TIMEOUT)
         forms = _forms(r.text, str(r.url))
         for f in forms:
             names = [n.lower() for n in f["inputs"]]
             if "password" in names and any(u in names for u in ("username", "user", "email", "account")):
-                login_url = f["action"]
+                # 同上传：action 常常是 "#"，必须转成绝对地址
+                login_url = urljoin(str(r.url), f["action"] or str(r.url))
                 auth_login = f
                 break
     except Exception:
+        probe.close()
         return findings
 
     if not login_url or not auth_login:
+        probe.close()
         return findings
 
     user_field = next(n for n in auth_login["inputs"]
                       if n.lower() in ("username", "user", "email", "account"))
     pass_field = next(n for n in auth_login["inputs"] if "pass" in n.lower())
 
-    for user in users[:5]:
+    for entry in users[:5]:
+        # users 可能传 [{"user": "gordonb", "pass": ""}]（带上下文的写法），
+        # 也可能传 ["gordonb"]（简单写法）。前者直接塞进表单会变成
+        # "['user', 'gordonb']" 这种垃圾值，永远试不中。
+        if isinstance(entry, dict):
+            user = str(entry.get("user") or entry.get("username") or "").strip()
+        else:
+            user = str(entry).strip()
+        if not user:
+            continue
         tries = 0
-        for pwd in WEAK_PASSWORDS[:5]:
-            if tries >= 5:
+        for pwd in WEAK_PASSWORDS[:MAX_PASSWORD_TRIES]:
+            if tries >= MAX_PASSWORD_TRIES:
                 break
             tries += 1
-            data = {n: "1" for n in auth_login["inputs"] if n not in (user_field, pass_field)}
+            # CSRF token 每次都要重新取。
+            # DVWA（以及很多真实系统）在每次登录失败后轮换 token，
+            # 拿第一次的 token 重放，从第二次起必然失败 ——
+            # 结果就是「密码在字典里却永远测不中」，还以为是字典不够。
+            try:
+                fresh = probe.get(login_url, timeout=TIMEOUT)
+                tok_m = None
+                for n in auth_login["inputs"]:
+                    if "token" in n.lower():
+                        tok_m = re.search(
+                            r"""name=['"]""" + re.escape(n) + r"""['"][^>]*value=['"]([^'"]+)""",
+                            fresh.text, re.I)
+                        if tok_m:
+                            break
+            except Exception:
+                tok_m = None
+
+            data = {}
+            for n in auth_login["inputs"]:
+                if n in (user_field, pass_field):
+                    continue
+                low = n.lower()
+                if "token" in low:
+                    data[n] = tok_m.group(1) if tok_m else "1"
+                elif "max_file_size" in low:
+                    data[n] = "10000000"
+                else:
+                    data[n] = "1"
             data[user_field] = user
             data[pass_field] = pwd
             try:
-                resp = client.post(login_url, data=data, timeout=TIMEOUT)
+                resp = probe.post(login_url, data=data, timeout=TIMEOUT)
             except Exception:
                 continue
             ok = "logout" in resp.text.lower()
@@ -288,6 +386,11 @@ def check_weak_password(base, client, users):
                 })
                 break
             time.sleep(1)  # 额外保险：字典层面也不做快速连发
+        else:
+            continue
+        # 命中即停：此时 probe 已经是登录状态，
+        # 再拿它去找登录表单会找不到，后续账号必然测不出来。
+        break
     return findings
 
 
