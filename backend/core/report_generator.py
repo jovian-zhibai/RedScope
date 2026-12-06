@@ -390,17 +390,69 @@ class ReportGenerator:
             ev = f.evidence if isinstance(f.evidence, dict) else {}
             items = ev.get("items") or []
 
-            # 复现步骤：优先用手写的 detail，没有就用取证里的第一条命令顶上
-            if f.detail:
+            _detail = (f.detail or "").strip()
+            _solution = (f.solution or "").strip()
+
+            # 「问题说明」和「复现步骤」是两件事，之前混在一个字段里：
+            # detail 装的是知识库的【问题说明】+【影响范围】，渲染到报告里
+            # 却挂在「复现步骤」标题下 —— 客户看到的是「这是什么」，
+            # 而不是「怎么复现」。技术人员照着复现不了，报告就失去交付价值。
+            #
+            # 现在：知识库文案归「问题说明」，复现步骤从 evidence 里取
+            # 引擎实测到的 param / payload / url / 状态码 / 报错原文。
+            _kb_marker = _detail.startswith("【问题说明】") or "【影响范围】" in _detail
+            if _detail:
+                heading = "问题说明与影响" if _kb_marker else "漏洞详情"
+                doc.add_heading(heading, level=3)
+                doc.add_paragraph(_detail)
+
+            # ── 复现步骤：从 evidence 拼，能照着手敲 ──────────────
+            _repro: list[str] = []
+            _url = ev.get("url") or ev.get("target") or ""
+            _param = ev.get("param") or ev.get("parameter") or ""
+            _payload = ev.get("payload") or ""
+            _status = ev.get("status") or ev.get("http_status")
+            _err = ev.get("error") or ""
+            _tech = ev.get("techniques") or ""
+
+            if _url:
+                _repro.append(f"目标地址：{_url}")
+            if _param:
+                _repro.append(f"注入参数：{_param}")
+            if _payload:
+                _repro.append(f"测试载荷：{_payload}")
+            if _tech:
+                _repro.append(f"命中技术：{_tech}")
+            if _status:
+                _repro.append(f"服务端响应状态：{_status}")
+            if _err:
+                _repro.append(f"关键响应特征：{_err[:200]}")
+
+            if _repro:
                 doc.add_heading("复现步骤", level=3)
-                doc.add_paragraph(f.detail)
+                doc.add_paragraph(
+                    "以下信息由扫描引擎实测得到，可在授权测试环境中按此复现："
+                )
+                for line in _repro:
+                    bp = doc.add_paragraph(line, style="List Bullet")
+                    for r in bp.runs:
+                        r.font.size = Pt(9)
             elif items and any((it.get("curl") or it.get("command")) for it in items):
                 doc.add_heading("复现步骤", level=3)
                 doc.add_paragraph("以下命令在授权测试环境中执行，输出见下方取证记录。")
 
-            if f.solution:
-                doc.add_heading("修复建议", level=3)
-                doc.add_paragraph(f.solution)
+            # ── 修复建议 / 验证方法：从 solution 里拆开 ────────────
+            if _solution:
+                if "【验证方法】" in _solution:
+                    _fix_part, _, _verify_part = _solution.partition("【验证方法】")
+                    doc.add_heading("修复建议", level=3)
+                    doc.add_paragraph(_fix_part.replace("【修复建议】", "").strip())
+                    if _verify_part.strip():
+                        doc.add_heading("验证方法", level=3)
+                        doc.add_paragraph(_verify_part.strip())
+                else:
+                    doc.add_heading("修复建议", level=3)
+                    doc.add_paragraph(_solution)
 
             # 取证记录：逐条输出命令 + 原始输出
             # 字段名兼容：写入接口用 command/output，早期取证工具用 curl/response，
