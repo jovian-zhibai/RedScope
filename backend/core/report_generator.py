@@ -508,12 +508,21 @@ class ReportGenerator:
 
     def _add_remediation(self, doc: Document, title: str | None = None):
         doc.add_heading(title or "七、修复优先级建议", level=1)
-        critical_high = [f for f in self.findings if f.severity in ("critical", "high")]
+
+        # 已修复/已接受的不该再出现在待办里。
+        # 复测通过之后还挂在「7 天内必须修复」，客户会觉得报告没更新。
+        def _todo(f):
+            if getattr(f, "retest_result", None) == "fixed":
+                return False
+            return (getattr(f, "fix_status", "") or "unfixed") not in ("fixed", "accepted", "merged")
+
+        critical_high = [f for f in self.findings
+                         if f.severity in ("critical", "high") and _todo(f)]
         if critical_high:
             doc.add_paragraph("以下漏洞建议在 7 天内完成修复:")
             for f in critical_high:
                 doc.add_paragraph(f"• [{SEVERITY_CN.get(f.severity)}] {f.title}", style='List Bullet')
-        medium = [f for f in self.findings if f.severity == "medium"]
+        medium = [f for f in self.findings if f.severity == "medium" and _todo(f)]
         if medium:
             doc.add_paragraph("\n以下漏洞建议在 30 天内完成修复:")
             for f in medium:
