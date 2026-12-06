@@ -132,6 +132,16 @@ else
     ok "模板卷已有 $TPL_COUNT 个模板"
 fi
 
+# 把卷名写进 .env：scan-runner 自己没挂模板目录，探测不到真实卷名，
+# 只能靠这个变量。不写的话它会 fallback 到硬编码的 redscope_nuclei_templates，
+# 项目名一旦不同（客户自定义目录名）就会挂空卷 → 扫描永远 0 漏洞。
+if grep -q "^NUCLEI_TEMPLATES_VOL=" .env 2>/dev/null; then
+    sed -i.bak "s|^NUCLEI_TEMPLATES_VOL=.*|NUCLEI_TEMPLATES_VOL=$TPL_VOL|" .env && rm -f .env.bak
+else
+    echo "NUCLEI_TEMPLATES_VOL=$TPL_VOL" >> .env
+fi
+ok "模板卷名已写入 .env: $TPL_VOL"
+
 say "=== 4. 等待就绪 ==="
 for i in $(seq 1 60); do
     if curl -sf -m 3 http://127.0.0.1:8000/api/health >/dev/null 2>&1; then

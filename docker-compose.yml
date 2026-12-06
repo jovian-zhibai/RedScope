@@ -62,6 +62,7 @@ services:
       dockerfile: docker/Dockerfile.scanner
     environment:
       SCAN_OUTPUT_DIR: /app/output
+      NUCLEI_TEMPLATES_VOL: ${NUCLEI_TEMPLATES_VOL:-redscope_nuclei_templates}
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
       # 只能执行这些仓库的镜像（前缀精确匹配，tag 任意）。
       # 只放实际验证过能拉取、能跑通的仓库：此前名单里 4 个地址在 Docker Hub
