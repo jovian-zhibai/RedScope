@@ -88,10 +88,6 @@
           <span class="v2-nav-text">系统设置</span>
         </router-link>
       </nav>
-      <div class="v2-sidebar-footer" style="cursor: pointer;" @click="switchToV1">
-        <span style="opacity: 0.6;">←</span>
-        <span class="v2-nav-text" style="margin-left: 8px;">返回旧版</span>
-      </div>
     </aside>
 
     <header class="v2-topbar">
@@ -141,7 +137,6 @@
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item @click="$router.push('/v2/settings')">个人设置</el-dropdown-item>
-              <el-dropdown-item divided @click="switchToV1">返回旧版</el-dropdown-item>
               <el-dropdown-item @click="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -239,12 +234,8 @@ const hasResults = computed(() =>
   searchResults.value.findings.length || searchResults.value.knowledge.length
 )
 
-const switchToV1 = () => {
-  localStorage.setItem('rs_ui_version', 'v1')
-  router.push('/')
-}
 
-const logout = () => { localStorage.removeItem('token'); router.push('/login') }
+const logout = () => { localStorage.removeItem('token'); router.push('/v2/login') }
 
 const projectNameCache = ref({})
 const breadcrumbs = computed(() => {

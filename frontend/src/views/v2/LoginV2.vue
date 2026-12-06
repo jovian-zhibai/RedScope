@@ -31,7 +31,6 @@
         REDSCOPE v2.0 · STEEL INTEL
       </div>
       <div style="text-align:center;margin-top:12px;">
-        <span style="font-size:11px;color:var(--rs2-text-muted);cursor:pointer;" @click="switchToV1">使用旧版界面 →</span>
       </div>
     </div>
   </div>
@@ -54,15 +53,10 @@ const login = async () => {
   try {
     const res = await api.post('/auth/login', form.value)
     localStorage.setItem('token', res.access_token)
-    localStorage.setItem('rs_ui_version', 'v2')
     router.push(route.query.redirect || '/v2')
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '登录失败')
   } finally { loading.value = false }
 }
 
-const switchToV1 = () => {
-  localStorage.setItem('rs_ui_version', 'v1')
-  router.push('/login')
-}
 </script>

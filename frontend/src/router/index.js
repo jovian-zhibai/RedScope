@@ -1,57 +1,53 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
-  { path: '/', name: 'Dashboard', component: () => import('../views/Dashboard.vue'), meta: { title: '总览' } },
+  { path: '/', redirect: '/v2' },
 
   // 工作台
-  { path: '/projects', name: 'Projects', component: () => import('../views/Projects.vue'), meta: { title: '项目管理' } },
-  { path: '/projects/:id', name: 'ProjectDetail', component: () => import('../views/ProjectDetail.vue'), meta: { title: '项目详情' } },
-  { path: '/projects/:id/assets', name: 'Assets', component: () => import('../views/Assets.vue'), meta: { title: '资产管理' } },
-  { path: '/projects/:id/scanning', name: 'Scanning', component: () => import('../views/Scanning.vue'), meta: { title: '扫描任务' } },
-  { path: '/projects/:id/findings', name: 'Findings', component: () => import('../views/Findings.vue'), meta: { title: '漏洞管理' } },
-  { path: '/projects/:id/operations', name: 'Operations', component: () => import('../views/Operations.vue'), meta: { title: '作战管理' } },
-  { path: '/projects/:id/attack-chain', name: 'AttackChain', component: () => import('../views/AttackChain.vue'), meta: { title: '攻击链' } },
-  { path: '/projects/:id/testing', name: 'ManualTesting', component: () => import('../views/ManualTesting.vue'), meta: { title: '手工测试' } },
-  { path: '/projects/:id/llm-test', name: 'LLMTest', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM安全测试' } },
-  { path: '/projects/:id/redblue', name: 'ProjectRedBlue', component: () => import('../views/Placeholder.vue'),
-    meta: { title: '红蓝对抗', description: '护网计分板：红队得分、蓝队拦截、事件时间线。后端接口尚未实现。' } },
+  { path: '/projects', redirect: '/v2/projects' },
+  { path: '/projects/:id', redirect: '/v2/projects/:id' },
+  { path: '/projects/:id/assets', redirect: '/v2/projects/:id/assets' },
+  { path: '/projects/:id/scanning', redirect: '/v2/projects/:id/scanning' },
+  { path: '/projects/:id/findings', redirect: '/v2/projects/:id/findings' },
+  { path: '/projects/:id/operations', redirect: '/v2/projects/:id/operations' },
+  { path: '/projects/:id/attack-chain', redirect: '/v2/projects/:id/attack-chain' },
+  { path: '/projects/:id/testing', redirect: '/v2/projects/:id/testing' },
+  { path: '/projects/:id/llm-test', redirect: '/v2/projects/:id/llm-test' },
 
   // 全局视图
-  { path: '/assets', name: 'AssetsGlobal', component: () => import('../views/AssetsGlobal.vue'), meta: { title: '资产管理' } },
-  { path: '/scans', name: 'ScansGlobal', component: () => import('../views/ScansGlobal.vue'), meta: { title: '扫描任务' } },
-  { path: '/vulns', name: 'VulnsGlobal', component: () => import('../views/VulnsGlobal.vue'), meta: { title: '漏洞管理' } },
+  { path: '/assets', redirect: '/v2/assets' },
+  { path: '/scans', redirect: '/v2/scanning' },
+  { path: '/vulns', redirect: '/v2/vulns' },
   // 旧路由兼容
-  { path: '/warroom', redirect: '/projects' },
-  { path: '/redblue', redirect: '/projects' },
-  { path: '/testing', redirect: '/projects' },
+  { path: '/warroom', redirect: '/v2/projects' },
+  { path: '/redblue', redirect: '/v2/projects' },
+  { path: '/testing', redirect: '/v2/projects' },
 
-  { path: '/shell', name: 'ShellGenerator', component: () => import('../views/ShellGenerator.vue'), meta: { title: '反弹 Shell' } },
-  { path: '/alert-triage', name: 'AlertTriage', component: () => import('../views/AlertTriage.vue'), meta: { title: '告警分析' } },
-  { path: '/mobile-scan', name: 'MobileScan', component: () => import('../views/MobileScan.vue'), meta: { title: '移动应用' } },
-  { path: '/api-diff', name: 'ApiDiff', component: () => import('../views/ApiDiff.vue'), meta: { title: 'API 越权' } },
-  { path: '/log-analysis', name: 'LogAnalysis', component: () => import('../views/LogAnalysis.vue'), meta: { title: '日志分析' } },
-  { path: '/ai-scan', name: 'AIScan', component: () => import('../views/AIScan.vue'), meta: { title: 'AI 暴露面' } },
-  { path: '/cicd', name: 'CicdAudit', component: () => import('../views/CicdAudit.vue'), meta: { title: '供应链检测' } },
+  { path: '/shell', redirect: '/v2/shell' },
+  { path: '/alert-triage', redirect: '/v2/alert-triage' },
+  { path: '/mobile-scan', redirect: '/v2/mobile-scan' },
+  { path: '/api-diff', redirect: '/v2/api-diff' },
+  { path: '/log-analysis', redirect: '/v2/log-analysis' },
+  { path: '/ai-scan', redirect: '/v2/ai-scan' },
+  { path: '/cicd', redirect: '/v2/cicd' },
 
   // 智能
-  { path: '/ai', name: 'AIAssistant', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI 助手' } },
-  { path: '/knowledge', name: 'Knowledge', component: () => import('../views/Knowledge.vue'), meta: { title: '漏洞情报' } },
+  { path: '/ai', redirect: '/v2/ai' },
+  { path: '/knowledge', redirect: '/v2/knowledge' },
 
   // 系统
-  { path: '/plugins', name: 'Plugins', component: () => import('../views/Plugins.vue'), meta: { title: '工具管理' } },
-  { path: '/baseline', name: 'Baseline', component: () => import('../views/Baseline.vue'), meta: { title: '基线合规' } },
-  { path: '/labs', name: 'Labs', component: () => import('../views/Labs.vue'), meta: { title: '靶场自检' } },
-  { path: '/report-templates', name: 'ReportTemplates', component: () => import('../views/ReportTemplates.vue'), meta: { title: '报告模板' } },
-  { path: '/workflow', name: 'Workflow', component: () => import('../views/Placeholder.vue'),
-    meta: { title: '工单审批', description: '审批流：扫描授权申请、高危操作复核、交付物发布前审核。后端接口尚未实现。' } },
-  { path: '/users', redirect: '/settings' },
-  { path: '/tenants', redirect: '/settings' },
-  { path: '/settings', name: 'Settings', component: () => import('../views/Settings.vue'), meta: { title: '系统管理' } },
-  { path: '/profile', name: 'Profile', component: () => import('../views/Profile.vue'), meta: { title: '个人设置' } },
+  { path: '/plugins', redirect: '/v2/plugins' },
+  { path: '/baseline', redirect: '/v2/baseline' },
+  { path: '/labs', redirect: '/v2/labs' },
+  { path: '/report-templates', redirect: '/v2/report-templates' },
+  { path: '/users', redirect: '/v2/settings' },
+  { path: '/tenants', redirect: '/v2/settings' },
+  { path: '/settings', redirect: '/v2/settings' },
+  { path: '/profile', redirect: '/v2/profile' },
   { path: '/notifications', redirect: '/profile' },
 
   // 独立页面
-  { path: '/login', name: 'Login', component: () => import('../views/Login.vue'), meta: { title: '登录', noAuth: true, noLayout: true } },
+  { path: '/login', redirect: '/v2/login' },
 
   // ═══ V2 新版界面 ═══
   {
@@ -69,6 +65,8 @@ const routes = [
       { path: 'projects/:id/testing', name: 'TestingDetailV2', component: () => import('../views/ManualTesting.vue'), meta: { title: 'MANUAL TESTING' } },
       { path: 'projects/:id/llm-test', name: 'LLMTestDetailV2', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM SECURITY' } },
       { path: 'scanning', name: 'ScanningV2', component: () => import('../views/ScansGlobal.vue'), meta: { title: 'SCAN OPERATIONS' } },
+      // 别名：/v2/scans 和 /v2/scanning 都能进（人习惯说 scans）
+      { path: 'scans', redirect: '/v2/scanning' },
       { path: 'vulns', name: 'VulnsV2', component: () => import('../views/VulnsGlobal.vue'), meta: { title: 'VULNERABILITIES' } },
       { path: 'assets', name: 'AssetsV2', component: () => import('../views/AssetsGlobal.vue'), meta: { title: 'ASSETS' } },
       { path: 'ai', name: 'AIV2', component: () => import('../views/AIAssistant.vue'), meta: { title: 'AI ASSISTANT' } },
@@ -83,8 +81,20 @@ const routes = [
       { path: 'plugins', name: 'PluginsV2', component: () => import('../views/Plugins.vue'), meta: { title: 'ENGINES' } },
       { path: 'settings', name: 'SettingsV2', component: () => import('../views/Settings.vue'), meta: { title: 'SETTINGS' } },
       { path: 'labs', name: 'LabsV2', component: () => import('../views/Labs.vue'), meta: { title: 'LABS' } },
+      { path: 'baseline', name: 'BaselineV2', component: () => import('../views/Baseline.vue'), meta: { title: 'BASELINE' } },
+      { path: 'profile', name: 'ProfileV2', component: () => import('../views/Profile.vue'), meta: { title: 'PROFILE' } },
+      { path: 'report-templates', name: 'ReportTemplatesV2', component: () => import('../views/ReportTemplates.vue'), meta: { title: 'REPORT TEMPLATES' } },
     ]
   },
+  // 404 兜底：没有任何匹配就显示提示页，而不是整页白屏。
+  // 白屏是用户最怕的形态 —— 既不知道是地址错了还是系统挂了。
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'NotFound',
+    component: () => import('../views/v2/NotFound.vue'),
+    meta: { title: '页面不存在', noAuth: true },
+  },
+
   { path: '/v2/dashboard', redirect: '/v2' },
   { path: '/v2/login', name: 'LoginV2', component: () => import('../views/v2/LoginV2.vue'), meta: { title: '登录', noAuth: true, noLayout: true } },
 ]
@@ -92,25 +102,31 @@ const routes = [
 const router = createRouter({ history: createWebHistory(), routes })
 
 router.beforeEach((to, from, next) => {
-  const uiVersion = localStorage.getItem('rs_ui_version')
-  const isV2 = uiVersion === 'v2'
+  // V1 界面已删除，登录页固定是 V2 版本。
+  // 原来这里按 localStorage 的 rs_ui_version 二选一，
+  // 删掉 V1 后 'Login' 这个名字不存在了，next({name:'Login'}) 会
+  // 导航失败 → router-view 渲染空 → 整页白屏。
+  const LOGIN_ROUTE = 'LoginV2'
 
   if (to.meta.noAuth) {
-    if (to.name === 'Login' && isV2) { next({ name: 'LoginV2', query: to.query }); return }
-    if (to.name === 'LoginV2' && !isV2) { next({ name: 'Login', query: to.query }); return }
     next(); return
   }
 
   const token = localStorage.getItem('token')
-  const loginTarget = isV2 ? 'LoginV2' : 'Login'
 
-  if (!token) { next({ name: loginTarget, query: { redirect: to.fullPath } }); return }
+  if (!token) { next({ name: LOGIN_ROUTE, query: { redirect: to.fullPath } }); return }
   try {
     const payload = JSON.parse(atob(token.split('.')[1]))
-    if (payload.exp && payload.exp * 1000 < Date.now()) { localStorage.removeItem('token'); next({ name: loginTarget }); return }
-  } catch { localStorage.removeItem('token'); next({ name: loginTarget }); return }
-
-  if (to.path === '/' && isV2) { next('/v2'); return }
+    if (payload.exp && payload.exp * 1000 < Date.now()) {
+      localStorage.removeItem('token')
+      next({ name: LOGIN_ROUTE })
+      return
+    }
+  } catch {
+    localStorage.removeItem('token')
+    next({ name: LOGIN_ROUTE })
+    return
+  }
 
   next()
 })
