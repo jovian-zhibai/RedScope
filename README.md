@@ -403,9 +403,41 @@ plugin:
 ## 数据库备份
 
 ```bash
-bash scripts/backup.sh ./backups                                   # 备份
-bash scripts/restore.sh backups/redscope_20260625_030000.sql.gz    # 恢复
+bash scripts/backup.sh ./backups                        # 备份（数据库 + 报告文件）
+bash scripts/backup.sh --restore backups/redscope_xxx.sql.gz   # 恢复
 ```
+
+备份会同时打包 `reports/` 目录 —— 只备数据库的话，恢复完客户要的 docx 还是拿不到。
+最多保留最近 30 份，自动清理。
+
+## 部署后自检
+
+```bash
+bash scripts/doctor.sh
+```
+
+查 9 项：容器状态 / API / scan-runner 的 docker 连接 / 表结构 / 业务索引 /
+插件 / 引擎镜像 / 字典 / 磁盘 / 端口绑定。这套栈任何一环不通，表现都是
+「能打开页面但扫不出结果」，光看 `docker ps` 全绿看不出来。
+
+## 已知限制
+
+这些是明确不做或当前做不到的，不是待修复的 bug：
+
+- **误报率未在真实客户环境校准**。目前只在 DVWA 靶场和自建站点上验证过检出能力，
+  没有在「不知道答案」的生产系统上统计过误报率。交付前建议逐条人工复核。
+- **业务逻辑漏洞测不了**。水平/垂直越权有基础检测（基于页面相似度和敏感字段），
+  但业务规则类（如「下单金额可改负数」「优惠券可叠加」）需要人工理解业务。
+- **OOB 反连依赖公共 interactsh**（`oast.me`）。内网隔离环境没有出网时，
+  盲注/盲 SSRF/盲命令执行这类需要反连的检测会失效。需要的话可自建 interactsh 服务。
+- **限速保护的是客户系统，不是自己**。默认 `standard`（10 req/s），
+  靶场/演示场景可切 `unlimited`。没有「按目标自动判断」——
+  判断错了会打挂客户生产系统。
+- **Windows / macOS 需要 Docker Desktop 或 OrbStack**，Linux 原生 Docker 可直接跑。
+  不提供二进制分发包，`install.sh` 按本机架构构建。
+- **跨架构镜像不能搬运**。arm64 机器 `docker save` 出来的镜像在 x86 上 `load` 会
+  报 `content digest not found`（只导出了本机架构的层）。离线交付要么在目标架构上
+  重新打包，要么只带源码过去现场 `docker pull`。
 
 ## API 文档
 
