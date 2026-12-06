@@ -84,6 +84,36 @@ def _import_parser(parser_path: str):
     return mod
 
 
+def _make_progress_cb(task_id: int, engine_idx: int, engine_count: int):
+    """构造写库的进度回调，节流 3 秒。
+
+    为什么要节流：param-fuzz 在爬取阶段每页都回调，几千次 UPDATE
+    会把数据库打满，反而拖慢扫描。
+    """
+    import time as _time
+    state = {"last": 0.0}
+
+    def _cb(done, total):
+        now = _time.monotonic()
+        if now - state["last"] < 3:
+            return
+        state["last"] = now
+        try:
+            frac = (done / total) if total else 1.0
+            frac = max(0.0, min(1.0, frac))
+            pct = int((engine_idx + frac) / max(engine_count, 1) * 100)
+            from backend.database_sync import SyncSession as _SS
+            with _SS() as _db:
+                _db.query(ScanTask).filter(ScanTask.id == task_id).update(
+                    {"progress": max(1, min(99, pct))}
+                )
+                _db.commit()
+        except Exception:
+            pass
+
+    return _cb
+
+
 @celery_app.task(bind=True, name="run_scan_task")
 def run_scan_task(self, scan_task_id: int):
     loop = asyncio.new_event_loop()
@@ -195,7 +225,13 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
                     # 认证信息整包透传：内置引擎直接读，容器引擎目前忽略。
                     if getattr(task, "auth_config", None):
                         params["auth_config"] = task.auth_config
-                    result = await orchestrator.run_engine(plugin, params, proxy_url=proxy_url, task_id=f"{task.id}_{engine_name}_{i}")
+                    # 进度回调：内置引擎每爬一页/每测一个端点就上报一次（节流 3 秒）。
+                    # 不回调的话 param-fuzz 跑十几分钟界面纹丝不动。
+                    _cb = _make_progress_cb(task.id, engine_idx, len(engines))
+                    result = await orchestrator.run_engine(
+                        plugin, params, proxy_url=proxy_url,
+                        task_id=f"{task.id}_{engine_name}_{i}", progress_cb=_cb,
+                    )
 
                     import logging
                     logging.getLogger("scan_worker").info(f"[{engine_name}] target={target} success={result.success} output_path={result.output_path} error={result.error[:200] if result.error else ''}")

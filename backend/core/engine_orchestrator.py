@@ -34,7 +34,8 @@ class EngineOrchestrator:
         self.runner_secret = os.environ.get("RUNNER_SECRET", "")
         self._running_jobs: dict[str, str] = {}  # task_id -> job_id
 
-    async def _run_builtin(self, plugin: PluginConfig, params: dict, task_id: str) -> EngineResult:
+    async def _run_builtin(self, plugin: PluginConfig, params: dict, task_id: str,
+                           progress_cb=None) -> EngineResult:
         """在 backend 进程里直接跑内置引擎。
 
         输出目录跟 Docker 引擎保持一致（<scan_output>/<task_id>/result.json），
@@ -103,8 +104,11 @@ class EngineOrchestrator:
 
         try:
             loop = asyncio.get_running_loop()
+            # 传进度回调：param-fuzz 在 DVWA 上要跑十几分钟，
+            # 不回调的话界面上进度条纹丝不动，客户以为卡死会去重启服务。
+            _cb = progress_cb
             results = await loop.run_in_executor(
-                None, _eng.run, targets, auth, str(out_dir / "result.json")
+                None, lambda: _eng.run(targets, auth, str(out_dir / "result.json"), _cb)
             )
             logger.info(f"[{plugin.name}] 内置引擎完成，{len(results)} 条发现 -> {out_dir}")
             return EngineResult(plugin.name, True, output_path=str(out_dir))
@@ -118,6 +122,7 @@ class EngineOrchestrator:
         params: dict,
         proxy_url: str | None = None,
         task_id: str | None = None,
+        progress_cb=None,
     ) -> EngineResult:
         task_id = task_id or str(uuid.uuid4())[:8]
 
@@ -125,7 +130,7 @@ class EngineOrchestrator:
         # param-fuzz 就是几百行 HTTP 请求逻辑，单独打个镜像
         # 启动开销比扫描本身还大。
         if plugin.name in BUILTIN_ENGINES:
-            return await self._run_builtin(plugin, params, task_id)
+            return await self._run_builtin(plugin, params, task_id, progress_cb)
 
         for key in ("target", "url", "domain"):
             if key in params and params[key]:

@@ -291,7 +291,7 @@ def check_weak_password(base, client, users):
     return findings
 
 
-def run(targets, auth=None, out_path=None):
+def run(targets, auth=None, out_path=None, progress_cb=None):
     """auth.options = {"csrf": true, "upload": false, "weak_pass": false}
        auth.users   = 需要测弱口令的账号列表
     """
@@ -314,7 +314,12 @@ def run(targets, auth=None, out_path=None):
         # （匿名只能看到登录页，测不出后台的上传点）。
         lg = auth.get("login")
 
-        for target in targets:
+        for _ti, target in enumerate(targets):
+            if progress_cb:
+                try:
+                    progress_cb(_ti, len(targets))
+                except Exception:
+                    pass
             base = target.rstrip("/")
             if isinstance(lg, dict) and lg.get("user"):
                 try:

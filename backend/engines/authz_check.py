@@ -177,7 +177,7 @@ def _crawl(client: httpx.Client, base: str, max_pages: int = 25) -> list[str]:
     return out[:max_pages * 3]
 
 
-def run(targets, auth=None, out_path=None):
+def run(targets, auth=None, out_path=None, progress_cb=None):
     """auth.accounts = [{"user","pass","role":"high"}, {"user","pass","role":"low"}]"""
     auth = auth or {}
     accounts = auth.get("accounts") or []
@@ -191,7 +191,12 @@ def run(targets, auth=None, out_path=None):
 
     results = []
 
-    for target in targets:
+    for _ti, target in enumerate(targets):
+        if progress_cb:
+            try:
+                progress_cb(_ti, len(targets))
+            except Exception:
+                pass
         base = target.rstrip("/")
         origin = f"{urlparse(base).scheme}://{urlparse(base).netloc}"
         login_url = login_url_tpl or (origin + "/login.php")

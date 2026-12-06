@@ -45,7 +45,7 @@ PASSWD_SIGNS = ["root:x:0:0", "daemon:x:1:1", "nobody:x:", "/bin/bash"]
 SKIP_LINK = ("logout", "signout", "sign_out", "log_out", "exit", "quit", "delete")
 
 
-def _collect_targets(base, client, max_pages=30):
+def _collect_targets(base, client, max_pages=30, on_page=None):
     """收集「端点 → {method, params}」映射。
 
     GET 和 POST 都要收：现代应用大量参数走 POST（登录、搜索、提交），
@@ -70,6 +70,11 @@ def _collect_targets(base, client, max_pages=30):
         if url in visited or len(visited) > max_pages:
             return []
         visited.add(url)
+        if on_page:
+            try:
+                on_page(len(visited), max_pages)
+            except Exception:
+                pass
         out = []
         try:
             r = client.get(url, timeout=TIMEOUT)
@@ -164,7 +169,7 @@ def auto_login(client, base, pair, security=""):
         return False
 
 
-def run(targets, auth=None, out_path=None):
+def run(targets, auth=None, out_path=None, progress_cb=None):
     """主入口。targets 是 URL 列表，auth 可为 {cookie:..., login:{url,user,pass}}。"""
     auth = auth or {}
     results = []
@@ -184,11 +189,32 @@ def run(targets, auth=None, out_path=None):
                        f"{lg.get('user','')}:{lg.get('pass','')}",
                        lg.get("security", ""))
 
-        for target in targets:
-            base = target.rstrip("/")
-            entry_map = _collect_targets(base, client)
+        # 进度分两段：爬虫占 0~40%，逐参数探测占 40~95%。
+        # 实测 param-fuzz 有八成时间花在爬虫上，只按 target 回调的话
+        # 界面十几分钟不动，客户以为卡死会去重启服务。
+        _n_targets = max(len(targets), 1)
 
-            for url, info in entry_map.items():
+        def _emit(frac_in_target):
+            """frac_in_target: 当前 target 内部的完成比例 0~1"""
+            if not progress_cb:
+                return
+            try:
+                overall = (_ti + max(0.0, min(1.0, frac_in_target))) / _n_targets
+                progress_cb(overall * 100, 100)
+            except Exception:
+                pass
+
+        for _ti, target in enumerate(targets):
+            _emit(0.0)
+            base = target.rstrip("/")
+            entry_map = _collect_targets(
+                base, client,
+                on_page=lambda seen, cap: _emit(0.4 * min(seen / max(cap, 1), 1.0)),
+            )
+
+            _items = list(entry_map.items())
+            for _ui, (url, info) in enumerate(_items):
+                _emit(0.4 + 0.55 * (_ui / max(len(_items), 1)))
                 params = info["params"]
                 method = info["method"]
                 for param in params:
