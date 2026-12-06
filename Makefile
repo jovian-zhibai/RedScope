@@ -1,4 +1,4 @@
-.PHONY: setup dev build up down test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-write test-all migrate backup restore clean help
+.PHONY: setup dev build up down test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-write test-all migrate backup restore clean help preflight install test-concurrency test-all-plus
 
 # ── 构建 ────────────────────────────────────────────────────────────────
 # DOCKER_BUILDKIT=0 不是可选项，是这个环境下唯一能成功的构建方式。
@@ -113,3 +113,16 @@ help:
 	@echo "  make test-ops          会话/凭据/截图/录制/风险接受/模板"
 	@echo "  make test-import-export 插件包/项目归档/CSV/Nessus 导入导出"
 	@echo "  make test-write        写操作（改/删/批量/越权/软删可见性）"
+
+# ── 部署与压测 ──────────────────────────────────────────────
+preflight:
+	@bash scripts/preflight.sh
+
+install:
+	@bash scripts/install.sh
+
+test-concurrency:
+	@python3 scripts/test_concurrency.py 5
+
+test-all-plus: test test-concurrency
+	@echo "全量 + 压测完成"
