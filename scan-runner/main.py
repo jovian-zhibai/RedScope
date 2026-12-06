@@ -216,6 +216,12 @@ async def create_job(req: JobRequest, request: Request):
                 # Strip duplicate command name if image has entrypoint.
                 # 不 strip 的话 `docker run nmap:7.95 nmap -sS ...` 会让 nmap 把
                 # "nmap" 当成目标主机（Failed to resolve "nmap"）。
+                #
+                # strip 失败必须让 job 失败：拿不到镜像的 entrypoint 说明镜像
+                # 本身有问题（未拉取 / layer 损坏）。此时继续跑，命令会变成
+                # `nuclei nuclei -u http://target` —— 工具把重复的命令名当成目标，
+                # 扫了个不存在的主机，exit 0 + 0 结果，上层看到"扫描完成、无漏洞"。
+                # 这种假阴性比报错危险得多：用户会以为目标真的干净。
                 try:
                     img = client.images.get(req.image)
                     entrypoint = img.attrs.get("Config", {}).get("Entrypoint") or []
@@ -230,7 +236,10 @@ async def create_job(req: JobRequest, request: Request):
                     else:
                         print(f"[SCAN] skip strip: entrypoint={entrypoint!r} cmd={bool(req.command)}", flush=True)
                 except Exception as e:
-                    print(f"[SCAN] strip failed: {type(e).__name__}: {e}", flush=True)
+                    raise RuntimeError(
+                        f"引擎镜像不可用（{req.image}）：{type(e).__name__}: {e}。"
+                        f"镜像未拉取或已损坏，请先执行 docker pull {req.image}"
+                    ) from e
 
                 print(f"[SCAN] image={req.image} command={req.command}", flush=True)
 
