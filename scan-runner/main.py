@@ -21,11 +21,59 @@ async def _startup():
     _reconcile_jobs()
 
 SCAN_OUTPUT_BASE = os.environ.get("SCAN_OUTPUT_DIR", "/app/output")
-SCAN_OUTPUT_VOLUME = os.environ.get("SCAN_OUTPUT_VOLUME", "redscope_scan_output")
+
+
+def _detect_volume(dest: str, env_key: str, fallback: str) -> str:
+    """从自己的挂载里找出某个挂载点对应的真实卷名。
+
+    卷名带 compose 项目名前缀（rs_ / redscope_ / 客户自定义），写死必炸。
+    炸的表现是：子容器挂了一个**同名但空**的卷，找不到输入文件，
+    工具报 "No input provided: no files found" 退出 1，平台记成
+    success=False 且 error 为空 —— 界面上就是「扫描完成，0 资产」。
+
+    nuclei 碰巧不受影响（它用 -u 直接给目标，不读文件），
+    httpx/dirsearch 这类用 -l 读 targets.txt 的才会全灭。
+    """
+    override = os.environ.get(env_key, "")
+    if override:
+        return override
+    try:
+        import socket
+        import docker as _docker
+        client = _docker.from_env(timeout=10)
+        me = client.containers.get(socket.gethostname())
+        for m in me.attrs.get("Mounts", []):
+            if m.get("Destination") == dest and m.get("Type") == "volume":
+                return m["Name"]
+    except Exception:
+        pass
+    return fallback
+
+
+# 延迟探测：不在 import 时算死。scan-runner 可能比 docker daemon 起得早，
+# 或者 GID 没配对时连不上 daemon —— 那一刻探测失败就会把错误的默认卷名
+# 缓存一整个进程生命周期，之后 docker 恢复了也还是错的。
+_volumes_cache: dict[str, str] = {}
+
+
+def _get_volume(dest: str, env_key: str, fallback: str) -> str:
+    if dest not in _volumes_cache:
+        _volumes_cache[dest] = _detect_volume(dest, env_key, fallback)
+    return _volumes_cache[dest]
+
+
+SCAN_OUTPUT_VOLUME_ENV = os.environ.get("SCAN_OUTPUT_VOLUME", "")
 ALLOWED_IMAGES_PREFIX = os.environ.get("ALLOWED_IMAGES", "").split(",") if os.environ.get("ALLOWED_IMAGES") else []
 RUNNER_SECRET = os.environ.get("RUNNER_SECRET", "")
 MAX_CONCURRENT_JOBS = int(os.environ.get("MAX_CONCURRENT_JOBS", "10"))
-NUCLEI_TEMPLATES_VOL = "redscope_nuclei_templates"
+
+
+def SCAN_OUTPUT_VOLUME() -> str:  # noqa: N802 - 兼容原有调用点
+    return _get_volume(SCAN_OUTPUT_BASE, "SCAN_OUTPUT_VOLUME", "redscope_scan_output")
+
+
+def NUCLEI_TEMPLATES_VOL() -> str:  # noqa: N802
+    return _get_volume("/root/nuclei-templates", "NUCLEI_TEMPLATES_VOL", "redscope_nuclei_templates")
 
 # job 状态原来只在内存里：scan-runner 一重启（compose recreate、docker
 # restart、甚至健康检查失败后的自动重启），进行中的任务就永久卡在 running，
@@ -185,7 +233,7 @@ async def create_job(req: JobRequest, request: Request):
                 client = docker.from_env(timeout=120)
                 container_name = f"rs_scan_{job_id}"
 
-                volumes = {SCAN_OUTPUT_VOLUME: {"bind": "/scan_output", "mode": "rw"}}
+                volumes = {SCAN_OUTPUT_VOLUME(): {"bind": "/scan_output", "mode": "rw"}}
 
                 # Rewrite output paths in command: /output -> /scan_output/{job_id}
                 scan_subdir = f"/scan_output/{job_id}"
@@ -196,7 +244,7 @@ async def create_job(req: JobRequest, request: Request):
                     client.containers.run(
                         image="alpine",
                         command=["sh", "-c", f"mkdir -p {scan_subdir} && chmod 777 {scan_subdir}"],
-                        volumes={SCAN_OUTPUT_VOLUME: {"bind": "/scan_output", "mode": "rw"}},
+                        volumes={SCAN_OUTPUT_VOLUME(): {"bind": "/scan_output", "mode": "rw"}},
                         remove=True,
                     )
                 except Exception:
@@ -205,10 +253,10 @@ async def create_job(req: JobRequest, request: Request):
                 is_nuclei = "nuclei" in req.image.lower()
                 if is_nuclei:
                     try:
-                        client.volumes.get(NUCLEI_TEMPLATES_VOL)
+                        client.volumes.get(NUCLEI_TEMPLATES_VOL())
                     except docker.errors.NotFound:
-                        client.volumes.create(NUCLEI_TEMPLATES_VOL)
-                    volumes[NUCLEI_TEMPLATES_VOL] = {"bind": "/root/nuclei-templates", "mode": "rw"}
+                        client.volumes.create(NUCLEI_TEMPLATES_VOL())
+                    volumes[NUCLEI_TEMPLATES_VOL()] = {"bind": "/root/nuclei-templates", "mode": "rw"}
 
                     if req.command and "-t" not in req.command:
                         req.command.extend(["-t", "/root/nuclei-templates"])
