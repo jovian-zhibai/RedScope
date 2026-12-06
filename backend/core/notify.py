@@ -7,7 +7,8 @@ from enum import Enum
 class NotifyChannel(str, Enum):
     WECOM = "wecom"
     DINGTALK = "dingtalk"
-    FEISHU = "feishu"
+    FEISHU = "feishu"          # 群机器人 webhook
+    FEISHU_APP = "feishu_app"  # 自建应用直发（不需要建群机器人）
     SLACK = "slack"
     TELEGRAM = "telegram"
 
@@ -19,6 +20,8 @@ async def send_webhook(channel: str, webhook_url: str, title: str, content: str)
         await _send_dingtalk(webhook_url, title, content)
     elif channel == NotifyChannel.FEISHU:
         await _send_feishu(webhook_url, title, content)
+    elif channel == NotifyChannel.FEISHU_APP:
+        await _send_feishu_app(title, content)
     elif channel == NotifyChannel.SLACK:
         await _send_slack(webhook_url, title, content)
     elif channel == NotifyChannel.TELEGRAM:
@@ -90,3 +93,78 @@ async def notify_auth_expiring(webhook_url: str, channel: str, project_name: str
     title = "⚠️ 授权即将到期"
     content = f"**项目**: {project_name}\n**剩余天数**: {days_left} 天"
     await send_webhook(channel, webhook_url, title, content)
+
+
+async def _send_feishu_app(title: str, content: str):
+    """自建应用直发。
+
+    和群机器人 webhook 的区别：webhook 要在每个群手动加机器人；
+    自建应用只要拿 app_id/app_secret 换 tenant_access_token，
+    就能发到任意 chat_id，还能复用已有的应用权限。
+
+    配置（.env）：
+        NOTIFY_CHANNEL=feishu_app
+        NOTIFY_FEISHU_APP_ID=cli_xxx
+        NOTIFY_FEISHU_APP_SECRET=xxx
+        NOTIFY_FEISHU_CHAT_ID=oc_xxx
+
+    失败不抛异常：通知发不出去不该让扫描任务崩掉。
+    """
+    import os
+    import logging
+    logger = logging.getLogger("redscope.notify")
+
+    app_id = os.environ.get("NOTIFY_FEISHU_APP_ID", "")
+    app_secret = os.environ.get("NOTIFY_FEISHU_APP_SECRET", "")
+    chat_id = os.environ.get("NOTIFY_FEISHU_CHAT_ID", "")
+
+    if not (app_id and app_secret and chat_id):
+        logger.debug("[notify] feishu_app 未配置，跳过")
+        return
+
+    base = os.environ.get("NOTIFY_FEISHU_BASE", "https://open.feishu.cn")
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        # 换 token
+        try:
+            r = await client.post(
+                f"{base}/open-apis/auth/v3/tenant_access_token/internal",
+                json={"app_id": app_id, "app_secret": app_secret},
+            )
+            data = r.json()
+            if data.get("code") != 0:
+                logger.warning(f"[notify] 获取 token 失败: {data.get('msg')}")
+                return
+            token = data.get("tenant_access_token", "")
+        except Exception as e:
+            logger.warning(f"[notify] 获取 token 异常: {e}")
+            return
+
+        # 发卡片
+        card = {
+            "config": {"wide_screen_mode": True},
+            "header": {
+                "title": {"tag": "plain_text", "content": title},
+                "template": "red" if "critical" in title or "严重" in title else "blue",
+            },
+            "elements": [
+                {"tag": "div", "text": {"tag": "lark_md", "content": content}},
+            ],
+        }
+        try:
+            r2 = await client.post(
+                f"{base}/open-apis/im/v1/messages?receive_id_type=chat_id",
+                headers={"Authorization": f"Bearer {token}"},
+                json={
+                    "receive_id": chat_id,
+                    "msg_type": "interactive",
+                    "content": __import__("json").dumps(card, ensure_ascii=False),
+                },
+            )
+            res = r2.json()
+            if res.get("code") != 0:
+                logger.warning(f"[notify] 发送失败: {res.get('msg')}")
+            else:
+                logger.info(f"[notify] 已发送: {res.get('data', {}).get('message_id')}")
+        except Exception as e:
+            logger.warning(f"[notify] 发送异常: {e}")
