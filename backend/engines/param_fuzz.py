@@ -119,9 +119,28 @@ def _collect_targets(base, client, max_pages=None, on_page=None):
             pass
         return out
 
+    # BFS 遍历，直到爬满 max_pages 或队列空。
+    # 原来是「首屏 + 一层」，实测 1000 页的站点只走了 6 个页面就结束
+    # （1 个首页 + 首页上的 5 个链接），5 秒「扫完」全是假象 ——
+    # 真实系统的三级页、详情页、个人中心全在第二层以后。
     visited = set()
-    for link in scan(base)[:max_pages]:
-        scan(link)
+    queue = [base]
+    while queue and len(visited) < max_pages:
+        u = queue.pop(0)
+        if u in visited:
+            continue
+        try:
+            new_links = scan(u)
+        except Exception:
+            new_links = []
+        # 队列上限设成 max_pages 的两倍，防止链接爆炸把内存吃光
+        room = max_pages * 2 - len(queue)
+        for link in new_links:
+            if room <= 0:
+                break
+            if link not in visited:
+                queue.append(link)
+                room -= 1
 
     return {k: {"method": v["method"], "params": sorted(v["params"])}
             for k, v in found.items()}
