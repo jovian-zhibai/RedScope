@@ -32,6 +32,8 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
         "dirsearch": parse_dirsearch,
         "afrog": parse_afrog,
         "fscan": parse_fscan,
+        "whatweb": parse_whatweb,
+        "wafw00f": parse_wafw00f,
     }
     parser = parsers.get(engine_name)
     if not parser:
@@ -287,6 +289,64 @@ def parse_sqlmap(file_path: str, output_dir: str) -> list[dict]:
     return results
 
 
+def _aggregate_dir_leaks(results: list[dict]) -> list[dict]:
+    """把同一个版本库目录下的多条泄露合并成一条。
+
+    现实里 `.git` 一旦暴露，dirsearch 会一条条扫出
+    `.git/config`、`.git/HEAD`、`.git/index`、`.git/objects/`……
+    实测 Pikachu 一个靶场出了 32 条 medium，全是同一个根因。
+
+    客户看到 32 条会以为有 32 个问题，实际处理动作只有一件事：删掉 .git 目录。
+    所以这里按顶级目录合并：保留一条最严重的，其余路径塞进 evidence。
+    """
+    from urllib.parse import urlparse
+    from collections import OrderedDict
+
+    MERGE_PREFIXES = (".git", ".svn", ".hg", ".bzr")
+
+    buckets: dict[str, list[dict]] = {}
+    others: list[dict] = []
+
+    for r in results:
+        if r.get("vuln_type") != "info_leak":
+            others.append(r)
+            continue
+        title = r.get("title", "")
+        # 从 "敏感文件暴露: http://host/.git/config [200]" 里取路径
+        m = title.split(": ", 1)[-1].rsplit(" [", 1)[0]
+        parsed = urlparse(m)
+        parts = [p for p in (parsed.path or "").split("/") if p]
+        prefix = "." + parts[0].lstrip(".") if parts else ""
+        prefix = prefix.lower()
+        if prefix in MERGE_PREFIXES:
+            buckets.setdefault(prefix, []).append(r)
+        else:
+            others.append(r)
+
+    merged = list(others)
+    for prefix, items in buckets.items():
+        if len(items) == 1:
+            merged.extend(items)
+            continue
+        # 取最短的那个 URL 当主条目（一般是目录本身）
+        items_sorted = sorted(items, key=lambda x: len(x.get("title", "")))
+        head = items_sorted[0]
+        sample = [i.get("title", "") for i in items_sorted[:5]]
+        merged.append({
+            **head,
+            "severity": "high",   # 整个版本库可拉 = 源码全泄露，比单个 config 严重
+            "title": f"{prefix}/ 版本库目录完整暴露（{len(items)} 个文件可访问）",
+            "description": (
+                f"{prefix} 目录可被直接访问，共发现 {len(items)} 个子路径（config / HEAD / "
+                f"objects / refs 等）。攻击者可用现成工具（GitHack、dvcs-ripper）"
+                f"完整还原源码，进而拿到数据库口令、API Key、内网地址。"
+            ),
+            "evidence": {"prefix": prefix, "count": len(items), "samples": sample},
+            "dedup_hash": _dedup_hash("dirsearch-leak", prefix),
+        })
+    return merged
+
+
 def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
     """解析 dirsearch 的 JSON 结果。
 
@@ -347,6 +407,144 @@ def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
             })
     except Exception as e:
         logger.error(f"[dirsearch] Parse failed for {file_path}: {e}", exc_info=True)
+    return _aggregate_dir_leaks(results)
+
+
+def parse_whatweb(file_path: str, output_dir: str) -> list[dict]:
+    """解析 whatweb 的 JSON 输出，产出 asset 指纹（不是 finding）。
+
+    whatweb 说的是「这个站用什么搭的」，本身不是漏洞 —— 把它塞进
+    findings 会把报告淹掉。正确做法是更新 asset 的指纹字段：
+    客户在资产列表里能直接看到「Apache 2.4.41 / PHP 7.x / jQuery」，
+    做技术栈评估和同版本 CVE 排查时用得上。
+
+    输出结构（whatweb --log-json）：
+        [{"target": "http://x", "http_status": 200,
+          "plugins": {"Apache": {"version": ["2.4.41"]},
+                      "PHP": {"version": ["7.4.3"]}, ...}}]
+    """
+    results = []
+    try:
+        with open(file_path) as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            data = [data]
+
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            target = item.get("target", "")
+            if not target:
+                continue
+
+            plugins = item.get("plugins") or {}
+            if not isinstance(plugins, dict):
+                plugins = {}
+
+            # 从 target 拆出 host / port / url
+            from urllib.parse import urlparse
+            parsed = urlparse(target)
+            host = parsed.hostname or ""
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+
+            # 挑一个「有版本号的主产品」作为 application，
+            # 优先级：CMS/框架 > 语言 > Web 服务器
+            PRIORITY = ["WordPress", "Drupal", "Joomla", "ThinkPHP", "Laravel",
+                        "Spring", "Struts", "Nginx", "Apache", "IIS",
+                        "Tomcat", "PHP", "ASP.NET", "jQuery"]
+            product = version = ""
+            for name in PRIORITY:
+                if name in plugins:
+                    meta = plugins[name]
+                    product = name
+                    if isinstance(meta, dict):
+                        v = meta.get("version")
+                        if isinstance(v, list) and v:
+                            version = str(v[0])
+                        elif isinstance(v, str):
+                            version = v
+                    break
+
+            # 服务端头单独取（HTTPServer 插件里有 raw header）
+            server = ""
+            for key in ("HTTPServer", "Apache", "Nginx", "IIS"):
+                meta = plugins.get(key)
+                if isinstance(meta, dict):
+                    strings = meta.get("string")
+                    if isinstance(strings, list) and strings:
+                        server = str(strings[0])
+                        break
+
+            # 技术栈全量存指纹，后面做版本比对时用得上
+            tech_stack = {
+                name: (meta if isinstance(meta, dict) else {"raw": meta})
+                for name, meta in plugins.items()
+            }
+
+            results.append({
+                "type": "asset",
+                "asset_type": "url" if parsed.scheme else "ip",
+                "host": host,
+                "port": port,
+                "protocol": parsed.scheme or "http",
+                "url": target,
+                "product": product,
+                "version": version,
+                "server": server,
+                "tech_stack": tech_stack,
+            })
+    except Exception as e:
+        logger.error(f"[whatweb] Parse failed for {file_path}: {e}", exc_info=True)
+    return results
+
+
+def parse_wafw00f(file_path: str, output_dir: str) -> list[dict]:
+    """解析 wafw00f 的 JSON 输出。
+
+    wafw00f 回答的是「前面有没有 WAF、是哪家的」，同样不是漏洞。
+    有价值的地方在于：知道有 WAF 之后，扫描结果要打折看
+    （打不进去可能不是没漏洞，是被拦了）。
+
+    输出结构：
+        {"detected": true, "firewall": "Cloudflare", "manufacturer": "Cloudflare Inc."}
+    """
+    results = []
+    try:
+        with open(file_path) as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            data = [data]
+
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            if not item.get("detected"):
+                continue
+            target = item.get("url") or item.get("target") or ""
+            if not target:
+                continue
+
+            from urllib.parse import urlparse
+            parsed = urlparse(target) if "://" in target else urlparse(f"http://{target}")
+            waf = item.get("firewall") or item.get("manufacturer") or "Unknown"
+
+            results.append({
+                "type": "asset",
+                "asset_type": "url",
+                "host": parsed.hostname or target,
+                "port": parsed.port or (443 if parsed.scheme == "https" else 80),
+                "protocol": parsed.scheme or "http",
+                "url": target,
+                "server": f"WAF: {waf}",
+                "tech_stack": {
+                    "waf": {
+                        "name": waf,
+                        "manufacturer": item.get("manufacturer", ""),
+                    }
+                },
+            })
+    except Exception as e:
+        logger.error(f"[wafw00f] Parse failed for {file_path}: {e}", exc_info=True)
     return results
 
 
