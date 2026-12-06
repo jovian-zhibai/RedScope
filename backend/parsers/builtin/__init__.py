@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 from pathlib import Path
+from typing import Any
 
 try:
     import defusedxml.ElementTree as ET
@@ -54,7 +55,28 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
         return []
 
     logger.info(f"[{engine_name}] Parsing output: {full_path} ({p.stat().st_size} bytes)")
-    return parser(full_path, output_dir)
+    # 统一出口清洗 NUL：放在这里而不是每个 parser 里各写一遍，
+    # 新增引擎时不会再踩同一个坑。
+    return _clean_nul(parser(full_path, output_dir))
+
+
+def _clean_nul(value: Any) -> Any:
+    """去掉 NUL 字节（\x00）。
+
+    PostgreSQL 的 text / JSONB 不接受 \x00，插进去会报
+    UntranslatableCharacter: unsupported Unicode escape sequence，
+    整个事务回滚 —— 一条坏数据能让整批 finding 全丢。
+
+    这是真实踩过的坑：nuclei 抓回来的响应体里可能带二进制内容
+    （.DS_Store、压缩包、图片），其中就会出现 \x00。
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", "")
+    if isinstance(value, dict):
+        return {k: _clean_nul(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clean_nul(v) for v in value]
+    return value
 
 
 def _dedup_hash(*args) -> str:
