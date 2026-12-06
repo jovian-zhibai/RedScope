@@ -1,4 +1,4 @@
-.PHONY: setup dev build up down pull-engines pull-templates test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-write test-all migrate backup restore clean help preflight install test-concurrency test-all-plus
+.PHONY: setup dev build up down bundle pull-engines pull-templates test test-smoke test-engines test-reports test-scan-status test-knowledge test-ops test-import-export test-write test-all migrate backup restore clean help preflight install test-concurrency test-all-plus
 
 # ── 构建 ────────────────────────────────────────────────────────────────
 # DOCKER_BUILDKIT=0 不是可选项，是这个环境下唯一能成功的构建方式。
@@ -156,3 +156,27 @@ pull-templates:
 	@echo "拉取 nuclei 模板（走代理时设 HTTPS_PROXY）"
 	@docker run --rm -v redscope_nuclei_templates:/t --entrypoint sh projectdiscovery/nuclei:v3.3.8 \
 		-c "nuclei -update-templates -duc 2>&1 | tail -3; ls /t | head -3"
+
+# ── 离线包 ────────────────────────────────────────────────
+# 客户现场常没外网。打一个带源码 + 引擎镜像的离线包，拷过去直接 load。
+# 注意排除 macOS 的 AppleDouble 文件（._*）：它们会被插件加载器当成
+# YAML 去解析，报 'utf-8' codec can't decode byte 0xa3。
+bundle:
+	@rm -rf dist/bundle && mkdir -p dist/bundle/images
+	@echo "打包源码（排除 ._* 和 .DS_Store）"
+	@tar --exclude='.git' --exclude='node_modules' --exclude='frontend/dist' \
+	     --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
+	     --exclude='._*' --exclude='data/output' --exclude='output' \
+	     -czf dist/bundle/redscope-src.tar.gz .
+	@echo "导出引擎镜像（amd64）"
+	@for spec in projectdiscovery/nuclei:v3.3.8 instrumentisto/nmap:latest \
+		projectdiscovery/httpx:v1.6.9 projectdiscovery/subfinder:v2.6.7 \
+		sec32/dirsearch:latest osodevops/wafw00f:latest \
+		secsi/whatweb:latest ayasechan/fscan:latest ; do \
+		base=$$(echo $$spec | tr '/:' '__'); \
+		echo "  → $$spec"; \
+		docker save $$spec -o dist/bundle/images/$$base.tar || echo "    跳过"; \
+	done
+	@cp scripts/install.sh scripts/preflight.sh dist/bundle/ 2>/dev/null || true
+	@echo "✓ 离线包: dist/bundle/"
+	@du -sh dist/bundle 2>/dev/null

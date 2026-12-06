@@ -64,6 +64,12 @@ class PluginManager:
             if not plugin_dir.exists():
                 continue
             for yaml_file in sorted(plugin_dir.glob("*.yaml")):
+                # 跳过 macOS 的 AppleDouble 元数据文件（._nuclei.yaml）。
+                # 从 Mac 打包/同步过来的目录里必然有它们，是二进制，按 YAML
+                # 解析会报 'utf-8' codec can't decode byte 0xa3。这类文件不是
+                # 插件，静默跳过即可 —— 报 warning 只会污染日志。
+                if yaml_file.name.startswith("._"):
+                    continue
                 try:
                     config = self._parse_yaml(yaml_file)
                     self._plugins[config.name] = config

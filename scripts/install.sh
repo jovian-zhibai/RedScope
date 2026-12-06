@@ -48,9 +48,23 @@ PYEOF
 fi
 
 say "=== 2. 构建镜像 ==="
-# DOCKER_BUILDKIT=0 是硬要求：buildkit 在部分环境静默失败，会让人以为
-# "改了没生效"，实际是镜像根本没重建
-DOCKER_BUILDKIT=0 docker compose build backend celery_worker scan-runner frontend
+# 两个硬要求，都是踩出来的：
+# 1. DOCKER_BUILDKIT=0 —— buildkit 在部分环境静默失败，让人以为
+#    "改了没生效"，实际是镜像根本没重建。
+# 2. 每个服务用 docker build 单独构建，不用 compose build ——
+#    `docker compose build --no-cache` 的 --no-cache 不会传给底层
+#    docker build，会静默复用旧层，容器里跑的还是旧代码。
+#    （验证方法：docker exec <容器> grep -c <新加的字符串> /app/...）
+build_one() {
+    local name="$1" dockerfile="$2"
+    echo "  → $name"
+    DOCKER_BUILDKIT=0 docker build --no-cache \
+        -t "rs-${name}:latest" -f "$dockerfile" . || return 1
+}
+build_one backend docker/Dockerfile.backend || bad "backend 构建失败"
+build_one celery_worker docker/Dockerfile.backend || bad "celery_worker 构建失败"
+build_one scan-runner docker/Dockerfile.scanner || bad "scan-runner 构建失败"
+build_one frontend docker/Dockerfile.frontend || bad "frontend 构建失败"
 ok "镜像构建完成"
 
 say "=== 3. 启动服务 ==="
