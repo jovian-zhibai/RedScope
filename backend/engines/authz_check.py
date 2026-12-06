@@ -56,6 +56,17 @@ SENSITIVE_MARKS = (
 SENSITIVE_PATH = (
     "admin", "manage", "management", "authbypass", "user_list", "users.php",
     "settings", "config", "system", "role", "permission", "audit",
+    "get_user", "user_data", "list_user", "all_user", "userinfo", "user_info",
+)
+
+# 响应体里的用户数据特征：JSON 返回这些字段说明吐出了别人的资料。
+# 必须带冒号 —— 只写 "username" 的话，HTML 里的
+# <input name="username"> 也会命中，把普通表单页全报成越权
+# （实测 DVWA 一次误报 4 条：brute/csrf/captcha/javascript）。
+SENSITIVE_FIELDS = (
+    '"user_id":', '"userid":', '"username":', '"email":', '"phone":',
+    '"mobile":', '"first_name":', '"last_name":', '"real_name":',
+    '"id_card":', '"address":', '"password_hash":', '"is_admin":',
 )
 
 SKIP_LINK = ("logout", "signout", "sign_out", "log_out", "exit", "quit", "delete")
@@ -70,7 +81,8 @@ def _tokens(html: str) -> set[str]:
     return set(words)
 
 
-def _login(client: httpx.Client, origin: str, url: str, user: str, pwd: str) -> bool:
+def _login(client: httpx.Client, origin: str, url: str, user: str, pwd: str,
+           security: str = "") -> bool:
     try:
         r = client.get(url, timeout=TIMEOUT)
         m = re.search(r"""user_token['"]\s+value=['"]([^'"]+)""", r.text)
@@ -78,6 +90,19 @@ def _login(client: httpx.Client, origin: str, url: str, user: str, pwd: str) -> 
         if m:
             data["user_token"] = m.group(1)
         client.post(url, data=data, timeout=TIMEOUT)
+
+        # 靶场（DVWA 等）的难度存在 session 里，登录后是默认档。
+        # 不设的话测的是「已修补」状态，越权当然测不出来 ——
+        # 实测 DVWA impossible 档拒绝、low 档返回完整用户列表，
+        # 同一份代码两种结论。
+        if security:
+            sr = client.get(origin + "/security.php", timeout=TIMEOUT)
+            sm = re.search(r"""user_token['"]\s+value=['"]([^'"]+)""", sr.text)
+            sdata = {"security": security, "seclev_submit": "Submit"}
+            if sm:
+                sdata["user_token"] = sm.group(1)
+            client.post(origin + "/security.php", data=sdata, timeout=TIMEOUT)
+
         # 登录必须验证：凭据错时服务端返回 200 + 登录页，
         # 不校验会让整轮对比建立在「两个账号都没登进去」的假基础上。
         chk = client.get(origin + "/index.php", timeout=TIMEOUT)
@@ -87,9 +112,38 @@ def _login(client: httpx.Client, origin: str, url: str, user: str, pwd: str) -> 
 
 
 def _crawl(client: httpx.Client, base: str, max_pages: int = 25) -> list[str]:
-    """收集高权限账号能访问的站内 URL（含带参数的）。"""
+    """收集高权限账号能访问的站内 URL。
+
+    三类来源：
+      1. <a href> —— 普通链接
+      2. 表单 action
+      3. JS 里的路径字符串 —— 关键补充。
+         大量越权漏洞出在 AJAX 接口上（fetch('/api/users')），
+         这些地址不在任何 href 里。只爬链接会漏掉最该测的地方：
+         实测 DVWA 的 authbypass 低权限能拿到完整用户列表，
+         但接口是 JS 调用的，第一版引擎一条都没测到。
+    """
+    origin = f"{urlparse(base).scheme}://{urlparse(base).netloc}"
     seen = set()
     urls = []
+
+    # 从 JS / 文本里抽形似接口的路径
+    API_RE = re.compile(
+        r"""['"](/(?:[\w.\-]+/)*(?:[\w.\-]+\.(?:php|asp|aspx|jsp|json|do|action)|api/[\w./\-]+))['"]""",
+        re.I,
+    )
+
+    def add_candidates(html: str, current: str):
+        found = set()
+        for m in API_RE.finditer(html):
+            p = m.group(1)
+            if p.startswith("/"):
+                found.add(origin + p)
+        for m in re.finditer(r"""<form[^>]*action=["']([^"']+)["']""", html, re.I):
+            found.add(urljoin(current, m.group(1)))
+        for u in found:
+            if urlparse(u).netloc == urlparse(base).netloc:
+                urls.append(u)
 
     def visit(u: str):
         if u in seen or len(seen) >= max_pages:
@@ -102,6 +156,7 @@ def _crawl(client: httpx.Client, base: str, max_pages: int = 25) -> list[str]:
             if any(w in r.text.lower() for w in DENY_WORDS):
                 return
             urls.append(str(r.url))
+            add_candidates(r.text, str(r.url))
             for m in re.finditer(r'href=["\']([^"\'#]+)["\']', r.text, re.I):
                 link = urljoin(str(r.url), m.group(1))
                 if urlparse(link).netloc != urlparse(base).netloc:
@@ -113,7 +168,13 @@ def _crawl(client: httpx.Client, base: str, max_pages: int = 25) -> list[str]:
             pass
 
     visit(base)
-    return urls
+
+    # 去重保序
+    out = []
+    for u in urls:
+        if u not in out:
+            out.append(u)
+    return out[:max_pages * 3]
 
 
 def run(targets, auth=None, out_path=None):
@@ -140,10 +201,15 @@ def run(targets, auth=None, out_path=None):
              httpx.Client(headers={"User-Agent": UA}, verify=False,
                           follow_redirects=True) as lo:
 
-            if not _login(hi, origin, login_url, high.get("user", ""), high.get("pass", "")):
+            from backend.core.scan_throttle import attach as _attach
+            _attach(hi)
+            _attach(lo)
+
+            sec = auth.get("security", "")
+            if not _login(hi, origin, login_url, high.get("user", ""), high.get("pass", ""), sec):
                 logger.warning(f"[authz-check] 高权限账号登录失败: {high.get('user')}")
                 continue
-            if not _login(lo, origin, login_url, low.get("user", ""), low.get("pass", "")):
+            if not _login(lo, origin, login_url, low.get("user", ""), low.get("pass", ""), sec):
                 logger.warning(f"[authz-check] 低权限账号登录失败: {low.get('user')}")
                 continue
 
@@ -186,7 +252,13 @@ def run(targets, auth=None, out_path=None):
                 lo_low = r_lo.text.lower()
                 hit_mark = next((m for m in SENSITIVE_MARKS if m.lower() in lo_low), "")
                 hit_path = next((p for p in SENSITIVE_PATH if p in path.lower()), "")
-                if not hit_mark and not hit_path:
+                # 数据字段只在响应确实是 JSON 时才看，
+                # 否则 HTML 表格/表单里的同名词会被误判。
+                looks_json = r_lo.text.lstrip()[:1] in ("{", "[")
+                hit_field = ""
+                if looks_json:
+                    hit_field = next((f for f in SENSITIVE_FIELDS if f in lo_low), "")
+                if not hit_mark and not hit_path and not hit_field:
                     continue
 
                 results.append({
@@ -210,12 +282,12 @@ def run(targets, auth=None, out_path=None):
                         "high_len": len(r_hi.text),
                         "low_len": len(r_lo.text),
                         "similarity": round(jac, 3),
-                        "sensitive_mark": hit_mark or hit_path,
+                        "sensitive_mark": hit_mark or hit_path or hit_field,
                     },
                     "confidence": "high",
                     "confidence_reason": (
                         f"低权限访问敏感功能返回 {r_lo.status_code}，"
-                        f"内容相似度 {jac:.0%}，命中「{hit_mark or hit_path}」"
+                        f"内容相似度 {jac:.0%}，命中「{hit_mark or hit_path or hit_field}」"
                     ),
                 })
 

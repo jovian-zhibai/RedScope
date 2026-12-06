@@ -15,7 +15,7 @@ from backend.core.error_handler import logger
 
 # 不起容器、直接在 backend 进程里跑的引擎。
 # 这些引擎的逻辑就是几百行 HTTP 请求，单独打镜像启动开销比扫描本身还大。
-BUILTIN_ENGINES = {"param-fuzz", "authz-check"}
+BUILTIN_ENGINES = {"param-fuzz", "authz-check", "web-attacks"}
 
 
 class EngineResult:
@@ -43,6 +43,8 @@ class EngineOrchestrator:
         import json as _json
         if plugin.name == "authz-check":
             from backend.engines import authz_check as _eng
+        elif plugin.name == "web-attacks":
+            from backend.engines import web_attacks as _eng
         else:
             from backend.engines import param_fuzz as _eng
 
@@ -60,7 +62,14 @@ class EngineOrchestrator:
 
         # 认证：从扫描任务透传过来（项目级配置还没做）
         auth = {}
-        ac = params.get("auth_config") or {}
+        _raw_auth = params.get("auth_config") or {}
+        # 库里可能存的是密文（新写入）或明文 dict（老数据），
+        # open_ 两种情况都能处理。
+        try:
+            from backend.core.credential_cipher import open_ as _open
+            ac = _open(_raw_auth, self.settings.secret_key)
+        except Exception:
+            ac = _raw_auth
         if isinstance(ac, dict):
             if ac.get("cookie"):
                 auth["cookie"] = ac["cookie"]
@@ -68,6 +77,12 @@ class EngineOrchestrator:
                 auth["accounts"] = ac["accounts"]
             if ac.get("login_url"):
                 auth["login_url"] = ac["login_url"]
+            if ac.get("security"):
+                auth["security"] = ac["security"]
+            if ac.get("users"):
+                auth["users"] = ac["users"]
+            if ac.get("options"):
+                auth["options"] = ac["options"]
             lg = ac.get("login")
             if isinstance(lg, dict) and lg.get("user"):
                 auth["login"] = {

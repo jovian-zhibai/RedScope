@@ -34,7 +34,7 @@ def _engines_for_strategy(strategy: str) -> list[str]:
     return STRATEGY_ENGINES.get(strategy, STRATEGY_ENGINES["standard"])
 
 
-WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz", "authz-check"}
+WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz", "authz-check", "web-attacks"}
 PORT_ENGINES = {"nmap", "fscan"}
 
 
@@ -116,6 +116,25 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
 
         engines = task.engines or _engines_for_strategy(task.scan_strategy)
         targets = task.target_assets or []
+
+        # 出站限速按项目配置生效。
+        # 这三个字段本来就在 Project 里，但一直没接上 ——
+        # 客户设了「最大并发 5」「只允许 22:00-06:00 扫」，实际全速跑，
+        # 属于「有配置没落地」，比没有更危险（给人虚假的安全感）。
+        try:
+            from backend.core.scan_throttle import scan_throttle
+            INTENSITY_RATE = {"passive": 2, "standard": 10, "aggressive": 30}
+            _rate = INTENSITY_RATE.get((project.scan_intensity or "standard"), 10)
+            _cap = project.max_concurrency or _rate
+            _rate = max(1, min(_rate, _cap))
+            scan_throttle.configure(rate=_rate, burst=max(1, _rate))
+            import logging as _lg
+            _lg.getLogger("scan_worker").info(
+                f"[throttle] 项目 {project.id} 强度={project.scan_intensity} "
+                f"上限={project.max_concurrency} → {_rate} req/s"
+            )
+        except Exception:
+            pass
         total_vulns = 0
         skipped_targets = []
         total_steps = len(engines) * len(targets)

@@ -61,6 +61,7 @@ def main():
         "targets": [TARGET],
         "auth": {
             "login_url": f"{TARGET}/login.php",
+            "security": "low",
             "accounts": [
                 {"user": "admin", "pass": "1", "role": "high"},
                 {"user": "gordonb", "pass": "abc123", "role": "low"},

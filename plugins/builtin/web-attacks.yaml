@@ -1,0 +1,41 @@
+plugin:
+  name: web-attacks
+  display_name: "Web 攻击面（CSRF/上传/弱口令）"
+  version: "2.2.0"
+  description: "CSRF 防护缺失、文件上传点、弱口令。后两项有副作用，默认关闭需显式开启。"
+  category: vuln
+  language: Python
+
+  # 内置引擎，不起容器。
+
+  inputs:
+    - name: target
+      type: string
+      required: true
+      description: "目标 URL"
+    - name: cookie
+      type: string
+      required: false
+      description: "认证 Cookie（需要在登录态下检测时填）"
+    - name: options
+      type: object
+      required: false
+      description: |
+        开关：{"csrf": true, "upload": false, "weak_pass": false}
+        upload 会往目标写文件；weak_pass 可能锁账号 —— 两者默认关闭。
+    - name: users
+      type: array
+      required: false
+      description: "测弱口令的账号列表，如 [\"admin\"]"
+
+  output:
+    format: json
+    path: "/output/result.json"
+
+  provides:
+    - csrf
+    - file_upload
+    - weak_password
+
+  proxy:
+    supported: false

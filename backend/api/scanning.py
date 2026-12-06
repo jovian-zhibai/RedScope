@@ -5,6 +5,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import logging
 from backend.database import get_db
 from backend.core.rbac import require_project
+from backend.core.credential_cipher import seal
+from backend.config import get_settings
 from backend.models.scan_task import ScanTask
 from backend.core.boundary_checker import load_boundary_checker
 from backend.utils.cloud_provider import check_cloud_compliance
@@ -88,7 +90,8 @@ async def create_scan(project_id: int, req: ScanCreate, _=Depends(require_projec
         engines=req.engines,
         target_assets=clean_targets,
         total_targets=len(clean_targets),
-        auth_config=req.auth,
+        # 凭据加密后再落库：数据库被拖走不该等于客户账号泄露
+        auth_config=seal(req.auth, get_settings().secret_key) if req.auth else None,
     )
     db.add(task)
     await db.flush()

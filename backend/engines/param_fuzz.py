@@ -46,18 +46,25 @@ SKIP_LINK = ("logout", "signout", "sign_out", "log_out", "exit", "quit", "delete
 
 
 def _collect_targets(base, client, max_pages=30):
-    """收集「端点 → 参数名」映射。"""
-    found = {}
-    visited = set()
+    """收集「端点 → {method, params}」映射。
 
-    def add(url, names):
+    GET 和 POST 都要收：现代应用大量参数走 POST（登录、搜索、提交），
+    只测 GET 会漏掉一半以上的注入面。
+    """
+    found = {}
+
+    def add(url, names, method="get"):
         if not names:
             return
         p = urlparse(url)
         if not p.netloc:
             return
         key = f"{p.scheme}://{p.netloc}{p.path}"
-        found.setdefault(key, set()).update(names)
+        rec = found.setdefault(key, {"method": method, "params": set()})
+        # 同一个 URL 既有 GET 又有 POST 时保留 POST（覆盖面更大）
+        if method == "post":
+            rec["method"] = "post"
+        rec["params"].update(names)
 
     def scan(url):
         if url in visited or len(visited) > max_pages:
@@ -74,17 +81,17 @@ def _collect_targets(base, client, max_pages=30):
                 t = urljoin(final, m.group(1))
                 qs = parse_qs(urlparse(t).query)
                 if qs:
-                    add(t, list(qs.keys()))
+                    add(t, list(qs.keys()), "get")
 
             for fm in re.finditer(r"<form[^>]*>(.*?)</form>", html, re.I | re.S):
+                tag = fm.group(0)[:fm.group(0).find(">") + 1]
                 body = fm.group(1)
-                if re.search(r'method=["\']?post', body, re.I):
-                    continue
                 names = re.findall(r'<input[^>]*name=["\']([^"\']+)["\']', body, re.I)
                 if not names:
                     continue
-                am = re.search(r'action=["\']([^"\']*)["\']', body, re.I)
-                add(urljoin(final, am.group(1) if am else final), names)
+                method = "post" if re.search(r'method=["\']?post', tag, re.I) else "get"
+                am = re.search(r'action=["\']([^"\']*)["\']', tag, re.I)
+                add(urljoin(final, am.group(1) if am else final), names, method)
 
             for m in re.finditer(r'href=["\']([^"\'#]+)["\']', html, re.I):
                 link = urljoin(final, m.group(1))
@@ -97,19 +104,64 @@ def _collect_targets(base, client, max_pages=30):
             pass
         return out
 
+    visited = set()
     for link in scan(base)[:max_pages]:
         scan(link)
 
-    return {k: sorted(v) for k, v in found.items()}
+    return {k: {"method": v["method"], "params": sorted(v["params"])}
+            for k, v in found.items()}
 
 
-def _probe(client, url, params):
+def _probe(client, url, params, method="get"):
     t0 = time.time()
     try:
-        r = client.get(url, params=params, timeout=TIMEOUT)
+        if method == "post":
+            r = client.post(url, data=params, timeout=TIMEOUT)
+        else:
+            r = client.get(url, params=params, timeout=TIMEOUT)
         return r.status_code, r.text[:50000], int((time.time() - t0) * 1000)
     except Exception:
         return 0, "", 0
+
+
+def auto_login(client, base, pair, security=""):
+    """用 user:pass 登录，并把 session 装进 client。
+    返回是否成功。其他引擎（web-attacks 等）复用这份逻辑。
+    """
+    user, _, pwd = pair.partition(":")
+    try:
+        origin_u = urlparse(base)
+        origin = f"{origin_u.scheme}://{origin_u.netloc}"
+        login_url = origin + "/login.php"
+
+        r = client.get(login_url, timeout=TIMEOUT)
+        m = re.search(r"""user_token['"]\s+value=['"]([^'"]+)""", r.text)
+        data = {"username": user, "password": pwd, "Login": "Login"}
+        if m:
+            data["user_token"] = m.group(1)
+        client.post(login_url, data=data, timeout=TIMEOUT)
+
+        # 验证登录是否真的成功。凭据错时服务端一律返回 200 + 登录页，
+        # 不校验的话后面全部请求都打在登录页上，结果是「0 条发现」，
+        # 看起来像目标很干净 —— 这是最误导人的失败形态。
+        check = client.get(origin + "/index.php", timeout=TIMEOUT)
+        ok = "logout" in check.text.lower()
+        if not ok:
+            logger.warning("[param-fuzz] 登录未生效（凭据错误或需要额外校验），"
+                           "后续只能覆盖匿名页面")
+            return False
+
+        if security:
+            sr = client.get(origin + "/security.php", timeout=TIMEOUT)
+            sm = re.search(r"""user_token['"]\s+value=['"]([^'"]+)""", sr.text)
+            sdata = {"security": security, "seclev_submit": "Submit"}
+            if sm:
+                sdata["user_token"] = sm.group(1)
+            client.post(origin + "/security.php", data=sdata, timeout=TIMEOUT)
+        return True
+    except Exception as e:
+        logger.warning(f"[param-fuzz] 登录异常: {e}")
+        return False
 
 
 def run(targets, auth=None, out_path=None):
@@ -121,64 +173,34 @@ def run(targets, auth=None, out_path=None):
         headers["Cookie"] = auth["cookie"]
 
     with httpx.Client(headers=headers, verify=False, follow_redirects=True) as client:
-        # ── 自动登录 ──────────────────────────────
+        # 出站限速：所有请求走令牌桶，默认 10 req/s 按主机计。
+        # 不限制的话 dirsearch 的字典会全速打到客户系统上。
+        from backend.core.scan_throttle import attach as _attach
+        _attach(client)
+        # 自动登录（逻辑抽成 auto_login，其他引擎复用）
         if auth.get("login"):
             lg = auth["login"]
-            try:
-                r = client.get(lg.get("url", ""), timeout=TIMEOUT)
-                m = re.search(r"""user_token['"]\s+value=['"]([^'"]+)""", r.text)
-                data = {"username": lg.get("user", ""),
-                        "password": lg.get("pass", ""),
-                        "Login": "Login"}
-                if m:
-                    data["user_token"] = m.group(1)
-                client.post(lg.get("url", ""), data=data, timeout=TIMEOUT)
-
-                # 必须验证登录是否真的成功。
-                # 凭据错、账号被锁、需要验证码时，服务端一律返回 200 + 登录页，
-                # 不校验的话后面所有请求都打在登录页上，结果是「0 条发现」，
-                # 看起来像目标很干净 —— 这是最误导人的失败形态。
-                lu = urlparse(lg.get("url", ""))
-                origin = f"{lu.scheme}://{lu.netloc}" if lu.netloc else ""
-                if origin:
-                    check = client.get(origin + "/index.php", timeout=TIMEOUT)
-                    if "logout" not in check.text.lower():
-                        logger.warning(
-                            "[param-fuzz] 登录未生效（凭据错误或需要额外校验），"
-                            "后续扫描只能覆盖匿名页面，结果会偏少"
-                        )
-
-                # DVWA 这类靶场把难度存在 session 里，登录后是默认档。
-                # 如果目标显式给了 security，登录后立刻设置一次。
-                sec = lg.get("security")
-                if sec:
-                    lu = urlparse(lg.get("url", ""))
-                    origin = f"{lu.scheme}://{lu.netloc}" if lu.netloc else ""
-                    if origin:
-                        sr = client.get(origin + "/security.php", timeout=TIMEOUT)
-                        sm = re.search(r"""user_token['"]\s+value=['"]([^'"]+)""", sr.text)
-                        sdata = {"security": sec, "seclev_submit": "Submit"}
-                        if sm:
-                            sdata["user_token"] = sm.group(1)
-                        client.post(origin + "/security.php", data=sdata, timeout=TIMEOUT)
-            except Exception:
-                pass
+            auto_login(client, targets[0] if targets else "",
+                       f"{lg.get('user','')}:{lg.get('pass','')}",
+                       lg.get("security", ""))
 
         for target in targets:
             base = target.rstrip("/")
             entry_map = _collect_targets(base, client)
 
-            for url, params in entry_map.items():
+            for url, info in entry_map.items():
+                params = info["params"]
+                method = info["method"]
                 for param in params:
                     base_params = {p: "1" for p in params}
-                    code0, body0, _ = _probe(client, url, base_params)
+                    code0, body0, _ = _probe(client, url, base_params, method)
                     if code0 == 0:
                         continue
 
                     # SQL 注入
                     sp = dict(base_params)
                     sp[param] = "1'"
-                    code1, body1, _ = _probe(client, url, sp)
+                    code1, body1, _ = _probe(client, url, sp, method)
                     low = body1.lower()
                     hit = next((e for e in SQL_ERRORS if e in low), "")
                     if hit:
@@ -199,7 +221,7 @@ def run(targets, auth=None, out_path=None):
                     payload = f"<script>alert('{marker}')</script>"
                     xp = dict(base_params)
                     xp[param] = payload
-                    _, body2, _ = _probe(client, url, xp)
+                    _, body2, _ = _probe(client, url, xp, method)
                     if payload in body2 and "&lt;script&gt;" not in body2:
                         results.append({
                             "title": f"反射型 XSS - {param} 参数",
@@ -216,7 +238,7 @@ def run(targets, auth=None, out_path=None):
                     # 路径遍历
                     tp = dict(base_params)
                     tp[param] = "../../../../../../etc/passwd"
-                    _, body3, _ = _probe(client, url, tp)
+                    _, body3, _ = _probe(client, url, tp, method)
                     if any(s in body3 for s in PASSWD_SIGNS):
                         results.append({
                             "title": f"路径遍历 - {param} 参数",

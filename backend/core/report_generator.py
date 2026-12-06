@@ -47,6 +47,7 @@ class ReportGenerator:
             "cover": self._add_cover,
             "summary": self._add_summary,
             "scope": self._add_scope,
+            "coverage": self._add_coverage_section,
             "findings": self._add_findings_section,
             "retest": self._add_retest_section,
             "statistics": self._add_statistics,
@@ -92,7 +93,7 @@ class ReportGenerator:
                         fn(doc)
         else:
             # 没模板：保持原有默认顺序（向后兼容，老调用方不受影响）
-            for key in ("cover", "summary", "scope", "findings",
+            for key in ("cover", "summary", "scope", "coverage", "findings",
                         "retest", "statistics", "timeline", "remediation"):
                 renderers[key](doc)
 
@@ -226,6 +227,86 @@ class ReportGenerator:
             row[1].text = str(asset.port or "")
             row[2].text = asset.application or asset.server or ""
             row[3].text = asset.importance or ""
+
+    def _add_coverage_section(self, doc: Document, title: str | None = None):
+        """覆盖范围与限制声明。
+
+        为什么必须有：客户看到「本次未发现高危漏洞」第一个问题就是
+        「你扫了什么、没扫什么」。不写清楚，报告等于没结论 ——
+        客户无法判断这份报告能信到什么程度，也无法在出事后区分
+        「确实没有」和「我们没测」。
+        """
+        from backend.models.scan_task import ScanTask
+
+        doc.add_heading(title or "附：测试方法与覆盖范围", level=1)
+
+        task = self.db.execute(
+            select(ScanTask).where(ScanTask.project_id == self.project.id)
+            .order_by(ScanTask.created_at.desc())
+        ).scalars().first()
+
+        engines = (task.engines or []) if task else []
+        auth_used = bool(task and task.auth_config) if task else False
+
+        ENGINE_LABEL = {
+            "nmap": "端口与服务识别", "httpx": "HTTP 存活探测",
+            "whatweb": "技术栈指纹", "wafw00f": "WAF 识别",
+            "dirsearch": "目录与敏感文件", "ffuf": "目录与参数 Fuzz",
+            "nuclei": "已知漏洞（含 CVE / OOB 反连）",
+            "afrog": "已知漏洞（补充模板库）", "fscan": "内网综合扫描",
+            "subfinder": "子域名枚举", "sqlmap": "SQL 注入",
+            "param-fuzz": "参数级注入（SQLi / XSS / 路径遍历）",
+            "authz-check": "越权（垂直 / 水平）",
+            "web-attacks": "CSRF / 文件上传 / 弱口令",
+        }
+
+        doc.add_heading("本次使用的检测能力", level=2)
+
+        # 授权留痕：报告里必须能看到「谁授权、什么时间、什么范围」。
+        # 出事时这是唯一能证明「不是黑产」的东西，也方便客户内部归档。
+        if self.project.auth_doc_path or self.project.auth_start_date:
+            doc.add_paragraph(
+                f"授权依据：{self.project.auth_doc_path or '未上传授权文件'}"
+            )
+            if self.project.auth_start_date and self.project.auth_end_date:
+                doc.add_paragraph(
+                    f"授权期间：{self.project.auth_start_date} 至 {self.project.auth_end_date}"
+                )
+            if self.project.client_name:
+                doc.add_paragraph(f"委托方：{self.project.client_name}")
+
+        if engines:
+            for e in engines:
+                doc.add_paragraph(f"· {ENGINE_LABEL.get(e, e)}（{e}）")
+        else:
+            doc.add_paragraph("未记录引擎信息")
+
+        doc.add_paragraph(
+            f"扫描认证状态：{'已使用有效凭据扫描登录后功能' if auth_used else '匿名扫描（仅覆盖未登录可访问的页面）'}"
+        )
+
+        doc.add_heading("未覆盖的内容", level=2)
+        doc.add_paragraph("以下类型不在本次自动化检测范围内，如需覆盖请安排人工测试：")
+        for item in [
+            "· 需要业务规则的逻辑漏洞（如优惠叠加、库存扣减、积分计算）",
+            "· 需要多步交互的流程漏洞（如注册-验证-重置的时序绕过）",
+            "· 需要人工判断的越权（接口返回 200 但内容为权限提示页的情况）",
+            "· 客户端漏洞（APP 逆向、小程序逻辑、前端加密绕过）",
+            "· 供应链与社工类风险（第三方组件许可证、员工信息泄露）",
+        ]:
+            doc.add_paragraph(item)
+
+        doc.add_heading("结果可信度说明", level=2)
+        doc.add_paragraph(
+            "本报告中的漏洞均经过证据验证，未收录无法复现的推测性结论。"
+            "但「未发现某类漏洞」不等于「不存在该漏洞」，"
+            "扫描覆盖深度受限于本次配置的引擎、凭据权限与目标出网条件。"
+        )
+        if not auth_used:
+            doc.add_paragraph(
+                "特别注意：本次为匿名扫描，登录后可访问的功能未被覆盖，"
+                "建议补充凭据后重新检测。"
+            )
 
     def _add_code_block(self, doc: Document, text: str):
         """等宽字体段落，用于命令与原始输出。"""
