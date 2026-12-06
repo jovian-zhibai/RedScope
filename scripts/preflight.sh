@@ -59,8 +59,9 @@ check_port() {
 check_port 8000 "后端"
 check_port 3000 "前端"
 check_port 9090 "scan-runner"
-check_port 5432 "PostgreSQL"
-check_port 6379 "Redis"
+# 用非标准端口，避开宿主机自带的 postgres/redis（常见于开发机）
+check_port 15432 "PostgreSQL"
+check_port 16379 "Redis"
 
 say "=== 3. 配置 ==="
 if [ -f .env ]; then
