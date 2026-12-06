@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import text
 from backend.config import get_settings
 
 
@@ -25,6 +26,11 @@ async def get_db() -> AsyncSession:
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # create_all 只建缺的表，不会给已有表补列。
+        # 老库升级上来时这些列不存在，显式 ALTER 一下（幂等）。
+        await conn.execute(text(
+            "ALTER TABLE scan_tasks ADD COLUMN IF NOT EXISTS auth_config JSONB"
+        ))
 
     await _ensure_default_admin()
 

@@ -13,6 +13,9 @@ class ScanTask(Base):
     scan_strategy = Column(String(20))
     engines = Column(JSONB)
     target_assets = Column(JSONB)
+    # 扫描用的认证信息：{"cookie": "...", "login": {"url","user","pass"}}
+    # 真实系统的漏洞基本都在登录后，不带认证只能扫到公开页。
+    auth_config = Column(JSONB)
     status = Column(String(20), default="pending")
     progress = Column(Integer, default=0)
     started_at = Column(DateTime(timezone=True))

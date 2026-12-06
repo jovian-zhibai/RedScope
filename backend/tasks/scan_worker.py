@@ -34,7 +34,7 @@ def _engines_for_strategy(strategy: str) -> list[str]:
     return STRATEGY_ENGINES.get(strategy, STRATEGY_ENGINES["standard"])
 
 
-WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog"}
+WEB_ENGINES = {"nuclei", "httpx", "dirsearch", "ffuf", "sqlmap", "whatweb", "wafw00f", "afrog", "param-fuzz"}
 PORT_ENGINES = {"nmap", "fscan"}
 
 
@@ -166,6 +166,9 @@ async def _run_scan_task_async(task_self, scan_task_id: int):
                         proxy_url = route.proxy_url
 
                     params = _build_params(target, engine_name)
+                    # 认证信息整包透传：内置引擎直接读，容器引擎目前忽略。
+                    if getattr(task, "auth_config", None):
+                        params["auth_config"] = task.auth_config
                     result = await orchestrator.run_engine(plugin, params, proxy_url=proxy_url, task_id=f"{task.id}_{engine_name}_{i}")
 
                     import logging
@@ -352,17 +355,28 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
             # 两个引擎都报了 → 误报概率大降 → high。
             # 注意跨引擎统计只能查库：单个引擎的解析结果里看不到别的引擎
             # 报了什么，而且后跑的引擎能看到先跑的，形成交叉验证。
+            #
+            # 但引擎自己给出的 high 不要覆盖：param-fuzz 这类引擎的判定
+            # 基于实证（读到 /etc/passwd 内容、SQL 报错原文、payload 原样反射），
+            # 比通用规则更硬。覆盖它等于把最可靠的证据降级。
             from backend.core.confidence import assess
             from sqlalchemy import func as _func
-            _others = db.execute(
-                select(_func.count(Finding.id.distinct())).where(
-                    Finding.project_id == project_id,
-                    Finding.title == f.get("title"),
-                    Finding.found_by != plugin.name,
-                    Finding.deleted_at.is_(None),
-                )
-            ).scalar() or 0
-            conf, conf_reason = assess(f, cross_engine_hits=1 + _others)
+            _given = f.get("confidence")
+            _given_reason = f.get("confidence_reason") or ""
+            if _given == "high" and _given_reason:
+                conf, conf_reason = "high", _given_reason
+            else:
+                _others = db.execute(
+                    select(_func.count(Finding.id.distinct())).where(
+                        Finding.project_id == project_id,
+                        Finding.title == f.get("title"),
+                        Finding.found_by != plugin.name,
+                        Finding.deleted_at.is_(None),
+                    )
+                ).scalar() or 0
+                conf, conf_reason = assess(f, cross_engine_hits=1 + _others)
+                if _given_reason and conf == "medium" and _given == "medium":
+                    conf_reason = _given_reason
 
             finding = Finding(
                 project_id=project_id,

@@ -13,6 +13,10 @@ from backend.core.plugin_manager import PluginConfig, plugin_manager
 from backend.utils.sanitizer import sanitize_target
 from backend.core.error_handler import logger
 
+# 不起容器、直接在 backend 进程里跑的引擎。
+# 这些引擎的逻辑就是几百行 HTTP 请求，单独打镜像启动开销比扫描本身还大。
+BUILTIN_ENGINES = {"param-fuzz"}
+
 
 class EngineResult:
     def __init__(self, engine: str, success: bool, output_path: str = "", error: str = "", job_id: str = ""):
@@ -30,6 +34,62 @@ class EngineOrchestrator:
         self.runner_secret = os.environ.get("RUNNER_SECRET", "")
         self._running_jobs: dict[str, str] = {}  # task_id -> job_id
 
+    async def _run_builtin(self, plugin: PluginConfig, params: dict, task_id: str) -> EngineResult:
+        """在 backend 进程里直接跑内置引擎。
+
+        输出目录跟 Docker 引擎保持一致（<scan_output>/<task_id>/result.json），
+        这样后面的解析流程完全不用改。
+        """
+        import json as _json
+        from backend.engines import param_fuzz as _pf
+
+        out_dir = Path(os.environ.get("SCAN_OUTPUT_DIR", "/app/output")) / task_id
+        out_dir.mkdir(parents=True, exist_ok=True)
+
+        targets: list[str] = []
+        for key in ("targets", "target", "url"):
+            v = params.get(key)
+            vals = v if isinstance(v, list) else ([v] if v else [])
+            for item in vals:
+                s = str(item).strip()
+                if s and s not in targets:
+                    targets.append(s)
+
+        # 认证：从扫描任务透传过来（项目级配置还没做）
+        auth = {}
+        ac = params.get("auth_config") or {}
+        if isinstance(ac, dict):
+            if ac.get("cookie"):
+                auth["cookie"] = ac["cookie"]
+            lg = ac.get("login")
+            if isinstance(lg, dict) and lg.get("user"):
+                auth["login"] = {
+                    "url": lg.get("url", ""),
+                    "user": lg.get("user", ""),
+                    "pass": lg.get("pass", ""),
+                    "security": lg.get("security", ""),
+                }
+        # 兼容扁平写法
+        if params.get("auth_cookie"):
+            auth.setdefault("cookie", params["auth_cookie"])
+        if params.get("auth_user") and params.get("auth_pass"):
+            auth.setdefault("login", {
+                "url": params.get("auth_login_url", ""),
+                "user": params["auth_user"],
+                "pass": params["auth_pass"],
+            })
+
+        try:
+            loop = asyncio.get_running_loop()
+            results = await loop.run_in_executor(
+                None, _pf.run, targets, auth, str(out_dir / "result.json")
+            )
+            logger.info(f"[{plugin.name}] 内置引擎完成，{len(results)} 条发现 -> {out_dir}")
+            return EngineResult(plugin.name, True, output_path=str(out_dir))
+        except Exception as e:
+            logger.error(f"[{plugin.name}] 内置引擎失败: {e}", exc_info=True)
+            return EngineResult(plugin.name, False, error=str(e)[:500])
+
     async def run_engine(
         self,
         plugin: PluginConfig,
@@ -38,6 +98,12 @@ class EngineOrchestrator:
         task_id: str | None = None,
     ) -> EngineResult:
         task_id = task_id or str(uuid.uuid4())[:8]
+
+        # 内置引擎：不起容器，直接在 backend 进程里跑。
+        # param-fuzz 就是几百行 HTTP 请求逻辑，单独打个镜像
+        # 启动开销比扫描本身还大。
+        if plugin.name in BUILTIN_ENGINES:
+            return await self._run_builtin(plugin, params, task_id)
 
         for key in ("target", "url", "domain"):
             if key in params and params[key]:

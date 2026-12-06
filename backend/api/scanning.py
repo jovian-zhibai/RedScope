@@ -17,6 +17,10 @@ class ScanCreate(BaseModel):
     scan_strategy: str = "standard"  # quick / standard / deep / passive
     engines: list[str] = []
     targets: list[str] = []
+    # 认证信息：真实系统的漏洞基本都在登录后，不带认证只能扫到公开页。
+    #   {"cookie": "PHPSESSID=xxx"}
+    #   {"login": {"url": "http://x/login.php", "user": "admin", "pass": "pwd"}}
+    auth: dict | None = None
 
 
 @router.get("")
@@ -84,6 +88,7 @@ async def create_scan(project_id: int, req: ScanCreate, _=Depends(require_projec
         engines=req.engines,
         target_assets=clean_targets,
         total_targets=len(clean_targets),
+        auth_config=req.auth,
     )
     db.add(task)
     await db.flush()

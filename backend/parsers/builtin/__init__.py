@@ -34,6 +34,7 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
         "fscan": parse_fscan,
         "whatweb": parse_whatweb,
         "wafw00f": parse_wafw00f,
+        "param-fuzz": parse_param_fuzz,
     }
     parser = parsers.get(engine_name)
     if not parser:
@@ -83,6 +84,48 @@ def _clean_nul(value: Any) -> Any:
 
 def _dedup_hash(*args) -> str:
     return hashlib.md5("|".join(str(a) for a in args).encode()).hexdigest()
+
+
+def parse_param_fuzz(file_path: str, output_dir: str) -> list[dict]:
+    """内置参数 fuzzing 引擎的输出。
+
+    引擎本身已经按标准 finding 结构输出（含 confidence / confidence_reason），
+    这里只做去重和安全检查，不再重新推断。
+    """
+    results = []
+    try:
+        with open(file_path) as f:
+            data = json.load(f)
+        if not isinstance(data, list):
+            return []
+        seen = set()
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            title = item.get("title", "")
+            host = item.get("host", "")
+            key = (title, host)
+            if key in seen:
+                continue
+            seen.add(key)
+
+            evidence = item.get("evidence") or {}
+            results.append({
+                "title": title,
+                "vuln_type": item.get("vuln_type", ""),
+                "severity": item.get("severity", "medium"),
+                "description": item.get("description", ""),
+                "host": host,
+                "evidence": evidence,
+                "confidence": item.get("confidence", "medium"),
+                "confidence_reason": item.get("confidence_reason", ""),
+                "detail": None,
+                "solution": None,
+                "dedup_hash": _dedup_hash("param-fuzz", host, title),
+            })
+    except Exception as e:
+        logger.error(f"[param-fuzz] Parse failed for {file_path}: {e}", exc_info=True)
+    return results
 
 
 def parse_nmap(file_path: str, output_dir: str) -> list[dict]:

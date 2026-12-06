@@ -1,0 +1,42 @@
+plugin:
+  name: param-fuzz
+  display_name: "参数注入检测"
+  version: "2.2.0"
+  description: "对带参数的 URL 注入 payload，检测 SQL 注入、反射型 XSS、路径遍历。内置引擎，不起容器。"
+  category: vuln
+  language: Python
+
+  # 没有 docker.image：这是内置引擎，直接在 backend 进程里跑。
+  # 逻辑只有几百行 HTTP 请求，单独打镜像的启动开销比扫描本身还大。
+
+  inputs:
+    - name: target
+      type: string
+      required: true
+      description: "目标 URL"
+    - name: auth_cookie
+      type: string
+      required: false
+      description: "认证 Cookie（需要登录才能扫到漏洞页时填）"
+    - name: auth_login_url
+      type: string
+      required: false
+      description: "登录接口地址（配合 auth_user/auth_pass 自动登录）"
+    - name: auth_user
+      type: string
+      required: false
+    - name: auth_pass
+      type: string
+      required: false
+
+  output:
+    format: json
+    path: "/output/result.json"
+
+  provides:
+    - sqli
+    - xss
+    - lfi
+
+  proxy:
+    supported: false
