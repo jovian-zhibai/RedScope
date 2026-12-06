@@ -252,6 +252,32 @@ class ReportGenerator:
             if f.cvss_score:
                 p.add_run(f"  |  CVSS: {f.cvss_score}")
 
+            # 置信度：让客户知道这条能不能直接当结论用。
+            # 低置信度的要明说「需人工验证」，否则客户要么全信要么全不信。
+            _conf = getattr(f, "confidence", None)
+            if _conf:
+                _conf_cn = {"high": "高", "medium": "中", "low": "低"}.get(_conf, _conf)
+                _conf_color = {
+                    "high": RGBColor(0x1B, 0x7F, 0x3B),
+                    "medium": RGBColor(0xB4, 0x7A, 0x00),
+                    "low": RGBColor(0x80, 0x80, 0x80),
+                }.get(_conf, RGBColor(0, 0, 0))
+                run2 = p.add_run(f"  |  置信度: {_conf_cn}")
+                run2.font.color.rgb = _conf_color
+                run2.bold = True
+                _reason = getattr(f, "confidence_reason", "") or ""
+                if _reason:
+                    rp = doc.add_paragraph()
+                    rr = rp.add_run(f"判定依据: {_reason}")
+                    rr.font.size = Pt(9)
+                    rr.font.color.rgb = RGBColor(0x60, 0x60, 0x60)
+                    rr.italic = True
+                if _conf == "low":
+                    warn = doc.add_paragraph()
+                    wr = warn.add_run("⚠ 此项为待验证线索，建议人工确认后再决定是否上报。")
+                    wr.font.size = Pt(9)
+                    wr.font.color.rgb = RGBColor(0xB4, 0x7A, 0x00)
+
             if f.description:
                 doc.add_heading("漏洞描述", level=3)
                 doc.add_paragraph(f.description)
