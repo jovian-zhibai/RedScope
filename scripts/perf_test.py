@@ -48,8 +48,8 @@ def main():
         return 1
 
     stamp = int(time.time())
-    proj = call("POST", "/projects", {"name": f"性能压测 {stamp}", "mode": "range",
-                                      "scan_intensity": "unlimited"}, tok)
+    proj = call("POST", "/projects", {"name": f"性能压测-standard {stamp}", "mode": "range",
+                                      "scan_intensity": "standard"}, tok)
     pid = proj.get("id")
     call("POST", f"/projects/{pid}/scope",
          {"rule_type": "include", "target_type": "ip", "target_value": "host.docker.internal"}, tok)
