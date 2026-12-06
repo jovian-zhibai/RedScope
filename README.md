@@ -54,6 +54,40 @@ bash scripts/install.sh
 
 **初始密码**在 `data/init-password`，**登录后立即修改**。
 
+### 平台支持
+
+源码不分架构，`install.sh` 按本机架构自动构建。
+
+| 平台 | 状态 | 说明 |
+|---|---|---|
+| macOS Apple Silicon（M1~M4） | ✅ | 原生 arm64，开发主力环境 |
+| macOS Intel | ✅ | 构建 amd64 |
+| Linux x86_64 | ✅ | 已在 Ubuntu 22.04 / WSL2 验证 |
+| Linux arm64 | ✅ | 已在 Kali ARM 验证 |
+| **Windows** | ⚠️ 需 WSL2 | 在 WSL2 的 Ubuntu 里执行同样的命令，不用装 Desktop |
+
+**Windows 具体做法**：
+
+```powershell
+# 在 PowerShell 里，先确认装好 WSL2 + Ubuntu
+wsl --install -d Ubuntu-22.04
+wsl
+```
+
+```bash
+# 进入 WSL 后
+sudo apt update && sudo apt install -y docker.io docker-compose-v2
+sudo usermod -aG docker $USER && newgrp docker
+git clone https://github.com/jovian-zhibai/RedScope.git
+cd RedScope && bash scripts/install.sh
+```
+
+浏览器打开 `http://localhost:3000`（WSL2 会自动转发端口到 Windows）。
+
+**离线部署**：`make bundle` 导出的镜像包**绑定架构**（arm64 的包不能在 x86 上 load）。
+客户内网无外网时，必须在**目标架构的机器上**打包，或者只带源码过去用
+`make pull-engines` 现场拉（需要能访问镜像仓库）。
+
 > **构建网络**：pip / npm 默认走国内源（清华 / npmmirror），不需要配代理也能构建。
 > 海外环境可以用 `--build-arg PIP_INDEX_URL=https://pypi.org/simple` 覆盖。
 >
