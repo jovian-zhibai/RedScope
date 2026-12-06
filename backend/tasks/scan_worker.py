@@ -337,6 +337,17 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
                 if matched_asset:
                     asset_id = matched_asset.id
 
+            # 补齐漏洞详情：解析器只产出标题和简述，客户看不懂「这意味着什么」。
+            # detail/solution 为空时按 vuln_type 从内置知识库补，
+            # 解析器自己给了内容就不覆盖（它可能有更具体的证据）。
+            detail = f.get("detail")
+            solution = f.get("solution")
+            if not detail or not solution:
+                from backend.core.vuln_details import enrich
+                extra = enrich(f.get("vuln_type"), f.get("title", ""))
+                detail = detail or extra.get("detail")
+                solution = solution or extra.get("solution")
+
             finding = Finding(
                 project_id=project_id,
                 asset_id=asset_id,
@@ -345,8 +356,8 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
                 severity=f.get("severity", "info"),
                 cvss_score=f.get("cvss_score"),
                 description=f.get("description"),
-                detail=f.get("detail"),
-                solution=f.get("solution"),
+                detail=detail,
+                solution=solution,
                 found_by=plugin.name,
                 evidence=f.get("evidence"),
                 dedup_hash=f.get("dedup_hash"),
