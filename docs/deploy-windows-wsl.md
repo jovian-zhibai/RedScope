@@ -214,3 +214,70 @@ docker exec rs-scan-runner-1 sh -c "ls /root/nuclei-templates | head -3"
 ```
 
 **判断标准**：扫描一个你**确定有漏洞**的目标。如果结果 0 条，是链路问题，不是目标干净。
+
+---
+
+## 坑 8：卷名写死 —— 资产 0 条，但漏洞能出
+
+**症状**：扫描 `completed`，漏洞列表有内容，但**资产列表 0 条**。
+
+**根因**：`scan-runner/main.py` 里卷名写死：
+
+```python
+SCAN_OUTPUT_VOLUME = os.environ.get("SCAN_OUTPUT_VOLUME", "redscope_scan_output")
+```
+
+compose 项目名是 `rs` 时，实际卷名是 `rs_scan_output`。子容器于是挂了一个
+**同名但空**的卷，找不到 `targets.txt`：
+
+```
+[FTL] No input provided: no files found    (exit 1)
+```
+
+**为什么 nuclei 没事**：它用 `-u http://...` 直接给目标，不读文件。
+`httpx` / `dirsearch` 用 `-l targets.txt` 读文件，全军覆没。
+
+**表现为**：「3 条漏洞全是 nuclei 打的」，其他引擎一条都没出。
+
+**修法**：卷名不写死，从自己的挂载里反查：
+
+```python
+def _detect_volume(dest, env_key, fallback):
+    me = docker_client.containers.get(socket.gethostname())
+    for m in me.attrs["Mounts"]:
+        if m.get("Destination") == dest:
+            return m["Name"]
+```
+
+**验证**：扫描后看资产数应该 ≥ 目标数。
+
+```bash
+curl -s ".../projects/N/assets" -H "Authorization: Bearer $TOK" \
+  | python3 -c "import sys,json; print(len(json.load(sys.stdin).get('items') or []))"
+```
+
+**判断口诀**：漏洞有、资产无 → 先查卷挂载，别查目标。
+
+---
+
+## 坑 9：group_add 重建后丢失
+
+**症状**：`{"status":"degraded","docker":"error","detail":"PermissionError(13, 'Permission denied')"}`
+
+**根因**：`docker compose up --force-recreate` 重新读 `docker-compose.yml`。
+如果那里写的是 `group_add: "0"` 而 `docker.sock` 的 GID 是 1001，
+容器组里就没有 1001。
+
+**修法**：
+
+```bash
+stat -c '%g' /var/run/docker.sock      # 查真实 GID
+# 把 docker-compose.yml 的 group_add 改成那个数字
+```
+
+**验证**：
+
+```bash
+docker exec rs-scan-runner-1 id
+# 必须包含 uid=999(scanner) 和 docker.sock 的 GID
+```
