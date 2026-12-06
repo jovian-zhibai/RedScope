@@ -43,6 +43,11 @@ class Lab:
     # 服务协议：http 用 http://host:port 作目标，tcp 直接给 host:port。
     # 原来一律套 http://，导致 Redis 靶场被当网页扫，永远 0 检出。
     protocol: str = "http"
+    # 验证方式：nuclei = 走扫描引擎；http_auth = 平台内置的弱认证探测。
+    # 裸 HTTP Basic Auth 没有任何 nuclei 模板覆盖（实测扫遍 http/ 只命中
+    # default-logins，那是表单登录），必须用自己的探测。
+    verify_mode: str = "nuclei"
+    auth_creds: dict | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -52,6 +57,7 @@ class Lab:
             "expected_finding": self.expected_finding,
             "severity": self.severity, "cve": self.cve, "tags": self.tags,
             "caps": self.caps, "cmd": self.cmd, "protocol": self.protocol,
+            "verify_mode": self.verify_mode,
         }
 
 
@@ -91,10 +97,13 @@ LABS: dict[str, Lab] = {
         description="用 admin/admin 保护的目录。用来验证凭据类检测与爆破链路。",
         image="redscope/lab-basicauth:latest",
         ports=[8090],
-        expected_engine="nuclei",
+        expected_engine="builtin",
         expected_finding="default login",
         severity="high",
         tags=["weak-credential"],
+        # 裸 Basic Auth 没有 nuclei 模板覆盖，用平台内置探测
+        verify_mode="http_auth",
+        auth_creds={"admin": "admin"},
     ),
 }
 

@@ -96,8 +96,66 @@ async def verify_lab(lab_name: str, req: VerifyRequest, _=Depends(get_current_us
     if up.get("status") == "started_not_ready":
         raise HTTPException(500, f"靶场已启动但端口未就绪: {up}")
 
-    lab_engine = req.engine or up.get("expected_engine") or "nuclei"
     port = (up.get("ports") or [None])[0]
+
+    from backend.core.labs import LABS as _LABS0
+    _lab0 = _LABS0.get(lab_name)
+
+    # ── 内置探测分支：裸 HTTP Basic Auth ──────────────────────────
+    # nuclei 没有任何模板覆盖裸 Basic Auth（实测扫遍 http/ 只命中表单登录
+    # 类的 default-logins），硬用扫描引擎只会得到「未检出」的假阴性。
+    # 这类靶场用平台自己的能力验证：无凭据应 401，带正确凭据应 200。
+    if getattr(_lab0, "verify_mode", "nuclei") == "http_auth":
+        import httpx as _hx
+        # backend 跑在 compose 网络里，127.0.0.1 是它自己；靶场用
+        # network_mode=host 起在宿主机上，必须走 host.docker.internal。
+        base = f"http://host.docker.internal:{port}"
+        creds = getattr(_lab0, "auth_creds", None) or {}
+        probe = {"unauth_status": None, "matched": [], "error": None}
+        try:
+            async with _hx.AsyncClient(timeout=10.0, verify=False) as c:
+                r0 = await c.get(base + "/")
+                probe["unauth_status"] = r0.status_code
+                for u, pw in creds.items():
+                    r1 = await c.get(base + "/", auth=(u, pw))
+                    if r0.status_code == 401 and r1.status_code == 200:
+                        probe["matched"].append({"username": u, "status": r1.status_code})
+        except Exception as e:
+            probe["error"] = str(e)[:200]
+
+        verified = bool(probe["matched"])
+        findings_out = []
+        if verified:
+            findings_out = [{
+                "title": f"HTTP Basic Auth 弱口令（{probe['matched'][0]['username']}）",
+                "severity": _lab0.severity or "high",
+                "vuln_type": "weak_password",
+            }]
+        verdict = (
+            f"通过：内置探测确认弱口令 {len(probe['matched'])} 组（无凭据 {probe['unauth_status']}，"
+            f"带凭据 200）"
+            if verified
+            else f"未检出：无凭据返回 {probe['unauth_status']}，凭据探测未通过"
+        )
+        try:
+            async with httpx.AsyncClient(timeout=30) as _c:
+                await _c.post(f"{RUNNER_URL}/labs/{lab_name}/down", headers=_headers())
+        except Exception:
+            pass
+        return {
+            "lab": lab_name,
+            "target": f"http://127.0.0.1:{port}",
+            "engine": "builtin",
+            "scan_id": None,
+            "verified": verified,
+            "finding_count": len(findings_out),
+            "findings": findings_out,
+            "verdict": verdict,
+            "probe": probe,
+            "cleanup": "done",
+        }
+
+    lab_engine = req.engine or up.get("expected_engine") or "nuclei"
 
     # 目标格式必须匹配服务协议：Redis 是 TCP，套 http:// 就变成访问一个
     # 「会返回乱码的 HTTP 服务」，nuclei 一条都匹配不到。

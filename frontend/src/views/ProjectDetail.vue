@@ -472,10 +472,21 @@ const runScoreRisks = async () => {
   ElMessage.success(res.message)
 }
 
-const downloadViaFetch = async (url, filename) => {
+const downloadViaFetch = async (url, fallbackName) => {
   try {
     const resp = await fetch(url, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } })
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+
+    // 文件名优先取后端给的 content-disposition，而不是调用方猜一个扩展名。
+    // 报告实际格式由后端决定（docx/pdf/xlsx/html），前端写死 .pdf 会让
+    // 用户拿到一个名叫 .pdf 的 docx，双击打不开。
+    let filename = fallbackName
+    const cd = resp.headers.get('content-disposition') || ''
+    const star = cd.match(/filename\*=utf-8''([^;]+)/i)
+    const plain = cd.match(/filename="?([^";]+)"?/i)
+    if (star) filename = decodeURIComponent(star[1].trim())
+    else if (plain) filename = plain[1].trim()
+
     const blob = await resp.blob()
     const blobUrl = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -490,7 +501,7 @@ const downloadViaFetch = async (url, filename) => {
   }
 }
 const exportFindings = () => { downloadViaFetch(`/api/v1/projects/${pid}/export/findings-csv`, 'findings.csv') }
-const downloadReport = (reportId) => { downloadViaFetch(`/api/v1/projects/${pid}/reports/${reportId}/download`, `report-${reportId}.pdf`) }
+const downloadReport = (reportId) => { downloadViaFetch(`/api/v1/projects/${pid}/reports/${reportId}/download`, `report-${reportId}.docx`) }
 
 const showReportPreview = ref(false)
 const reportPreview = ref(null)
@@ -514,7 +525,21 @@ const generateReport = async () => {
   try {
     const res = await api.post(`/projects/${pid}/reports/generate`, { title: `${project.value.name} - 渗透测试报告` })
     ElMessage.success('报告生成任务已提交')
-    const r = await api.get(`/projects/${pid}/reports`); reports.value = r.items || []
+
+    // 生成是异步任务，提交后立刻拉列表只会拿到「生成中」。之前就停在这里，
+    // 用户不手动刷新会一直看着「生成中...」以为卡死了。这里轮询到落盘为止。
+    const refresh = async () => {
+      const r = await api.get(`/projects/${pid}/reports`)
+      reports.value = r.items || []
+      return reports.value.some((x) => x.generated_at)
+    }
+    if (!(await refresh())) {
+      ElMessage.info('报告生成中，完成后会自动刷新…')
+      for (let i = 0; i < 20; i++) {
+        await new Promise((res) => setTimeout(res, 2000))
+        if (await refresh()) break
+      }
+    }
   } finally { generating.value = false }
 }
 
