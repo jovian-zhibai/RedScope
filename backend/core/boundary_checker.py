@@ -15,6 +15,48 @@ class BoundaryCheckResult:
         self.reason = reason
 
 
+def _extract_host(target: str) -> str:
+    """从目标字符串里取出 host（去掉 scheme、端口、路径、userinfo）。
+
+    授权规则里存的是裸 IP 或裸域名，但扫描接口收到的是完整 URL
+    （http://1.2.3.4:8080）。不归一化就会出现「明明加了 IP 白名单，
+    却报目标不在授权范围内」。
+
+    这里不追求完整 URL 解析（不引 urllib，避免异常分支），只处理这几种：
+        http://1.2.3.4:8080/path  -> 1.2.3.4
+        1.2.3.4:8080              -> 1.2.3.4
+        [::1]:8080                -> ::1
+        example.com/api           -> example.com
+    """
+    s = (target or "").strip()
+    if not s:
+        return ""
+
+    # 去 scheme
+    if "://" in s:
+        s = s.split("://", 1)[1]
+
+    # 去 userinfo
+    if "@" in s:
+        s = s.rsplit("@", 1)[1]
+
+    # 去 path/query/fragment
+    for sep in ("/", "?", "#"):
+        if sep in s:
+            s = s.split(sep, 1)[0]
+
+    # IPv6 字面量 [::1]:8080
+    if s.startswith("["):
+        end = s.find("]")
+        return s[1:end] if end > 0 else s
+
+    # 去端口（只在「一个冒号」时切，IPv6 裸写有多个冒号）
+    if s.count(":") == 1:
+        s = s.split(":", 1)[0]
+
+    return s.lower()
+
+
 class BoundaryChecker:
     def __init__(self, project: Project, rules: list[ScopeRule]):
         self.project = project
@@ -53,13 +95,15 @@ class BoundaryChecker:
         return BoundaryCheckResult(False, f"目标 {target} 不在授权范围内")
 
     def _match_rule(self, target: str, port: int | None, rule: ScopeRule) -> bool:
+        host = _extract_host(target)
+
         if rule.target_type == "ip":
-            return target == rule.target_value
+            return host == rule.target_value
 
         if rule.target_type == "cidr":
             try:
                 network = ipaddress.ip_network(rule.target_value, strict=False)
-                return ipaddress.ip_address(target) in network
+                return ipaddress.ip_address(host) in network
             except ValueError:
                 return False
 
@@ -69,7 +113,7 @@ class BoundaryChecker:
                 try:
                     start = ipaddress.ip_address(parts[0].strip())
                     end = ipaddress.ip_address(parts[1].strip())
-                    addr = ipaddress.ip_address(target)
+                    addr = ipaddress.ip_address(host)
                     return start <= addr <= end
                 except ValueError:
                     return False
@@ -77,7 +121,7 @@ class BoundaryChecker:
         if rule.target_type == "domain":
             # Escape all regex-special chars except the wildcard *
             escaped = re.escape(rule.target_value).replace(r"\*", r"[a-zA-Z0-9._-]*")
-            return bool(re.match(f"^{escaped}$", target, re.IGNORECASE))
+            return bool(re.match(f"^{escaped}$", host, re.IGNORECASE))
 
         if rule.target_type == "url":
             escaped = re.escape(rule.target_value).replace(r"\*", ".*")

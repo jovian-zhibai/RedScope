@@ -196,9 +196,30 @@ def parse_httpx(file_path: str, output_dir: str) -> list[dict]:
                 webserver = item.get("webserver", "")
                 host = item.get("host", url)
 
+                # httpx 的 port 是字符串（"8080"），Asset.port 是 Integer。
+                # 原来没取这个字段，资产入库后端口永远是 None，
+                # 界面上显示 "192.168.31.248:None"，也没法按端口去重
+                # （同一 IP 上的 8080 和 8081 会被当成同一个资产）。
+                raw_port = item.get("port")
+                try:
+                    port_val = int(raw_port) if raw_port not in (None, "") else None
+                except (TypeError, ValueError):
+                    port_val = None
+                if port_val is None:
+                    # 兜底：从 URL 里取
+                    from urllib.parse import urlparse as _up
+                    try:
+                        port_val = _up(url).port
+                    except Exception:
+                        port_val = None
+
+                protocol = item.get("scheme") or "http"
+
                 results.append({
                     "type": "asset",
                     "host": host,
+                    "port": port_val,
+                    "protocol": protocol,
                     "url": url,
                     "status_code": status,
                     "title": f"{url} [{status}] {title}",
@@ -271,11 +292,22 @@ def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
 
 
 def parse_generic(output_dir: str, output_path: str, fmt: str) -> list[dict]:
-    full = Path(output_dir) / Path(output_path).name
-    if not full.exists():
-        return []
-    content = full.read_text(errors="replace")
-    return [{"title": f"Raw output from {output_path}", "detail": content[:4000], "severity": "info"}]
+    """兜底解析：**不产生 finding**。
+
+    这里原来会把整个输出文件塞成一条 info 级「漏洞」——
+    结果是 whatweb / wafw00f / httpx 这类没有专用解析器的引擎，
+    每次扫描都往报告里灌 3-4 条 "Raw output from /output/result.json"。
+    客户拿到报告会以为这些是漏洞。
+
+    这些引擎的价值在「资产指纹」（技术栈、WAF、状态码），
+    应该进 assets 而不是 findings。原始文件留在 scan_output 里可查，
+    不占用报告篇幅。
+
+    真正需要出 finding 的引擎，都在下面有专用解析器；没有的说明
+    我们还不认识它的输出格式 —— 那就不要假装认识了。
+    """
+    logger.debug(f"[generic] 引擎 {fmt} 无专用解析器，原始输出保留在 {output_path}，不入报告")
+    return []
 
 
 def _guess_vuln_type(tags, name: str) -> str:
