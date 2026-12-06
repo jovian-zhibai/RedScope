@@ -25,7 +25,7 @@ for c in db redis backend celery_worker celery_beat scan-runner frontend; do
     if docker ps --format '{{.Names}}' | grep -q "^${name}$"; then
         status=$(docker ps --filter "name=^${name}$" --format '{{.Status}}')
         if echo "$status" | grep -q "unhealthy"; then
-            bad "$c 运行但不健康（$status）"
+            bad "$c 运行但不健康（${status}）"
         else
             ok "$c"
         fi
@@ -51,7 +51,7 @@ sr=$(curl -s -m 5 http://127.0.0.1:9090/health 2>/dev/null)
 if echo "$sr" | grep -q '"docker":"connected"'; then
     ok "scan-runner 已连接 docker"
 else
-    bad "scan-runner 连不上 docker —— 检查 DOCKER_GID（$sr）"
+    bad "scan-runner 连不上 docker —— 检查 DOCKER_GID（${sr}）"
 fi
 
 echo ""
@@ -91,7 +91,7 @@ for img in instrumentisto/nmap:7.95 projectdiscovery/nuclei:v3.3.8 \
     if docker image inspect "$img" >/dev/null 2>&1; then
         ok "$img"
     else
-        warn "$img 未拉取（执行 docker pull $img）"
+        warn "$img 未拉取（执行 docker pull ${img}）"
         missing=$((missing+1))
     fi
 done
@@ -110,9 +110,9 @@ echo "=== 8. 磁盘 ==="
 avail=$(df -h . | tail -1 | awk '{print $4}')
 used_pct=$(df . | tail -1 | awk '{print $5}' | tr -d '%')
 if [ "${used_pct:-0}" -ge 90 ]; then
-    bad "磁盘使用率 ${used_pct}%（可用 $avail），扫描结果会写满"
+    bad "磁盘使用率 ${used_pct}%（可用 ${avail}），扫描结果会写满"
 else
-    ok "磁盘可用 $avail（已用 ${used_pct}%）"
+    ok "磁盘可用 ${avail}（已用 ${used_pct}%）"
 fi
 
 echo ""
@@ -120,11 +120,11 @@ echo "=== 9. 端口绑定 ==="
 # 前端只该绑 127.0.0.1：平台里有凭据和扫描能力，不该对局域网开放
 bind=$(docker ps --filter "name=redscope-frontend-1" --format '{{.Ports}}')
 if echo "$bind" | grep -q "127.0.0.1:3000"; then
-    ok "前端只绑本机（$bind）"
+    ok "前端只绑本机（${bind}）"
 elif echo "$bind" | grep -q "0.0.0.0:3000"; then
-    warn "前端对全网开放（$bind）—— 有凭据和扫描能力，建议改回 127.0.0.1"
+    warn "前端对全网开放（${bind}）—— 有凭据和扫描能力，建议改回 127.0.0.1"
 else
-    warn "前端端口绑定未知（$bind）"
+    warn "前端端口绑定未知（${bind}）"
 fi
 
 echo ""
