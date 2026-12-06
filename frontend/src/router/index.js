@@ -13,6 +13,8 @@ const routes = [
   { path: '/projects/:id/attack-chain', name: 'AttackChain', component: () => import('../views/AttackChain.vue'), meta: { title: '攻击链' } },
   { path: '/projects/:id/testing', name: 'ManualTesting', component: () => import('../views/ManualTesting.vue'), meta: { title: '手工测试' } },
   { path: '/projects/:id/llm-test', name: 'LLMTest', component: () => import('../views/LLMTest.vue'), meta: { title: 'LLM安全测试' } },
+  { path: '/projects/:id/redblue', name: 'ProjectRedBlue', component: () => import('../views/Placeholder.vue'),
+    meta: { title: '红蓝对抗', description: '护网计分板：红队得分、蓝队拦截、事件时间线。后端接口尚未实现。' } },
 
   // 全局视图
   { path: '/assets', name: 'AssetsGlobal', component: () => import('../views/AssetsGlobal.vue'), meta: { title: '资产管理' } },
@@ -39,6 +41,8 @@ const routes = [
   { path: '/plugins', name: 'Plugins', component: () => import('../views/Plugins.vue'), meta: { title: '工具管理' } },
   { path: '/baseline', name: 'Baseline', component: () => import('../views/Baseline.vue'), meta: { title: '基线合规' } },
   { path: '/labs', name: 'Labs', component: () => import('../views/Labs.vue'), meta: { title: '靶场自检' } },
+  { path: '/workflow', name: 'Workflow', component: () => import('../views/Placeholder.vue'),
+    meta: { title: '工单审批', description: '审批流：扫描授权申请、高危操作复核、交付物发布前审核。后端接口尚未实现。' } },
   { path: '/users', redirect: '/settings' },
   { path: '/tenants', redirect: '/settings' },
   { path: '/settings', name: 'Settings', component: () => import('../views/Settings.vue'), meta: { title: '系统管理' } },
