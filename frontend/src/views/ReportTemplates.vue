@@ -58,6 +58,20 @@
         <el-form-item label="公司名">
           <el-input v-model="form.cover_config.company" placeholder="出现在封面，如：XX 安全服务有限公司" />
         </el-form-item>
+        <el-form-item label="Logo">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <img v-if="form.cover_config.logo_path" :src="logoSrc" alt="logo"
+                 style="height: 36px; border: 1px solid var(--rs-border, #2a3a); border-radius: 4px; padding: 2px;" />
+            <el-upload
+              :show-file-list="false"
+              :http-request="uploadLogo"
+              accept=".png,.jpg,.jpeg"
+            >
+              <el-button size="small">{{ form.cover_config.logo_path ? '替换' : '上传' }}</el-button>
+            </el-upload>
+            <span class="rt-hint">png/jpg，200KB 内，出现在封面顶部</span>
+          </div>
+        </el-form-item>
         <el-form-item label="保密声明">
           <el-input v-model="form.cover_config.confidential_text" placeholder="机密文件 - 仅限授权人员查阅" />
         </el-form-item>
@@ -138,7 +152,8 @@ function resetForm(src) {
   form.name = src?.name || ''
   form.description = src?.description || ''
   form.report_type = src?.report_type || 'pentest'
-  form.cover_config = { company: '', confidential_text: '机密文件 - 仅限授权人员查阅', ...(src?.cover_config || {}) }
+  form.cover_config = { company: '', confidential_text: '机密文件 - 仅限授权人员查阅', logo_path: '', ...(src?.cover_config || {}) }
+  logoSrc.value = ''
   form.style_config = { font: '微软雅黑', font_size: 10, primary_color: 'F85149', ...(src?.style_config || {}) }
 
   const existing = src?.sections || []
@@ -217,6 +232,31 @@ async function remove(row) {
     await load()
   } catch (e) {
     if (e !== 'cancel') ElMessage.error(e?.response?.data?.detail || '删除失败')
+  }
+}
+
+// logo 预览：后端返回的是容器内绝对路径，浏览器访问不了，
+// 这里只用来判断"有没有传过"，预览走 <img> 的原始路径不现实，
+// 所以预览直接用本地选择的对象 URL 更靠得住。
+const logoSrc = ref('')
+
+async function uploadLogo(opt) {
+  const file = opt.file
+  if (file.size > 200 * 1024) {
+    ElMessage.error('logo 不能超过 200KB')
+    return
+  }
+  const fd = new FormData()
+  fd.append('file', file)
+  try {
+    const res = await api.post('/report-templates/upload-logo', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    form.cover_config.logo_path = res.logo_path
+    logoSrc.value = URL.createObjectURL(file)
+    ElMessage.success('logo 已上传')
+  } catch (e) {
+    ElMessage.error(e?.response?.data?.detail || '上传失败')
   }
 }
 

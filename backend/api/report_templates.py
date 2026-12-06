@@ -7,7 +7,7 @@
 主色调是什么。生成报告时传 template_id 即可。
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,6 +62,37 @@ async def ensure_builtin_templates(db: AsyncSession) -> None:
             is_builtin=True,
         ))
     await db.commit()
+
+
+@router.post("/upload-logo")
+async def upload_logo(file: UploadFile = File(...), _=Depends(get_current_user)):
+    """上传报告封面用的 logo。
+
+    限制：只认 png/jpg，200KB 以内。logo 会原样嵌进每个客户报告，
+    不做校验等于让任意文件进入交付物。
+    """
+    import uuid
+    from pathlib import Path as _P
+    from backend.config import get_settings
+
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower()
+    if ext not in ("png", "jpg", "jpeg"):
+        raise HTTPException(400, "只支持 png / jpg")
+
+    data = await file.read()
+    if len(data) > 200 * 1024:
+        raise HTTPException(400, "logo 不能超过 200KB")
+
+    # 魔数校验：扩展名可以伪造，文件头不会
+    if not (data[:8] == b"\x89PNG\r\n\x1a\n" or data[:3] == b"\xff\xd8\xff"):
+        raise HTTPException(400, "文件内容不是有效的图片")
+
+    out_dir = _P(get_settings().scan_output_dir) / "logos"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex[:12]}.{ext}"
+    out = out_dir / name
+    out.write_bytes(data)
+    return {"logo_path": str(out), "filename": name, "size": len(data)}
 
 
 @router.get("/catalog")

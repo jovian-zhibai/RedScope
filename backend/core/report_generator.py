@@ -101,10 +101,25 @@ class ReportGenerator:
             output_dir.mkdir(parents=True, exist_ok=True)
             output_path = str(output_dir / f"report_{self.project.id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.docx")
 
+        # 页眉页脚在内容渲染完之后统一设置（首页也带，便于溯源）
+        self._add_header_footer(doc)
+
         doc.save(output_path)
         return output_path
 
     def _add_cover(self, doc: Document):
+        # 客户交付常要求封面带自家 logo。路径来自模板的 cover_config，
+        # 文件不存在就跳过而不是报错 —— 换个环境部署时路径失效不该让报告生成失败。
+        logo_path = self.cover_cfg.get("logo_path") or ""
+        if logo_path:
+            from pathlib import Path as _P
+            if _P(logo_path).exists():
+                try:
+                    doc.add_picture(logo_path, width=Inches(1.4))
+                    doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                except Exception:
+                    pass
+
         doc.add_paragraph("")
         doc.add_paragraph("")
         title = doc.add_heading(level=0)
@@ -131,6 +146,52 @@ class ReportGenerator:
             rgb = RGBColor(0xF8, 0x51, 0x49)
         subtitle.add_run(f"\n\n{confidential}").font.color.rgb = rgb
         doc.add_page_break()
+
+    def _add_header_footer(self, doc: Document):
+        """页眉放公司名与报告名，页脚放保密声明与页码。
+
+        为什么要做：客户把 docx 转发给上级时，单页截图流出后无法判断来源
+        和保密级别，页眉页脚是最低成本的溯源手段。
+        """
+        try:
+            section = doc.sections[0]
+            company = (self.cover_cfg.get("company") or "").strip()
+            confidential = self.cover_cfg.get("confidential_text") or "机密文件 - 仅限授权人员查阅"
+            color_hex = self.style_cfg.get("primary_color") or "F85149"
+            try:
+                rgb = RGBColor.from_string(color_hex)
+            except Exception:
+                rgb = RGBColor(0xF8, 0x51, 0x49)
+
+            # 页眉
+            hp = section.header.paragraphs[0]
+            hp.text = ""
+            left = hp.add_run(company or "RedScope")
+            left.font.size = Pt(9)
+            left.font.color.rgb = rgb
+            right = hp.add_run(f"    |    {self.project.name} 渗透测试报告")
+            right.font.size = Pt(9)
+
+            # 页脚：保密声明 + 页码字段
+            fp = section.footer.paragraphs[0]
+            fp.text = ""
+            fp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            note = fp.add_run(f"{confidential}    第 ")
+            note.font.size = Pt(8)
+            # 页码用 Word 域，翻页时自动更新
+            from docx.oxml import OxmlElement
+            from docx.oxml.ns import qn
+            fld_begin = OxmlElement("w:fldChar"); fld_begin.set(qn("w:fldCharType"), "begin")
+            instr = OxmlElement("w:instrText"); instr.set(qn("xml:space"), "preserve"); instr.text = "PAGE"
+            fld_end = OxmlElement("w:fldChar"); fld_end.set(qn("w:fldCharType"), "end")
+            run = fp.add_run()
+            run.font.size = Pt(8)
+            run._r.append(fld_begin); run._r.append(instr); run._r.append(fld_end)
+            tail = fp.add_run(" 页")
+            tail.font.size = Pt(8)
+        except Exception:
+            # 页眉页脚失败不该让整份报告生不出来
+            pass
 
     def _add_summary(self, doc: Document, title: str | None = None):
         doc.add_heading(title or "一、测试概述", level=1)

@@ -881,7 +881,76 @@ async def ai_repair_roadmap(project_id: int, _=Depends(require_project), db: Asy
 
     client = get_llm_client()
     if not client.api_key:
-        return {"roadmap": "AI 未配置，请设置 LLM_API_KEY", "findings_count": len(findings)}
+        # 降级：没配 LLM 时按严重度和 CVSS 分档生成路线图。
+        # 原来直接返回「AI 未配置」，等于这个功能在未配置的环境里完全不可用，
+        # 但「先修什么、后修什么」本来就是可以用规则算出来的。
+        def _bucket(f: dict) -> str:
+            sev = (f.get("severity") or "").lower()
+            cvss = f.get("cvss") or 0
+            risk = f.get("risk_score") or 0
+            if sev in ("critical", "high") or cvss >= 7.0 or risk >= 70:
+                return "this_week"
+            if sev == "medium" or cvss >= 4.0 or risk >= 40:
+                return "this_month"
+            return "next_quarter"
+
+        buckets = {"this_week": [], "this_month": [], "next_quarter": []}
+        for f in findings_data:
+            buckets[_bucket(f)].append(f)
+
+        label = {
+            "this_week": "本周必修（严重/高危，或 CVSS ≥ 7.0）",
+            "this_month": "本月重点（中危，或 CVSS ≥ 4.0）",
+            "next_quarter": "下季度规划（低危与加固项）",
+        }
+        reason = {
+            "this_week": "这类问题利用门槛低、影响直接，往往能一步拿到权限或数据，拖到下个迭代就是在赌没人来打。",
+            "this_month": "单独利用影响有限，但常与其他问题组合放大，应在本次整改周期内处理。",
+            "next_quarter": "属于纵深防御与加固范畴，可纳入常规迭代，但不宜长期搁置。",
+        }
+
+        parts = []
+        for key in ("this_week", "this_month", "next_quarter"):
+            items = buckets[key]
+            if not items:
+                continue
+            parts.append(f"**{label[key]}**（{len(items)} 项）")
+            parts.append(reason[key])
+            for it in items[:10]:
+                extra = []
+                if it.get("cvss"):
+                    extra.append(f"CVSS {it['cvss']}")
+                if it.get("vuln_type"):
+                    extra.append(it["vuln_type"])
+                suffix = f"（{', '.join(extra)}）" if extra else ""
+                parts.append(f"- {it['title']}{suffix}")
+            if len(items) > 10:
+                parts.append(f"- …另有 {len(items) - 10} 项同类问题")
+            parts.append("")
+
+        week = len(buckets["this_week"])
+        total = len(findings)
+        if total == 0:
+            summary_line = "当前没有待修复项，建议按本次问题类型更新上线前检查清单。"
+        elif week > 0:
+            summary_line = (
+                f"当前有 {total} 项待修复，其中 {week} 项需在本周内处理。"
+                "建议先把本周必修项清零，再按月度节奏推进，避免一次性铺开导致修复质量下降。"
+            )
+        else:
+            summary_line = (
+                f"当前有 {total} 项待修复，均不属紧急级别。"
+                "建议按月推进，同时把已修复项纳入复测，确认整改真的生效。"
+            )
+
+        parts.append("**给决策层的一句话**")
+        parts.append(summary_line)
+
+        return {
+            "roadmap": "\n".join(parts),
+            "findings_count": total,
+            "source": "rule_engine",   # 标明不是 AI 生成的，避免误解
+        }
 
     prompt = """你是安全顾问。根据以下未修复漏洞列表，生成一份「优先修复路线图」。
 
