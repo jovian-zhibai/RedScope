@@ -92,10 +92,33 @@ class ReportGenerator:
                         # 方法没接 title 参数时退回无参调用
                         fn(doc)
         else:
-            # 没模板：保持原有默认顺序（向后兼容，老调用方不受影响）
-            for key in ("cover", "summary", "scope", "coverage", "findings",
-                        "retest", "statistics", "timeline", "remediation"):
-                renderers[key](doc)
+            # 没模板：按固定顺序渲染，并且生成连续编号。
+            # 原来各章节标题是硬编码的「三、漏洞详情」「五、漏洞统计」，
+            # 加了一章之后编号就断了（实测出来是 一二附三五七，缺四和六），
+            # 客户拿到报告第一反应是「是不是少了几页」。
+            DEFAULT_ORDER = [
+                ("cover", "封面"),
+                ("summary", "测试概述"),
+                ("scope", "测试范围"),
+                ("coverage", "测试方法与覆盖范围"),
+                ("findings", "漏洞详情"),
+                ("retest", "复测记录"),
+                ("statistics", "漏洞统计"),
+                ("timeline", "测试时间线"),
+                ("remediation", "修复优先级建议"),
+            ]
+            numerals = "一二三四五六七八九十"
+            seq = 0
+            for key, title in DEFAULT_ORDER:
+                fn = renderers.get(key)
+                if not fn:
+                    continue
+                if key == "cover":
+                    fn(doc)          # 封面不编号
+                else:
+                    heading = f"{numerals[seq]}、{title}" if seq < len(numerals) else title
+                    seq += 1
+                    fn(doc, title=heading)
 
         if not output_path:
             output_dir = Path(self.settings.scan_output_dir) / "reports"
@@ -238,7 +261,7 @@ class ReportGenerator:
         """
         from backend.models.scan_task import ScanTask
 
-        doc.add_heading(title or "附：测试方法与覆盖范围", level=1)
+        doc.add_heading(title or "测试方法与覆盖范围", level=1)
 
         task = self.db.execute(
             select(ScanTask).where(ScanTask.project_id == self.project.id)
@@ -272,8 +295,9 @@ class ReportGenerator:
                 doc.add_paragraph(
                     f"授权期间：{self.project.auth_start_date} 至 {self.project.auth_end_date}"
                 )
-            if self.project.client_name:
-                doc.add_paragraph(f"委托方：{self.project.client_name}")
+        # 委托方独立判断：没上传授权书也该显示谁委托的
+        if self.project.client_name:
+            doc.add_paragraph(f"委托方：{self.project.client_name}")
 
         if engines:
             for e in engines:
@@ -420,9 +444,17 @@ class ReportGenerator:
         """
         done = [f for f in self.findings if f.retest_result]
         if not done:
+            # 不输出空表是对的（硬塞一张空表会误导），但也不能整章消失 ——
+            # 章节编号是按实际渲染的标题递增的，跳过一节会让报告出现
+            # 「四、……六、」缺五的断号，客户以为少了几页。
+            doc.add_heading(title or "整改复核", level=1)
+            doc.add_paragraph(
+                "本次报告未包含整改复核结果：尚未对已修复项做复测。"
+                "复测完成后重新生成报告即可看到本章内容。"
+            )
             return
 
-        doc.add_heading(title or "四、整改复核", level=1)
+        doc.add_heading(title or "整改复核", level=1)
         fixed = [f for f in done if f.retest_result == "fixed"]
         still = [f for f in done if f.retest_result == "still"]
         doc.add_paragraph(
@@ -456,8 +488,10 @@ class ReportGenerator:
 
     def _add_timeline_section(self, doc: Document, title: str | None = None):
         if not self.timeline:
+            doc.add_heading(title or "测试时间线", level=1)
+            doc.add_paragraph("本次测试未记录时间线数据。")
             return
-        doc.add_heading(title or "六、攻击时间线", level=1)
+        doc.add_heading(title or "测试时间线", level=1)
         table = doc.add_table(rows=1, cols=4)
         table.style = 'Table Grid'
         h = table.rows[0].cells
