@@ -99,6 +99,10 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       ENVIRONMENT: ${ENVIRONMENT:-production}
+      # 容器间通信必须绕过代理：daemon 配了 HTTP_PROXY 拉镜像，
+      # 但 docker compose 会把它注入容器，导致请求 scan-runner 走代理 -> 502。
+      NO_PROXY: "localhost,127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,.local,.internal,scan-runner,db,redis"
+      no_proxy: "localhost,127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,.local,.internal,scan-runner,db,redis"
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
       ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
@@ -141,6 +145,8 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
       ENVIRONMENT: ${ENVIRONMENT:-production}
+      NO_PROXY: "localhost,127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,.local,.internal,scan-runner,db,redis"
+      no_proxy: "localhost,127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,.local,.internal,scan-runner,db,redis"
       SCAN_RUNNER_URL: http://scan-runner:9090
       RUNNER_SECRET: ${RUNNER_SECRET:?RUNNER_SECRET must be set}
       ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
