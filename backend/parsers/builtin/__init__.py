@@ -40,6 +40,14 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
 
     p = Path(full_path)
     if not p.exists():
+        # nuclei 只在部分版本/参数组合下把 -jsonl 写进 -o 指定的文件；
+        # 多数情况下 JSONL 直接进 stdout。scan-runner 已经把容器 stdout
+        # 落成 stdout.log，这里兜底读它 —— 否则会「扫到了洞但报 0 条」。
+        fallback = Path(output_dir) / "stdout.log"
+        if fallback.exists() and fallback.stat().st_size > 0:
+            logger.info(f"[{engine_name}] {full_path} 不存在，回退到 stdout.log")
+            return parser(str(fallback), output_dir)
+
         logger.warning(f"[{engine_name}] Output file not found: {full_path}")
         all_files = list(Path(output_dir).rglob("*")) if Path(output_dir).exists() else []
         logger.warning(f"[{engine_name}] Files in output_dir: {[str(f) for f in all_files[:20]]}")
