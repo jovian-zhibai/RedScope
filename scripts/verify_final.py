@@ -39,7 +39,7 @@ def main():
     stamp = int(time.time())
     proj = call("POST", "/projects", {
         "name": f"最终验收 {stamp}", "mode": "range",
-        "scan_intensity": "standard", "max_concurrency": 10,
+        "scan_intensity": "unlimited", "max_concurrency": 200,
         "client_name": "内部验证",
     }, tok)
     pid = proj.get("id")

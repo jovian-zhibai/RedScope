@@ -15,6 +15,8 @@
   - 默认 10 req/s，突发 10 —— 普通业务系统能承受
   - 弱口令/爆破场景由调用方降速（rate=1, burst=1），否则会锁账号
   - 线程安全：celery 多 worker + 内置引擎线程池会并发调
+  - 可整体关闭：靶场、演示、客户明确同意全速的场景设 unlimited，
+    走 enabled=False 直接放行。保护生产是目的，不是给自己人添堵。
 """
 import threading
 import time
@@ -59,9 +61,10 @@ class TokenBucket:
 class ScanThrottle:
     """按目标主机分桶的出站限速器。"""
 
-    def __init__(self, rate: float = 10.0, burst: int = 10):
+    def __init__(self, rate: float = 10.0, burst: int = 10, enabled: bool = True):
         self.rate = float(rate)
         self.burst = int(burst)
+        self.enabled = enabled
         self._buckets: dict[str, TokenBucket] = {}
         self._lock = threading.Lock()
 
@@ -74,9 +77,14 @@ class ScanThrottle:
             return b
 
     def acquire(self, host: str, tokens: int = 1) -> bool:
+        if not self.enabled:
+            return True
         return self.bucket(host).acquire(tokens)
 
-    def configure(self, rate: float | None = None, burst: int | None = None):
+    def configure(self, rate: float | None = None, burst: int | None = None,
+                  enabled: bool | None = None):
+        if enabled is not None:
+            self.enabled = enabled
         if rate:
             self.rate = max(float(rate), 0.1)
         if burst:

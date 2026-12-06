@@ -78,7 +78,7 @@ def _cleanup_orphan_tasks(sender=None, **kwargs):
             await db.execute(
                 update(ScanTask).where(ScanTask.id.in_(rows)).values(
                     status="failed",
-                    error_message="任务中断：worker 重启或崩溃，未完成。请重新提交扫描。",
+                    stopped_reason="任务中断：worker 重启或崩溃，未完成。请重新提交扫描。",
                     finished_at=datetime.utcnow(),
                 )
             )
