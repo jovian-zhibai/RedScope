@@ -18,7 +18,30 @@ wsl -d Ubuntu-22.04 -e bash -c "cd ~/rs && make install"
 
 ---
 
-## 会踩的六个坑
+## 会踩的七个坑
+
+### 0. 架构不对，传什么都白费（最根本）
+
+Mac（arm64）和 Win10（x86_64）**镜像架构不同**。用 `docker save` 从 Mac 导出、
+传到 Windows 加载，只会得到两种结果：
+
+- `docker load` 报 `content digest ... not found`
+- 或者侥幸加载成功，但 `docker run` 报 `exec format error`
+
+**成因**：多架构镜像的 `index.json` 里列着 amd64 / arm64 / attestation 三份
+manifest，但 `docker save` **只导出本机架构的镜像层**，索引里却仍保留全部条目。
+加载方按索引去找 amd64 的层，找不到就报错。
+
+**结论：架构不同的机器之间不要传镜像。** 让目标机器自己拉：
+
+```bash
+docker pull --platform linux/amd64 docker.1ms.run/projectdiscovery/nuclei:v3.3.8
+docker tag  docker.1ms.run/projectdiscovery/nuclei:v3.3.8 projectdiscovery/nuclei:v3.3.8
+```
+
+`docker save` 只在**同架构**机器之间可靠（例如两台 x86 服务器互传）。
+
+---
 
 ### 1. 镜像名对不上（`No such image: rs-xxx`）
 
@@ -123,18 +146,29 @@ Error unpacking image: apply layer error ... content digest not found
 **拉镜像走代理或镜像源**：
 
 ```bash
-# 方式一：镜像源（不需要改 daemon 配置，最简单）
+# 方式一：daemon 级代理（原生 Docker 唯一有效的方式）
+# 注意 ~/.docker/config.json 里的 "proxies" 只影响 docker build，
+# 对 docker pull 无效 —— pull 由 daemon 执行，必须改 daemon 配置。
+WINIP=$(ip route | grep default | awk '{print $3}')   # WSL 里不是 127.0.0.1
+sudo mkdir -p /etc/systemd/system/docker.service.d
+sudo tee /etc/systemd/system/docker.service.d/http-proxy.conf <<EOF
+[Service]
+Environment="HTTP_PROXY=http://$WINIP:7890"
+Environment="HTTPS_PROXY=http://$WINIP:7890"
+Environment="NO_PROXY=localhost,127.0.0.1"
+EOF
+sudo systemctl daemon-reload && sudo systemctl restart docker
+# 之后直接拉官方源，速度取决于代理
+docker pull --platform linux/amd64 projectdiscovery/nuclei:v3.3.8
+
+# 方式二：镜像源（无需 sudo，但国内镜像站对大镜像常限速）
 docker pull docker.1ms.run/projectdiscovery/nuclei:v3.3.8
 docker tag  docker.1ms.run/projectdiscovery/nuclei:v3.3.8 projectdiscovery/nuclei:v3.3.8
-
-# 方式二：daemon 级代理（需要 sudo 改 systemd 配置）
-# /etc/systemd/system/docker.service.d/http-proxy.conf
-#   [Service]
-#   Environment="HTTP_PROXY=http://<windows网关IP>:7890"
-#   Environment="HTTPS_PROXY=http://<windows网关IP>:7890"
-#   Environment="NO_PROXY=localhost,127.0.0.1"
-# 然后 systemctl daemon-reload && systemctl restart docker
 ```
+
+**OrbStack / Docker Desktop 例外**：它们的 `~/.orbstack/config/docker.json`（或
+Docker Desktop 设置）里的 `proxies` 字段**对 pull 有效**，因为 pull 由桌面端的
+虚拟机执行。所以 Mac 上配这个就能用，Linux 原生 Docker 不行。
 
 **WSL2 里代理地址不是 127.0.0.1**：WSL 是独立 VM，要用 Windows 的网关 IP：
 
