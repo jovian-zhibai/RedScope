@@ -16,8 +16,12 @@ plugin:
       description: "扫描目标 (URL/域名/IP)"
     - name: severity
       type: select
-      options: ["critical", "high", "medium", "low", "info", "critical,high", "critical,high,medium"]
-      default: "critical,high,medium"
+      options: ["critical", "high", "medium", "low", "info", "critical,high,medium,low", "critical,high,medium,low,info"]
+      # 默认带 low：.DS_Store / 备份文件 / 目录列表这类信息泄露都是 low，
+      # 但确实是真漏洞。只扫 critical,high,medium 会漏掉它们。
+      # info 仍然默认关闭 —— 那几千个技术栈识别模板会把报告淹掉，
+      # 技术栈识别交给 httpx/whatweb。
+      default: "critical,high,medium,low"
       description: "漏洞等级过滤"
     - name: tags
       type: string
@@ -32,7 +36,14 @@ plugin:
   # 都不会执行 network 模板（Redis/MySQL 这类服务永远 0 命中），只有单独
   # -t /root/nuclei-templates/network 才命中。由编排层按 target 决定
   # template_set（http / network）。
-  command: "nuclei -u {target} -severity {severity} -tags {tags} {extra_args} -jsonl -o /output/result.jsonl -t /root/nuclei-templates/{template_set}"
+  #
+  # -duc（disable update check）：不加的话 nuclei 每次启动都会去拉最新模板，
+  # 实测日志里出现 "Successfully updated nuclei-templates (v10.5.4)"。
+  # 这会带来三个问题：① 每次扫描多等十几秒到几分钟；
+  # ② 客户环境断网时直接卡住；③ 模板版本不可控，同一份报告在不同时间跑出的
+  # 结果不一样（审计场景下这是致命的）。模板更新应该是显式的运维动作，
+  # 不是扫描时的副作用。
+  command: "nuclei -u {target} -severity {severity} -tags {tags} {extra_args} -duc -jsonl -o /output/result.jsonl -t /root/nuclei-templates/{template_set}"
 
   output:
     format: jsonl

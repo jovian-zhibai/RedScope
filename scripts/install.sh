@@ -58,18 +58,71 @@ say "=== 2. 构建镜像 ==="
 build_one() {
     local name="$1" dockerfile="$2"
     echo "  → $name"
-    DOCKER_BUILDKIT=0 docker build --no-cache \
-        -t "rs-${name}:latest" -f "$dockerfile" . || return 1
+    local extra=""
+    # build 阶段不继承 docker daemon 的代理（那只对 pull 生效），
+    # 在有代理的机器上 pip/npm 会卡在证书校验。
+    if [ -n "${HTTP_PROXY:-}" ] || [ -n "${http_proxy:-}" ]; then
+        local p="${HTTP_PROXY:-$http_proxy}"
+        extra="--build-arg HTTP_PROXY=$p --build-arg HTTPS_PROXY=$p"
+    fi
+    DOCKER_BUILDKIT=0 docker build --no-cache $extra \
+        -t "rs-${name}:latest" -f "$dockerfile" . || die "$name 构建失败"
 }
-build_one backend docker/Dockerfile.backend || bad "backend 构建失败"
-build_one celery_worker docker/Dockerfile.backend || bad "celery_worker 构建失败"
-build_one scan-runner docker/Dockerfile.scanner || bad "scan-runner 构建失败"
-build_one frontend docker/Dockerfile.frontend || bad "frontend 构建失败"
+build_one backend docker/Dockerfile.backend
+build_one celery_worker docker/Dockerfile.backend
+build_one scan-runner docker/Dockerfile.scanner
+build_one frontend docker/Dockerfile.frontend
 ok "镜像构建完成"
 
 say "=== 3. 启动服务 ==="
+# docker.sock 的 GID 因发行版而异（Ubuntu 系 1001、Debian 系 999、CentOS 系 998）。
+# compose 里写死一个值，换台机器 scan-runner 就连不上 daemon ——
+# 但 /health 依然返回 200，扫描时却全挂，极难排查。
+DOCKER_GID=$(stat -c '%g' /var/run/docker.sock 2>/dev/null || stat -f '%g' /var/run/docker.sock 2>/dev/null || echo "")
+if [ -n "$DOCKER_GID" ]; then
+    if grep -q "DOCKER_GID" .env 2>/dev/null; then
+        sed -i.bak "s/^DOCKER_GID=.*/DOCKER_GID=$DOCKER_GID/" .env && rm -f .env.bak
+    else
+        echo "DOCKER_GID=$DOCKER_GID" >> .env
+    fi
+    # compose 里 group_add 读这个变量
+    python3 - "$DOCKER_GID" <<'PYEOF'
+import re, sys, pathlib
+gid = sys.argv[1]
+p = pathlib.Path("docker-compose.yml")
+t = p.read_text(encoding="utf-8")
+if 'group_add' in t and 'DOCKER_GID' not in t:
+    t = re.sub(r'group_add:\s*\n\s*- "[^"]*"', 'group_add:\n      - "${DOCKER_GID:-0}"', t)
+    t = re.sub(r'group_add:\s*\n\s*- \S+', 'group_add:\n      - "${DOCKER_GID:-0}"', t)
+    p.write_text(t, encoding="utf-8")
+PYEOF
+    ok "docker.sock GID = $DOCKER_GID 已写入 .env"
+fi
+
 docker compose up -d
 ok "容器已启动"
+
+say "=== 3.5 准备 nuclei 模板 ==="
+# 模板是扫描能力的根。空模板 = 每次都扫出 0 漏洞，而且不报错。
+# 这里做三件事：确认卷存在、检查里面有没有模板、空了就从镜像里导一份。
+TPL_VOL="${COMPOSE_PROJECT_NAME:-$(basename "$ROOT")}_nuclei_templates"
+if ! docker volume inspect "$TPL_VOL" >/dev/null 2>&1; then
+    docker volume create "$TPL_VOL" >/dev/null
+fi
+TPL_COUNT=$(docker run --rm -v "$TPL_VOL":/t alpine sh -c "find /t -name '*.yaml' 2>/dev/null | wc -l" 2>/dev/null || echo 0)
+if [ "${TPL_COUNT:-0}" -lt 100 ]; then
+    printf '%s  ! 模板卷里只有 %s 个模板，尝试从 nuclei 镜像导入...%s\n' "$YELLOW" "${TPL_COUNT:-0}" "$NC"
+    docker run --rm -v "$TPL_VOL":/t projectdiscovery/nuclei:v3.3.8 \
+        sh -c "cp -r /root/nuclei-templates/. /t/ 2>/dev/null || true" >/dev/null 2>&1 || true
+    TPL_COUNT=$(docker run --rm -v "$TPL_VOL":/t alpine sh -c "find /t -name '*.yaml' 2>/dev/null | wc -l" 2>/dev/null || echo 0)
+    if [ "${TPL_COUNT:-0}" -lt 100 ]; then
+        printf '%s  ! 导入后仍只有 %s 个模板，nuclei 将无法检出漏洞。请手动导入。%s\n' "$RED" "${TPL_COUNT:-0}" "$NC"
+    else
+        ok "已导入 $TPL_COUNT 个模板"
+    fi
+else
+    ok "模板卷已有 $TPL_COUNT 个模板"
+fi
 
 say "=== 4. 等待就绪 ==="
 for i in $(seq 1 60); do

@@ -68,10 +68,11 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - scan_output:/app/output
-    # docker.sock 是 root:root 660，容器里 scanner(999) 不在该组，
-    # 不加这一行 scan-runner 永远连不上 daemon —— 扫描功能等于死着，但 /health 仍返回 200。
+    # docker.sock 的 GID 因发行版而异（Ubuntu 1001 / Debian 999 / CentOS 998），
+    # 写死一个值换台机器就连不上 daemon —— 但 /health 仍返回 200，扫描静默全挂。
+    # install.sh 会探测真实 GID 写进 .env 的 DOCKER_GID。
     group_add:
-      - "0"
+      - "${DOCKER_GID:-0}"
     ports:
       - "127.0.0.1:9090:9090"
     healthcheck:
