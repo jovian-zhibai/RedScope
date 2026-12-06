@@ -173,6 +173,28 @@ services:
         max-size: "100m"
         max-file: "5"
 
+  celery_beat:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.backend
+    command: celery -A backend.tasks.celery_app beat -l info
+    environment:
+      DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY must be set}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      NO_PROXY: "localhost,127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,.local,.internal,scan-runner,db,redis"
+      no_proxy: "localhost,127.0.0.1,::1,172.16.0.0/12,192.168.0.0/16,10.0.0.0/8,.local,.internal,scan-runner,db,redis"
+    volumes:
+      - scan_output:/app/output
+      - ./data:/app/data
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   frontend:
     build:
       context: .

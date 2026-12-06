@@ -162,11 +162,19 @@ pull-templates:
 # 注意排除 macOS 的 AppleDouble 文件（._*）：它们会被插件加载器当成
 # YAML 去解析，报 'utf-8' codec can't decode byte 0xa3。
 bundle:
+	@ARCH=$$(uname -m); \
+	if [ "$$ARCH" != "x86_64" ]; then \
+		echo "⚠️  当前架构是 $$ARCH，导出的镜像只能在同一架构上 load。"; \
+		echo "    客户如果是 x86_64，请在 x86 机器上跑 make bundle，"; \
+		echo "    或者只带源码过去用 make pull-engines 现场拉。"; \
+		echo ""; \
+	fi
 	@rm -rf dist/bundle && mkdir -p dist/bundle/images
 	@echo "打包源码（排除 ._* 和 .DS_Store）"
 	@tar --exclude='.git' --exclude='node_modules' --exclude='frontend/dist' \
 	     --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
 	     --exclude='._*' --exclude='data/output' --exclude='output' \
+	     --exclude='dist' \
 	     -czf dist/bundle/redscope-src.tar.gz .
 	@echo "导出引擎镜像（amd64）"
 	@for spec in projectdiscovery/nuclei:v3.3.8 instrumentisto/nmap:latest \
