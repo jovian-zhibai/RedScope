@@ -37,11 +37,8 @@ export const NAV_GROUPS = [
       { to: '/v2/plugins', label: '工具引擎', icon: 'SetUp', desc: '引擎开关与可用性' },
       { to: '/v2/labs', label: '靶场自检', icon: 'Aim', desc: '起靶场验证引擎真的能打' },
       { to: '/v2/report-templates', label: '报告模板', icon: 'Files', desc: '章节、封面、署名' },
-    ],
-  },
-  {
-    title: '系统',
-    items: [
+      // 「系统」原来是单独一组，但组里只有它一个 —— 一级分组头只服务一个条目，
+      // 多一层却没有多一个信息。等真有第二个系统级页面（账号、许可证）再拆出去。
       { to: '/v2/settings', label: '系统设置', icon: 'Setting', desc: '用户、通知、LLM 配置' },
     ],
   },
