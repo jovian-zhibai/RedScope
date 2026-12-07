@@ -67,8 +67,8 @@
         <template #default="{ row }">
           <div class="rs-btn-row">
             <el-button size="small" text @click.stop="openDetail(row)">详情</el-button>
-            <el-button size="small" text @click.stop="openEdit(row)">编辑</el-button>
-            <el-button size="small" text type="danger" @click.stop="removeKnowledge(row)">删除</el-button>
+            <el-button v-if="canEdit" size="small" text @click.stop="openEdit(row)">编辑</el-button>
+            <el-button v-if="canEdit" size="small" text type="danger" @click.stop="removeKnowledge(row)">删除</el-button>
           </div>
         </template>
       </el-table-column>
@@ -80,9 +80,18 @@
 
     <!-- Add Vuln Dialog -->
     <el-dialog v-model="showAdd" :title="editingId ? '编辑漏洞情报' : '手动添加漏洞情报'" width="560px">
+      <div v-if="editingSource && editingSource !== 'manual'" class="rs-banner rs-banner--info rs-mb-12">
+        <span class="rs-banner__label">来自 {{ sourceMeta(editingSource).label }}</span>
+        <span class="rs-banner__text">
+          编号、等级、CVSS 以外都是本地字段。同步源不提供修复建议和中文描述，
+          这里主要是给团队补这两样 —— 补完，被动匹配生成的漏洞会直接带上。
+        </span>
+      </div>
       <el-form :model="addForm" label-width="100px">
         <el-form-item label="漏洞名称" required><el-input v-model="addForm.title" /></el-form-item>
-        <el-form-item label="CVE ID"><el-input v-model="addForm.cve_id" placeholder="CVE-2025-XXXX" /></el-form-item>
+        <el-form-item label="CVE ID">
+          <el-input v-model="addForm.cve_id" placeholder="CVE-2025-XXXX" :disabled="editingSource === 'nvd'" />
+        </el-form-item>
         <el-form-item label="CNVD ID"><el-input v-model="addForm.cnvd_id" placeholder="CNVD-2025-XXXX" /></el-form-item>
         <el-form-item label="严重程度">
           <el-select v-model="addForm.severity">
@@ -133,7 +142,7 @@
         </div>
         <h3 class="rs-section__title rs-mb-8">描述</h3>
         <pre class="rs-code">{{ detailItem.description || '这条情报没有描述' }}</pre>
-        <el-button size="small" class="rs-mt-12" @click="openEdit(detailItem)">编辑这条情报</el-button>
+        <el-button v-if="canEdit" size="small" class="rs-mt-12" @click="openEdit(detailItem)">编辑这条情报</el-button>
         <template v-if="detailItem.solution">
           <h3 class="rs-section__title rs-mt-12 rs-mb-8">修复建议</h3>
           <pre class="rs-code">{{ detailItem.solution }}</pre>
@@ -142,6 +151,20 @@
           这条情报没有修复建议。被动匹配生成漏洞时会复制这里的建议，空着的话漏洞和报告里也会空着
           —— NVD 本身只提供描述与 CVSS，建议按漏洞类型自行补写。
         </p>
+        <template v-if="(detailItem.references || []).length">
+          <h3 class="rs-section__title rs-mt-12 rs-mb-8">参考链接（{{ detailItem.references.length }}）</h3>
+          <ul class="ks-refs">
+            <li v-for="(u, i) in detailItem.references.slice(0, 8)" :key="i">
+              <a :href="u" target="_blank" rel="noopener noreferrer" class="rs-link">{{ u }}</a>
+            </li>
+          </ul>
+        </template>
+        <template v-if="(detailItem.tags || []).length">
+          <h3 class="rs-section__title rs-mt-12 rs-mb-8">标签</h3>
+          <div class="ks-tags">
+            <el-tag v-for="tg in detailItem.tags" :key="tg" size="small" type="info">{{ tg }}</el-tag>
+          </div>
+        </template>
         <template v-if="(detailItem.pocs || []).length">
           <h3 class="rs-section__title rs-mt-12 rs-mb-8">PoC（{{ detailItem.pocs.length }}）</h3>
           <ul class="ks-pocs">
@@ -171,6 +194,18 @@ const showAdd = ref(false)
 const showDetail = ref(false)
 const detailItem = ref(null)
 const sourceFilter = ref('')
+
+// 角色从 token 里读（和顶栏头像取用户名是同一套做法）。
+// 后端只允许 admin/leader 改情报，界面上就不该给其他人看到编辑按钮 ——
+// 点了必然 403，那是设计问题不是权限问题。
+const role = computed(() => {
+  try {
+    const token = localStorage.getItem('token')
+    if (!token) return ''
+    return JSON.parse(atob(token.split('.')[1])).role || ''
+  } catch { return '' }
+})
+const canEdit = computed(() => ['admin', 'leader'].includes(role.value))
 const totalCount = ref(0)
 
 const weaponLabel = { disclosed: '已披露', poc_available: '有 PoC', exp_available: '有 EXP', in_the_wild: '在野利用', mass_exploitation: '大规模利用' }
@@ -244,9 +279,11 @@ const search = async () => {
 }
 
 const editingId = ref(null)
+const editingSource = ref('')
 
 const openEdit = (row) => {
   editingId.value = row.id
+  editingSource.value = row.source || 'manual'
   addForm.value = {
     title: row.title || '',
     cve_id: row.cve_id || '',
@@ -310,6 +347,8 @@ const fetchCNVD = async () => {
     const res = await api.post('/knowledge/fetch-cnvd')
     // CNVD 没有公开接口，后端会明确说这次导入的是什么
     ElMessage.warning(res.message || 'CNVD 样例已导入')
+    // 导完直接切到 CNVD 来源：不然列表里全是 NVD 的行，用户会以为没导进来
+    sourceFilter.value = 'cnvd'
     await search()
     await search()
   } catch (e) { ElMessage.error('CNVD 抓取失败') }
@@ -323,6 +362,18 @@ onMounted(search)
 <style scoped>
 .kd { display: flex; flex-direction: column; }
 .ks-id { font-size: var(--rs-fs-meta); }
+
+.ks-refs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-4);
+  margin: 0;
+  padding-left: var(--rs-space-20);
+  font-size: var(--rs-fs-meta);
+  word-break: break-all;
+}
+
+.ks-tags { display: flex; flex-wrap: wrap; gap: var(--rs-space-4); }
 
 .ks-pocs {
   display: flex;

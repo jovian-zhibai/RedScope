@@ -46,7 +46,10 @@ async def search_knowledge(
         query = query.where(VulnKnowledge.affected_vendor.ilike(f"%{esc_vd}%"))
     if severity:
         query = query.where(VulnKnowledge.severity == severity)
-    if source == "manual":
+    if source == "cnvd":
+        # CNVD 里既有真实条目也有内置样例，界面上是一个来源选项
+        query = query.where(VulnKnowledge.source.in_(["cnvd", "cnvd_import", "cnvd_sample"]))
+    elif source == "manual":
         # 手动录入的条目 source 是空的，用 manual 这个别名筛出来
         query = query.where(VulnKnowledge.source.is_(None))
     elif source:
@@ -176,7 +179,7 @@ async def update_knowledge(knowledge_id: int, req: KnowledgeCreate, request: Req
 
 
 @router.delete("/{knowledge_id}")
-async def delete_knowledge(knowledge_id: int, request: Request, db: AsyncSession = Depends(get_db)):
+async def delete_knowledge(knowledge_id: int, request: Request, force: bool = False, db: AsyncSession = Depends(get_db)):
     """删除知识条目。
 
     之前只有增和查，没有删 —— 情报录入错了只能一直挂着，
@@ -188,9 +191,29 @@ async def delete_knowledge(knowledge_id: int, request: Request, db: AsyncSession
     item = await db.get(VulnKnowledge, knowledge_id)
     if not item:
         raise HTTPException(404, "知识条目不存在")
+
+    # 已经被被动匹配引用过的情报不能直接删：findings.vuln_knowledge_id 有外键，
+    # 之前直接 delete 会抛 IntegrityError（界面上就是 500）。
+    from backend.models.finding import Finding
+    refs = await db.scalar(
+        select(func.count()).where(Finding.vuln_knowledge_id == knowledge_id)
+    ) or 0
+    if refs and not force:
+        raise HTTPException(
+            409,
+            f"这条情报已被 {refs} 条漏洞引用（被动匹配生成）。"
+            "先处理那些漏洞，或带 force=true 只解除关联再删除。",
+        )
+    if refs and force:
+        await db.execute(
+            Finding.__table__.update()
+            .where(Finding.vuln_knowledge_id == knowledge_id)
+            .values(vuln_knowledge_id=None)
+        )
+
     await db.delete(item)
     await db.commit()
-    return {"status": "deleted", "id": knowledge_id}
+    return {"status": "deleted", "id": knowledge_id, "unlinked_findings": refs}
 
 
 @router.post("/fetch-nvd")
