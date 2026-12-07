@@ -106,7 +106,8 @@ python3 scripts/check_api_coverage.py --markdown docs/api-page-matrix.md
 | 构建 | `cd frontend && npm run build` | 通过，无 warning |
 | 单元测试 | `cd frontend && npm test` | **20 passed**（上一轮 7） |
 | 接口覆盖 | `python3 scripts/check_api_coverage.py --strict` | 178 条，缺口 **0** |
-| 静态内联样式 | `grep -oE '(^\|[^:])style="' -r frontend/src/views frontend/src/components frontend/src/layouts \| wc -l` | **392 → 35** |
+| 静态内联样式 | `grep -oE '(^\|[^:])style="' -r frontend/src/views frontend/src/components frontend/src/layouts \| wc -l` | **392 → 0** |
+| 动态 `:style` | 同上，`:style` | 6 处，全部是数据驱动（进度宽度 / 分布条占比 / 图表高度与配色），不是写死的值 |
 | 未定义 CSS 变量 | 见下（脚本比对 `--rs-*`） | **5 → 0** |
 | `rs-*` 类未定义 | 见下（比对编译后 CSS） | **25 处用法 / 8 个类名 → 0** |
 | 导航 ↔ 路由一致 | `Router.test.js` 里新增断言 | 20 个导航入口全部命中真实路由 |
@@ -150,15 +151,23 @@ python3 scripts/check_api_coverage.py --markdown docs/api-page-matrix.md
 
 ---
 
+## 补充批次：把上一轮「没做到」的四件事做掉
+
+| 项 | 结果 |
+|---|---|
+| 剩余 35 处静态内联样式 | **清零**。间距/宽度/条件着色全部收进 `_panel.scss` 的工具类（`rs-mt-*` / `rs-w-*` / `rs-text-danger` / `rs-strong`），单向数据性质的 `:style` 保留 6 处 |
+| 页面切换动效 | 加上。`router-view` 用 `transition name="page" mode="out-in"`，退场 100ms + 进场 180ms ≈ 280ms；只动 opacity 与 transform；`prefers-reduced-motion` 下归零。为满足「单根节点」要求，`Knowledge`、`ProjectDetail` 各补了一个根容器 |
+| 1680px 以上宽屏 | 工具页左栏 380–440px 封顶、AI 侧栏 400px、项目详情左导 208px —— 多出来的宽度给表和结果区 |
+| 未使用的 `vue-echarts` | 从 `package.json` 与 lock 中删除（`echarts` 本身保留，拓扑用 `echarts/core` 按需引入） |
+
 ## 仍然没做到的（诚实说）
 
-1. **还剩 35 处静态内联样式**，集中在 `ProjectDetail`（抽屉里的分段间距）、
-   `ReportTemplates`、`Plugins`、`ImportToProject` 等。它们不影响一致性判断，
-   但确实还破坏「页面上不写死 px」这条规则。
-2. **没有逐页在浏览器里点过。** 这一轮验证的是构建、20 个单元测试、
+1. **没有逐页在浏览器里点过。** 这一轮验证的是构建、20 个单元测试、
    178 条接口的方法级覆盖、以及静态检查。观感和真实交互仍需要人工过一遍。
-3. **页面切换动效仍未做**（上一轮就没做）。`router-view` 过渡要改外壳，
-   风险大于收益。
-4. **1680px 以上宽屏没单独调。** 两栏工具页在超宽屏上左侧会显得空。
-5. **`echarts` 与 `vue-echarts` 仍是全量依赖声明**，现在只用到 `graph` + `tooltip` + `legend`，
-   `vue-echarts` 实际没有被 import，可以从 `package.json` 里删掉（本轮没删，怕影响别人本地构建）。
+2. **页面切换动效没有真的看过。** jsdom 里测不到过渡；只能确认构建通过、
+   `mode="out-in"` 不会让两页同时占文档流。切换时的高度抖动、慢页面下的观感
+   需要人眼确认。
+3. **1680px 以上只调了三个地方的列宽**，没有做完整的宽屏信息布局（比如把
+   项目详情的概览卡换成更宽的多列）。超宽屏是否「好看」仍待判断。
+4. **`echarts` 仍是全量依赖声明**：代码只用到 `graph` / `tooltip` / `legend`，
+   但 `package.json` 里没有锁到子包，装的是完整包（打包时已 tree-shake，运行时体积没问题）。
