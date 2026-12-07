@@ -72,16 +72,18 @@ async def _ensure_default_admin():
         print(f"[RedScope] 已创建管理员 admin，初始密码: {password}", flush=True)
         print("[RedScope] 登录后请立即修改密码", flush=True)
 
-        # 初始密码文件只「创建」，不「覆盖」。
+        # 初始密码文件：新建管理员时就要写（否则新部署拿不到密码）。
         #
-        # 之前是无条件覆盖：跑测试套件时 init_db() 连到另一个库（redscope_test），
-        # 也会把同一个 /app/data/init-password 重写成测试库的随机密码 ——
-        # 生产库的管理员没变，但照着文件登录直接 401（本轮实测踩到）。
-        # 现在文件存在就保留；要强制重写用 INIT_PASSWORD_FILE 指到别处。
+        # 唯一要防的是「初始化的是别的库」：跑测试时 init_db() 会连 redscope_test，
+        # 却把同一个 /app/data/init-password 覆盖成测试库的随机密码 ——
+        # 主库管理员没变，照着文件登录直接 401。用库名后缀 _test 识别，
+        # 或用 INIT_PASSWORD_FILE 显式指到别处。
         password_file = os.environ.get("INIT_PASSWORD_FILE") or "/app/data/init-password"
+        current_db_name = str(getattr(settings, "database_url", "") or "").rsplit("/", 1)[-1].split("?")[0]
+        is_test_db = current_db_name.endswith("_test")
         wrote_file = False
-        if os.path.exists(password_file) and not os.environ.get("INIT_PASSWORD_FILE"):
-            print(f"[RedScope] {password_file} 已存在，保留原文件（不覆盖）", flush=True)
+        if is_test_db and not os.environ.get("INIT_PASSWORD_FILE"):
+            print(f"[RedScope] 当前库是测试库（{current_db_name}），不写初始密码文件", flush=True)
         else:
             try:
                 os.makedirs(os.path.dirname(password_file), exist_ok=True)
