@@ -5,7 +5,7 @@
       <el-input v-model="searchText" placeholder="搜索主机/IP..." size="small" style="width: 240px;" @input="onSearch" />
     </div>
 
-    <el-table :data="assets" style="width: 100%;" @row-click="goToAsset">
+    <el-table v-if="assets.length" :data="assets" style="width: 100%;" @row-click="goToAsset">
       <el-table-column prop="project_name" label="项目" width="140" />
       <el-table-column prop="host" label="主机" min-width="180" />
       <el-table-column prop="port" label="端口" width="80" />
@@ -21,8 +21,11 @@
       <el-table-column prop="is_alive" label="存活" width="70">
         <template #default="{ row }">{{ row.is_alive ? '🟢' : '🔴' }}</template>
       </el-table-column>
+      <template #empty>
+        <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无资产</div>
+      </template>
     </el-table>
-    <el-empty description="暂无资产">
+    <el-empty v-if="!assets.length" description="暂无资产">
       <template #description>
         <p style="margin-bottom: 8px;">暂无资产</p>
         <p style="font-size: 12px; opacity: 0.65;">

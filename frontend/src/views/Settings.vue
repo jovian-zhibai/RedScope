@@ -129,8 +129,10 @@
             <el-table-column prop="created_at" label="时间" width="160">
               <template #default="{ row }">{{ row.created_at?.replace('T', ' ').slice(0, 19) }}</template>
             </el-table-column>
+            <template #empty>
+              <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无日志</div>
+            </template>
           </el-table>
-          <el-empty v-if="!auditLogs.length" description="暂无日志" />
         </div>
       </el-tab-pane>
 

@@ -147,8 +147,10 @@
               <el-tag v-if="!row.has_file && row.generated_at" size="small" type="info" key="nofile">文件不可用</el-tag>
             </template>
           </el-table-column>
+          <template #empty>
+            <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无报告</div>
+          </template>
         </el-table>
-        <el-empty v-if="!reports.length" description="暂无报告" />
 
         <!-- Report Preview Dialog -->
         <el-dialog v-model="showReportPreview" title="报告预览" width="800px" top="5vh">
@@ -209,8 +211,10 @@
           <el-table-column prop="summary" label="摘要" min-width="250">
             <template #default="{ row }"><span style="font-size: 12px; color: var(--rs-text-secondary);">{{ row.summary?.slice(0, 100) }}</span></template>
           </el-table-column>
+          <template #empty>
+            <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无工作记录</div>
+          </template>
         </el-table>
-        <el-empty v-if="!sessions.length" description="暂无工作记录" />
 
         <!-- Screenshot upload -->
         <div v-if="activeSessionId" style="margin-top: 16px;">
@@ -257,8 +261,10 @@
             <el-table-column prop="recorded_at" label="时间" width="140">
               <template #default="{ row }">{{ row.recorded_at?.replace('T', ' ').slice(0, 16) }}</template>
             </el-table-column>
+            <template #empty>
+              <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无录制</div>
+            </template>
           </el-table>
-          <el-empty v-if="!recordings.length" description="暂无录制" :image-size="40" />
         </div>
 
         <!-- Save Recording Dialog -->

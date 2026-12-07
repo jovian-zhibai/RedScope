@@ -5,7 +5,7 @@
       <el-button size="small" @click="load" :loading="loading">刷新</el-button>
     </div>
 
-    <el-table :data="tasks" style="width: 100%;" @row-click="goToScan">
+    <el-table v-if="tasks.length" :data="tasks" style="width: 100%;" @row-click="goToScan">
       <el-table-column prop="project_name" label="项目" width="160" />
       <el-table-column prop="task_name" label="任务" min-width="200" />
       <el-table-column prop="scan_strategy" label="策略" width="80">
@@ -39,6 +39,9 @@
       <el-table-column prop="created_at" label="创建时间" width="120">
         <template #default="{ row }">{{ row.created_at?.split('T')[0] }}</template>
       </el-table-column>
+      <template #empty>
+        <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">还没有扫描任务</div>
+      </template>
     </el-table>
     <el-empty v-if="!tasks.length && !loading" description="还没有扫描任务">
       <template #description>

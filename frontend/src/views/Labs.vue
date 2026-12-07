@@ -57,7 +57,12 @@
             size="small"
             :loading="busy === lab.name + ':verify'"
             @click="verify(lab.name)"
-          >自检</el-button>
+          >{{ busy === lab.name + ':verify' ? '自检中' : '自检' }}</el-button>
+        </div>
+        <!-- 自检是长操作（起靶场 + 真扫一轮，2-5 分钟）。
+             之前只有按钮转圈，用户不知道在干什么，也不知道要等多久。 -->
+        <div v-if="busy === lab.name + ':verify'" class="lab-hint">
+          正在启动靶场并真扫一轮，约 2-5 分钟，请勿关闭页面
         </div>
 
         <!-- 自检结果 -->
@@ -198,4 +203,14 @@ onMounted(load)
 .f-sev { font-size: 10px; padding: 0 4px; border-radius: 2px; margin-right: 4px; }
 
 .lab-empty { padding: 28px; text-align: center; color: var(--rs-text-secondary, #8b8d98); font-size: 13px; }
+
+.lab-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--rs-text-secondary, #8b8d98);
+  padding: 6px 8px;
+  background: rgba(255, 193, 7, 0.08);
+  border-left: 2px solid rgba(255, 193, 7, 0.6);
+  border-radius: 2px;
+}
 </style>

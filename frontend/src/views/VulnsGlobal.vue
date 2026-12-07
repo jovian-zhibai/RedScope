@@ -38,8 +38,16 @@
       <el-table-column prop="created_at" label="发现时间" width="120">
         <template #default="{ row }">{{ row.created_at?.split('T')[0] }}</template>
       </el-table-column>
+      <!-- 空状态用 el-table 自己的 #empty 插槽。
+           原来在表格后面又放了一个 el-empty，空数据时「暂无数据」（表格内置）
+           和「暂无漏洞」（外面这个）同时出现，看起来像两个错误。 -->
+      <template #empty>
+        <div class="empty-state">
+          <div class="empty-title">还没有漏洞记录</div>
+          <div class="empty-desc">跑一次扫描，或者在项目里手动录入测试结果</div>
+        </div>
+      </template>
     </el-table>
-    <el-empty v-if="!findings.length && !loading" description="暂无漏洞" />
   </div>
 </template>
 <script setup>
@@ -73,3 +81,9 @@ const goToFinding = (row) => { router.push(p(`/projects/${row.project_id}/findin
 
 onMounted(load)
 </script>
+
+<style scoped>
+.empty-state { padding: 32px 0; text-align: center; }
+.empty-title { font-size: 14px; color: var(--el-text-color-secondary, #909399); }
+.empty-desc { font-size: 12px; color: var(--el-text-color-placeholder, #a8abb2); margin-top: 6px; }
+</style>
