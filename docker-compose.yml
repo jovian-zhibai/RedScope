@@ -120,6 +120,12 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.backend
+    # 加载 .env。原来只写了 environment 里列举的那几项，
+    # .env 里的 NOTIFY_* （飞书应用/告警群）、超时、代理等配置
+    # 全都没进容器 —— 通知功能从部署起就是死的，日志里也不报错。
+    # environment 里的同名项优先级更高，不会覆盖关键配置。
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -167,6 +173,10 @@ services:
       context: .
       dockerfile: docker/Dockerfile.backend
     command: celery -A backend.tasks.celery_app worker -l info -c 4
+    # 同样加载 .env：授权到期/资产变化/扫描完成的通知都在 worker 里发，
+    # 不注入的话通知渠道配置是空的，算出了告警也发不出去。
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
@@ -209,6 +219,10 @@ services:
     # 默认的 'celerybeat-schedule' 会 Permission denied 然后无限重启，
     # 连带把 compose 卡住 —— backend/frontend 停在 Created 起不来。
     command: celery -A backend.tasks.celery_app beat -l info --schedule=/app/output/celerybeat-schedule
+    # 同样加载 .env：授权到期/资产变化/扫描完成的通知都在 worker 里发，
+    # 不注入的话通知渠道配置是空的，算出了告警也发不出去。
+    env_file:
+      - .env
     environment:
       DATABASE_URL: postgresql+asyncpg://redscope:${DB_PASSWORD}@db:5432/redscope
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0

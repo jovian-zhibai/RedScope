@@ -73,6 +73,32 @@ async def list_projects(status: str | None = None, request: Request = None, db: 
 @router.post("")
 async def create_project(req: ProjectCreate, request: Request, db: AsyncSession = Depends(get_db)):
     from datetime import date
+
+    # 实战模式必须有授权期和客户名。
+    #
+    # 这不是形式主义：报告里「授权依据 / 授权期间」直接读这两个字段，
+    # 空着交付给客户，客户拿着报告也没法证明「这次测试是被允许的」。
+    # 扫描本身更要紧 —— 没有授权期就去打客户系统，出事时说不清。
+    # 靶场 / 研究模式不强制（自己搭的环境、公开靶场，不需要授权书）。
+    if req.mode == "combat":
+        missing = []
+        if not (req.client_name or "").strip():
+            missing.append("客户名称")
+        if not req.auth_start_date:
+            missing.append("授权开始日期")
+        if not req.auth_end_date:
+            missing.append("授权截止日期")
+        if missing:
+            raise HTTPException(
+                400,
+                f"实战模式必须填写：{'、'.join(missing)}。"
+                "这三个字段会写进报告的授权依据，也是出事时的凭证。"
+                "如果是自建靶场或研究，请把项目模式改成「靶场」或「研究」。",
+            )
+        if req.auth_start_date and req.auth_end_date \
+                and req.auth_end_date < req.auth_start_date:
+            raise HTTPException(400, "授权截止日期不能早于开始日期")
+
     project = Project(
         name=req.name,
         description=req.description,

@@ -77,14 +77,30 @@ async def _check():
         return {"checked": len(rows), "alerts": 0}
 
     # 发通知
+    #
+    # 注意：feishu_app（自建应用直发）**不需要 webhook**，它用
+    # NOTIFY_FEISHU_APP_ID / SECRET / CHAT_ID 换 token 再发。
+    # 原来写成 `if webhook:` 才发 —— 配了 feishu_app 但没配 webhook 时，
+    # 检查算出了告警却一条都不发，日志里只有上面的 warning 行。
+    # 判断条件要按 channel 来，不是按 webhook 是否有值。
     try:
-        from backend.core.notify import notify_auth_expiring
         import os
+        from backend.core.notify import notify_auth_expiring
         webhook = os.environ.get("NOTIFY_WEBHOOK_URL", "")
         channel = os.environ.get("NOTIFY_CHANNEL", "feishu_app")
-        for h in hits:
-            if webhook:
+        can_send = (
+            channel in ("feishu_app", "wecom_app", "dingtalk_app")
+            or bool(webhook)
+        )
+        if not can_send:
+            logger.warning(
+                f"[auth_expiry] 有 {len(hits)} 条告警但没配置通知渠道"
+                f"（channel={channel}, webhook={'有' if webhook else '无'}）"
+            )
+        else:
+            for h in hits:
                 await notify_auth_expiring(webhook, channel, h["project"], h["days"])
+                logger.info(f"[auth_expiry] 已发送通知: {h['project']}")
     except Exception as e:
         logger.warning(f"[auth_expiry] 通知发送失败: {e}")
 
