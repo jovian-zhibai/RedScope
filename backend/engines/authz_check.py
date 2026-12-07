@@ -182,7 +182,12 @@ def run(targets, auth=None, out_path=None, progress_cb=None):
     auth = auth or {}
     accounts = auth.get("accounts") or []
     if len(accounts) < 2:
-        logger.warning("[authz-check] 需要两个账号（高权限 + 低权限），跳过")
+        # 这个跳过原因必须足够醒目：用户看到「越权 0 条」时，
+        # 大概率不是目标没有越权，而是压根没配两个账号。
+        logger.warning(
+            "[authz-check] 跳过：需要至少 2 个账号（一个高权限、一个低权限）才能测越权。"
+            f"当前只收到 {len(accounts)} 个。请在扫描的认证配置里填 accounts。"
+        )
         return []
 
     high = next((a for a in accounts if a.get("role") == "high"), accounts[0])
@@ -211,6 +216,14 @@ def run(targets, auth=None, out_path=None, progress_cb=None):
             _attach(lo)
 
             sec = auth.get("security", "")
+            if not sec:
+                # DVWA 这类靶场默认是 impossible（全部修补），
+                # 不把安全档位降下来，越权一定测不出 —— 而界面上只会看到
+                # 「越权 0 条」，看起来像目标没问题。这个提示不能省。
+                logger.warning(
+                    "[authz-check] 未指定 security 档位。如果目标有难度/等级开关"
+                    "（如 DVWA），请在 auth.login.security 里指定 low。"
+                )
             if not _login(hi, origin, login_url, high.get("user", ""), high.get("pass", ""), sec):
                 logger.warning(f"[authz-check] 高权限账号登录失败: {high.get('user')}")
                 continue
