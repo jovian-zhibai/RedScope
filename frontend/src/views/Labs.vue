@@ -1,92 +1,104 @@
 <template>
-  <div class="lab-page">
-    <div class="lab-head">
-      <div>
-        <h2 class="lab-title">靶场自检</h2>
-        <p class="lab-sub">
-          用自己埋的漏洞验证扫描链路——洞是我们埋的，报出来才算数。
+  <div>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">靶场自检</h2>
+        <p class="rs-page-head__desc">
+          用自己埋的漏洞验证扫描链路 —— 洞是我们埋的，扫出来才算数。
+          一次自检会起容器、真扫一轮、再自动清理，整个过程 2–5 分钟。
         </p>
       </div>
-      <el-button :loading="loadingList" size="small" @click="load">刷新状态</el-button>
+      <div class="rs-page-head__actions">
+        <el-button :loading="loadingList" @click="load">刷新状态</el-button>
+      </div>
     </div>
 
-    <el-alert
-      v-if="error"
-      type="error"
-      :closable="false"
-      :title="error"
-      show-icon
-      style="margin-bottom: 12px;"
+    <div v-if="error" class="rs-banner rs-banner--danger">
+      <span class="rs-banner__label">出错了</span>
+      <span class="rs-banner__text">{{ error }}</span>
+    </div>
+
+    <RsState
+      v-if="loadingList && !labs.length"
+      state="loading"
+      loading-title="正在读取靶场状态…"
+      inline
     />
 
-    <div class="lab-grid">
-      <div v-for="lab in labs" :key="lab.name" class="lab-card">
-        <div class="lab-card-head">
-          <div>
-            <div class="lab-name">{{ lab.display_name }}</div>
-            <div class="lab-key">{{ lab.name }}</div>
+    <RsState
+      v-else-if="!labs.length"
+      state="empty"
+      title="没有可用靶场"
+      description="靶场由 scan-runner 负责拉起容器。检查 scan-runner 是否在运行，再看服务端日志。"
+      action-text="重新加载"
+      inline
+      @retry="load"
+    />
+
+    <div v-else class="lab-grid">
+      <article v-for="lab in labs" :key="lab.name" class="lab-card">
+        <header class="lab-card__head">
+          <div class="lab-card__id">
+            <h3 class="lab-card__name">{{ lab.display_name }}</h3>
+            <span class="lab-card__key rs-mono">{{ lab.name }}</span>
           </div>
-          <span class="lab-state" :class="'st-' + lab.state">{{ stateLabel(lab.state) }}</span>
-        </div>
+          <span class="rs-status" :class="lab.state === 'running' ? 'done' : lab.state === 'not_created' ? 'skipped' : 'pending'">
+            {{ stateLabel(lab.state) }}
+          </span>
+        </header>
 
-        <p class="lab-desc">{{ lab.description }}</p>
+        <p class="lab-card__desc">{{ lab.description }}</p>
 
-        <div class="lab-meta">
-          <span class="lab-tag">端口 {{ (lab.ports || []).join(' / ') }}</span>
-          <span class="lab-tag">预期检出：{{ lab.expected_engine }}</span>
-          <span v-if="lab.severity" class="lab-tag sev" :class="'sev-' + lab.severity">
+        <div class="lab-card__meta">
+          <span class="rs-engine-tag">端口 {{ (lab.ports || []).join(' / ') }}</span>
+          <span class="rs-engine-tag">预期检出 {{ lab.expected_engine }}</span>
+          <span v-if="lab.severity" class="rs-sev" :class="lab.severity === 'critical' ? 'critical' : lab.severity === 'high' ? 'high' : lab.severity === 'medium' ? 'medium' : 'low'">
             {{ lab.severity }}
           </span>
         </div>
 
-        <div class="lab-actions">
-          <el-button
-            size="small"
-            :loading="busy === lab.name + ':up'"
-            :disabled="lab.state === 'running'"
-            @click="up(lab.name)"
-          >启动</el-button>
-          <el-button
-            size="small"
-            :loading="busy === lab.name + ':down'"
-            :disabled="lab.state !== 'running'"
-            @click="down(lab.name)"
-          >停止</el-button>
-          <el-button
-            type="primary"
-            size="small"
-            :loading="busy === lab.name + ':verify'"
-            @click="verify(lab.name)"
-          >{{ busy === lab.name + ':verify' ? '自检中' : '自检' }}</el-button>
-        </div>
-        <!-- 自检是长操作（起靶场 + 真扫一轮，2-5 分钟）。
-             之前只有按钮转圈，用户不知道在干什么，也不知道要等多久。 -->
-        <div v-if="busy === lab.name + ':verify'" class="lab-hint">
-          正在启动靶场并真扫一轮，约 2-5 分钟，请勿关闭页面
+        <div class="lab-card__actions">
+          <el-button size="small" :loading="busy === lab.name + ':up'" :disabled="lab.state === 'running'" @click="up(lab.name)">
+            启动
+          </el-button>
+          <el-button size="small" :loading="busy === lab.name + ':down'" :disabled="lab.state !== 'running'" @click="down(lab.name)">
+            停止
+          </el-button>
+          <el-button type="primary" size="small" :loading="busy === lab.name + ':verify'" @click="verify(lab.name)">
+            {{ busy === lab.name + ':verify' ? '自检中…' : '自检' }}
+          </el-button>
         </div>
 
-        <!-- 自检结果 -->
+        <!-- 自检是长操作（2-5 分钟）：阶段 + 已用 + 预估 + 可以离开 -->
+        <RsProgress
+          v-if="busy === lab.name + ':verify'"
+          :phase="verifyPhase(lab.name)"
+          :percent="verifyPercent(lab.name)"
+          :eta-seconds="240"
+          :started-at="verifyStart[lab.name]"
+          note="会真的跑一轮扫描，结束后自动清理容器。"
+          style="margin-top: 12px;"
+        />
+
         <div v-if="results[lab.name]" class="lab-result">
-          <div class="lab-verdict" :class="results[lab.name].verified ? 'ok' : 'bad'">
+          <div class="lab-result__verdict" :class="results[lab.name].verified ? 'is-ok' : 'is-bad'">
             {{ results[lab.name].verdict }}
           </div>
-          <div v-if="results[lab.name].scan_id" class="lab-result-meta">
-            扫描任务 #{{ results[lab.name].scan_id }} ·
-            目标 {{ results[lab.name].target }} ·
-            引擎 {{ results[lab.name].engine }}
+          <div class="lab-result__meta rs-mono">
+            <span v-if="results[lab.name].scan_id">任务 #{{ results[lab.name].scan_id }}</span>
+            <span>目标 {{ results[lab.name].target }}</span>
+            <span>引擎 {{ results[lab.name].engine }}</span>
           </div>
-          <ul v-if="results[lab.name].findings && results[lab.name].findings.length" class="lab-findings">
+          <ul v-if="results[lab.name].findings && results[lab.name].findings.length" class="lab-result__findings">
             <li v-for="(f, i) in results[lab.name].findings" :key="i">
-              <span class="f-sev" :class="'sev-' + f.severity">{{ f.severity }}</span>
-              {{ f.title }}
+              <span class="rs-sev" :class="f.severity === 'critical' ? 'critical' : f.severity === 'high' ? 'high' : f.severity === 'medium' ? 'medium' : 'low'">
+                {{ f.severity }}
+              </span>
+              <span>{{ f.title }}</span>
             </li>
           </ul>
         </div>
-      </div>
-    </div>
-
-    <div v-if="!loadingList && !labs.length && !error" class="lab-empty">
-      没有可用靶场。检查 scan-runner 是否在跑（它负责起靶场容器）。
+      </article>
     </div>
   </div>
 </template>
@@ -94,15 +106,32 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import api from '../stores/api.js'
+import { RsState, RsProgress } from '../components/ui'
 
 const labs = ref([])
-const loadingList = ref(false)
+const loadingList = ref(true)
 const busy = ref('')
 const error = ref('')
 const results = reactive({})
+// 每个靶场的自检开始时间，给进度组件算「已用 / 预计剩余」
+const verifyStart = reactive({})
 
 function stateLabel(s) {
   return { running: '运行中', exited: '已停止', created: '已创建', not_created: '未启动' }[s] || s
+}
+
+/** 阶段按耗时估算，说清楚「现在在干什么」，而不是只说百分比 */
+function verifyPhase(name) {
+  const t = verifyStart[name] ? (Date.now() - verifyStart[name]) / 1000 : 0
+  if (t < 45) return '起靶场容器'
+  if (t < 150) return '真扫一轮'
+  if (t < 210) return '收集结果'
+  return '清理容器'
+}
+
+function verifyPercent(name) {
+  const t = verifyStart[name] ? (Date.now() - verifyStart[name]) / 1000 : 0
+  return Math.min(95, Math.round((t / 240) * 100))
 }
 
 async function load() {
@@ -124,7 +153,7 @@ async function up(name) {
   try {
     const res = await api.post(`/labs/${name}/up`)
     if (res.status === 'started_not_ready') {
-      error.value = `${name} 已启动但端口未就绪，稍等几秒再点自检`
+      error.value = `${name} 已启动但端口还没就绪，等几秒再点自检`
     }
     await load()
   } catch (e) {
@@ -151,6 +180,7 @@ async function down(name) {
 async function verify(name) {
   busy.value = name + ':verify'
   error.value = ''
+  verifyStart[name] = Date.now()
   try {
     // 自检会起靶场、跑真实扫描（可能几分钟），单独放宽超时
     const res = await api.post(`/labs/${name}/verify`, {}, { timeout: 600000 })
@@ -159,6 +189,7 @@ async function verify(name) {
   } catch (e) {
     error.value = e?.response?.data?.detail || e.message || '自检失败'
   } finally {
+    delete verifyStart[name]
     busy.value = ''
   }
 }
@@ -167,50 +198,111 @@ onMounted(load)
 </script>
 
 <style scoped>
-.lab-page { padding: 4px; }
-.lab-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
-.lab-title { margin: 0; font-size: 16px; font-weight: 700; }
-.lab-sub { margin: 4px 0 0; font-size: 12px; color: var(--rs-text-secondary, #8b8d98); }
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: var(--rs-space-12);
+}
 
-.lab-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.lab-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--rs-space-16);
+  background: var(--rs-bg-panel);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  box-shadow: var(--rs-card-shadow);
+}
 
-.lab-card { border: 1px solid var(--rs-border, #2a2f3a); border-radius: 6px; padding: 14px; }
-.lab-card-head { display: flex; justify-content: space-between; align-items: flex-start; }
-.lab-name { font-size: 14px; font-weight: 600; }
-.lab-key { font-size: 11px; color: var(--rs-text-secondary, #8b8d98); font-family: var(--rs2-mono, monospace); }
-.lab-state { font-size: 11px; padding: 2px 7px; border-radius: 3px; }
-.st-running { background: #30a46c22; color: #30a46c; }
-.st-exited, .st-created { background: #f5a62322; color: #f5a623; }
-.st-not_created { background: #8b8d9822; color: #8b8d98; }
+.lab-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--rs-space-8);
+}
 
-.lab-desc { margin: 10px 0; font-size: 12px; line-height: 1.7; color: var(--rs-text-secondary, #8b8d98); }
+.lab-card__id { min-width: 0; }
 
-.lab-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.lab-tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: rgba(255,255,255,0.05); color: var(--rs-text-secondary, #8b8d98); }
-.sev-critical { background: #e5484d22; color: #e5484d; }
-.sev-high { background: #f76b1522; color: #f76b15; }
-.sev-medium { background: #f5a62322; color: #f5a623; }
-.sev-low { background: #30a46c22; color: #30a46c; }
+.lab-card__name {
+  font-size: var(--rs-fs-h3);
+  font-weight: 600;
+  line-height: var(--rs-lh-tight);
+  color: var(--rs-text-primary);
+}
 
-.lab-actions { display: flex; gap: 6px; }
+.lab-card__key {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--rs-fs-label);
+  color: var(--rs-text-tertiary);
+}
 
-.lab-result { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rs-border, #2a2f3a); }
-.lab-verdict { font-size: 12px; font-weight: 600; padding: 6px 8px; border-radius: 4px; }
-.lab-verdict.ok { background: #30a46c18; color: #30a46c; }
-.lab-verdict.bad { background: #e5484d18; color: #e5484d; }
-.lab-result-meta { margin-top: 6px; font-size: 11px; color: var(--rs-text-secondary, #8b8d98); }
-.lab-findings { margin: 8px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.9; }
-.f-sev { font-size: 10px; padding: 0 4px; border-radius: 2px; margin-right: 4px; }
+.lab-card__desc {
+  margin: var(--rs-space-12) 0;
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+}
 
-.lab-empty { padding: 28px; text-align: center; color: var(--rs-text-secondary, #8b8d98); font-size: 13px; }
+.lab-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-6);
+  margin-bottom: var(--rs-space-12);
+}
 
-.lab-hint {
-  margin-top: 8px;
-  font-size: 11px;
-  color: var(--rs-text-secondary, #8b8d98);
-  padding: 6px 8px;
-  background: rgba(255, 193, 7, 0.08);
-  border-left: 2px solid rgba(255, 193, 7, 0.6);
-  border-radius: 2px;
+.lab-card__actions {
+  display: flex;
+  gap: var(--rs-space-8);
+  margin-top: auto;
+}
+
+.lab-result {
+  margin-top: var(--rs-space-12);
+  padding-top: var(--rs-space-12);
+  border-top: 1px solid var(--rs-border-subtle);
+}
+
+.lab-result__verdict {
+  padding: var(--rs-space-6) var(--rs-space-8);
+  border-radius: var(--rs-r-1);
+  font-size: var(--rs-fs-meta);
+  font-weight: 600;
+}
+
+.lab-result__verdict.is-ok {
+  background: var(--rs-success-dim);
+  color: var(--rs-success);
+}
+
+.lab-result__verdict.is-bad {
+  background: var(--rs-danger-dim);
+  color: var(--rs-danger);
+}
+
+.lab-result__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
+  margin-top: var(--rs-space-6);
+  font-size: var(--rs-fs-label);
+  color: var(--rs-text-tertiary);
+}
+
+.lab-result__findings {
+  margin: var(--rs-space-8) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-4);
+}
+
+.lab-result__findings li {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-6);
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-secondary);
 }
 </style>

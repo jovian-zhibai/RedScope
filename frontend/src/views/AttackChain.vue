@@ -43,7 +43,7 @@
         <defs>
           <marker id="ac-arrow" markerWidth="9" markerHeight="9" refX="8" refY="3"
                   orient="auto" markerUnits="strokeWidth">
-            <path d="M0,0 L0,6 L8,3 z" fill="var(--rs2-border-strong, #5a6478)" />
+            <path d="M0,0 L0,6 L8,3 z" fill="var(--rs2-border-strong, var(--rs-text-tertiary))" />
           </marker>
         </defs>
 
@@ -73,9 +73,9 @@
       <span class="ac-lg"><i class="dot k-foothold"></i>立足点</span>
       <span class="ac-lg"><i class="dot k-lateral"></i>横向</span>
       <span class="ac-lg-sep"></span>
-      <span class="ac-lg"><i class="sev-dot" style="background:#e5484d"></i>严重</span>
-      <span class="ac-lg"><i class="sev-dot" style="background:#f76b15"></i>高危</span>
-      <span class="ac-lg"><i class="sev-dot" style="background:#f5a623"></i>中危</span>
+      <span class="ac-lg"><i class="sev-dot" style="background:var(--rs-danger)"></i>严重</span>
+      <span class="ac-lg"><i class="sev-dot" style="background:var(--rs-warning)"></i>高危</span>
+      <span class="ac-lg"><i class="sev-dot" style="background:var(--rs-warning)"></i>中危</span>
     </div>
 
     <!-- 文本版（报告里也用这个） -->
@@ -126,7 +126,7 @@ function kindLabel(k) {
 }
 
 function severityColor(s) {
-  return { critical: '#e5484d', high: '#f76b15', medium: '#f5a623', low: '#30a46c', info: '#8b8d98' }[s] || '#8b8d98'
+  return { critical: 'var(--rs-danger)', high: 'var(--rs-warning)', medium: 'var(--rs-warning)', low: 'var(--rs-success)', info: 'var(--rs-text-secondary)' }[s] || 'var(--rs-text-secondary)'
 }
 
 function truncate(s, n) {
@@ -224,52 +224,52 @@ onMounted(async () => {
 .ac-page { padding: 4px; }
 .ac-toolbar { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
 .ac-title { margin: 0; font-size: 16px; font-weight: 700; }
-.ac-sub { margin: 4px 0 0; font-size: 12px; color: var(--rs-text-secondary, #8b8d98); }
+.ac-sub { margin: 4px 0 0; font-size: 12px; color: var(--rs-text-secondary, var(--rs-text-secondary)); }
 .ac-badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px; font-size: 11px; }
-.conf-high { background: #30a46c22; color: #30a46c; }
-.conf-medium { background: #f5a62322; color: #f5a623; }
-.conf-low { background: #8b8d9822; color: #8b8d98; }
-.conf-none { background: #8b8d9822; color: #8b8d98; }
+.conf-high { background: var(--rs-success-dim); color: var(--rs-success); }
+.conf-medium { background: var(--rs-warning-dim); color: var(--rs-warning); }
+.conf-low { background: var(--rs-bg-card); color: var(--rs-text-secondary); }
+.conf-none { background: var(--rs-bg-card); color: var(--rs-text-secondary); }
 
-.ac-empty { padding: 32px 24px; border: 1px dashed var(--rs-border, #2a2f3a); border-radius: 6px; }
+.ac-empty { padding: 32px 24px; border: 1px dashed var(--rs-border, var(--rs-border-subtle)); border-radius: 6px; }
 .ac-empty-title { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
-.ac-empty-hint { margin: 0 0 12px; color: var(--rs-text-secondary, #8b8d98); font-size: 13px; }
-.ac-empty-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--rs-text-secondary, #8b8d98); line-height: 1.9; }
+.ac-empty-hint { margin: 0 0 12px; color: var(--rs-text-secondary, var(--rs-text-secondary)); font-size: 13px; }
+.ac-empty-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--rs-text-secondary, var(--rs-text-secondary)); line-height: 1.9; }
 
-.ac-canvas-wrap { overflow-x: auto; border: 1px solid var(--rs-border, #2a2f3a); border-radius: 6px; background: rgba(255,255,255,0.01); }
+.ac-canvas-wrap { overflow-x: auto; border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 6px; background: rgba(255,255,255,0.01); }
 .ac-canvas { display: block; }
-.ac-edge { fill: none; stroke: var(--rs2-border-strong, #5a6478); stroke-width: 1.4; opacity: 0.75; }
-.ac-edge-label { font-size: 10px; fill: var(--rs-text-secondary, #8b8d98); text-anchor: middle; }
-.ac-node { fill: rgba(255,255,255,0.03); stroke: #3a4150; stroke-width: 1; }
-.ac-node.k-entry { stroke: #4a90d9; }
-.ac-node.k-target { stroke: #e5484d; }
-.ac-node.k-foothold { stroke: #f76b15; }
-.ac-node.k-lateral { stroke: #a15cdb; }
-.ac-node-kind { font-size: 9px; fill: var(--rs-text-secondary, #8b8d98); letter-spacing: 0.5px; }
-.ac-node-label { font-size: 12px; fill: var(--rs-text, #e6e8eb); font-weight: 600; }
-.ac-node-detail { font-size: 10px; fill: var(--rs-text-secondary, #8b8d98); }
+.ac-edge { fill: none; stroke: var(--rs2-border-strong, var(--rs-text-tertiary)); stroke-width: 1.4; opacity: 0.75; }
+.ac-edge-label { font-size: 10px; fill: var(--rs-text-secondary, var(--rs-text-secondary)); text-anchor: middle; }
+.ac-node { fill: rgba(255,255,255,0.03); stroke: var(--rs-border-subtle); stroke-width: 1; }
+.ac-node.k-entry { stroke: var(--rs-accent); }
+.ac-node.k-target { stroke: var(--rs-danger); }
+.ac-node.k-foothold { stroke: var(--rs-warning); }
+.ac-node.k-lateral { stroke: var(--rs-violet); }
+.ac-node-kind { font-size: 9px; fill: var(--rs-text-secondary, var(--rs-text-secondary)); letter-spacing: 0.5px; }
+.ac-node-label { font-size: 12px; fill: var(--rs-text, var(--rs-text-primary)); font-weight: 600; }
+.ac-node-detail { font-size: 10px; fill: var(--rs-text-secondary, var(--rs-text-secondary)); }
 
-.ac-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; font-size: 11px; color: var(--rs-text-secondary, #8b8d98); }
+.ac-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; font-size: 11px; color: var(--rs-text-secondary, var(--rs-text-secondary)); }
 .ac-lg { display: inline-flex; align-items: center; gap: 5px; }
 .ac-lg .dot { width: 8px; height: 8px; border-radius: 2px; border: 1.5px solid; }
-.ac-lg .dot.k-entry { border-color: #4a90d9; }
-.ac-lg .dot.k-target { border-color: #e5484d; }
-.ac-lg .dot.k-foothold { border-color: #f76b15; }
-.ac-lg .dot.k-lateral { border-color: #a15cdb; }
+.ac-lg .dot.k-entry { border-color: var(--rs-accent); }
+.ac-lg .dot.k-target { border-color: var(--rs-danger); }
+.ac-lg .dot.k-foothold { border-color: var(--rs-warning); }
+.ac-lg .dot.k-lateral { border-color: var(--rs-violet); }
 .ac-lg .sev-dot { width: 7px; height: 7px; border-radius: 50%; }
-.ac-lg-sep { width: 1px; height: 12px; background: var(--rs-border, #2a2f3a); }
+.ac-lg-sep { width: 1px; height: 12px; background: var(--rs-border, var(--rs-border-subtle)); }
 
-.ac-text { margin-top: 12px; border: 1px solid var(--rs-border, #2a2f3a); border-radius: 6px; }
-.ac-text-head { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--rs-border, #2a2f3a); font-size: 12px; font-weight: 600; }
-.ac-text-tip { font-weight: 400; color: var(--rs-text-secondary, #8b8d98); font-size: 11px; }
+.ac-text { margin-top: 12px; border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 6px; }
+.ac-text-head { display: flex; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--rs-border, var(--rs-border-subtle)); font-size: 12px; font-weight: 600; }
+.ac-text-tip { font-weight: 400; color: var(--rs-text-secondary, var(--rs-text-secondary)); font-size: 11px; }
 .ac-pre { margin: 0; padding: 12px; font-size: 12px; line-height: 1.8; white-space: pre-wrap; font-family: var(--rs2-mono, ui-monospace, monospace); }
 
 .ac-history { margin-top: 16px; }
-.ac-history-item { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rs-border, #2a2f3a); font-size: 12px; }
+.ac-history-item { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rs-border, var(--rs-border-subtle)); font-size: 12px; }
 .ac-h-name { flex: 1; }
 .ac-h-sev { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
-.sev-critical { background: #e5484d22; color: #e5484d; }
-.sev-high { background: #f76b1522; color: #f76b15; }
-.sev-medium { background: #f5a62322; color: #f5a623; }
-.ac-h-time { color: var(--rs-text-secondary, #8b8d98); }
+.sev-critical { background: var(--rs-danger-dim); color: var(--rs-danger); }
+.sev-high { background: var(--rs-warning-dim); color: var(--rs-warning); }
+.sev-medium { background: var(--rs-warning-dim); color: var(--rs-warning); }
+.ac-h-time { color: var(--rs-text-secondary, var(--rs-text-secondary)); }
 </style>

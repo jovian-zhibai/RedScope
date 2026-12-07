@@ -1,6 +1,10 @@
 <template>
   <div>
-    <h2 style="margin-bottom: 16px;">手工测试</h2>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">手工测试</h2>
+      </div>
+    </div>
     <el-tabs v-model="activeTab">
       <!-- Checklists -->
       <el-tab-pane label="测试清单" name="checklists">
@@ -46,8 +50,8 @@
             </el-table-column>
           </el-table>
         </div>
-        <el-empty v-else-if="selectedChecklist" description="清单为空" />
-        <el-empty v-else description="请选择或初始化测试清单" />
+        <RsState v-else-if="selectedChecklist" state="empty" title="这份清单是空的" description="点上面的「初始化内置清单」把等保 / OWASP 的标准测试项灌进来。" inline />
+        <RsState v-else state="empty" title="还没有选择测试清单" description="手工测试按清单推进：先初始化一份内置清单，或从左侧选一份已有的。" action-text="初始化内置清单" inline @action="initBuiltin" />
       </el-tab-pane>
 
       <!-- Payloads -->
@@ -76,7 +80,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-empty v-if="!payloads.length" description="暂无 Payload" />
+        <RsState v-if="!payloads.length" state="empty" title="还没有 Payload" description="把常用的注入串、绕过 payload 存进来，下次手工测试直接复制。" action-text="添加 Payload" inline @action="showPayloadForm = true" />
 
         <el-dialog v-model="showPayloadForm" title="添加 Payload" width="520px">
           <el-form :model="payloadForm" label-width="100px">
@@ -106,7 +110,7 @@
           <div style="white-space: pre-wrap; font-size: 13px;">{{ n.content }}</div>
           <div style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 8px;">{{ n.created_at }}</div>
         </div>
-        <el-empty v-if="!notes.length" description="暂无笔记" />
+        <RsState v-if="!notes.length" state="empty" title="还没有测试笔记" description="记下测试过程中的观察和判断，报告里的复现步骤可以直接从这里取。" inline />
       </el-tab-pane>
 
       <!-- Task Assignments -->
@@ -131,7 +135,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <el-empty v-if="!assignments.length" description="暂无任务分工" />
+        <RsState v-if="!assignments.length" state="empty" title="还没有分工" description="多人协作时把测试项分给具体的测试人员，避免重复劳动。" action-text="分配任务" inline @action="showAssignForm = true" />
 
         <el-dialog v-model="showAssignForm" title="分配任务" width="420px">
           <el-form :model="assignForm" label-width="80px">
@@ -153,6 +157,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import { RsState } from '../components/ui'
 
 const route = useRoute()
 const pid = route.params.id

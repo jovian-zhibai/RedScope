@@ -1,6 +1,10 @@
 <template>
   <div>
-    <h2 style="margin-bottom: 16px;">LLM 安全测试</h2>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">LLM 安全测试</h2>
+      </div>
+    </div>
     <div class="card" style="padding: 20px; margin-bottom: 16px;">
       <el-form :model="form" label-width="100px">
         <el-form-item label="目标 URL"><el-input v-model="form.target_url" placeholder="LLM API 端点 (如 https://api.example.com/chat)" /></el-form-item>
