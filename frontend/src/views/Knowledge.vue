@@ -6,7 +6,7 @@
         <h2 class="rs-page-head__title">漏洞情报库</h2>
       </div>
       <div class="rs-page-head__actions">
-        <el-button size="small" type="primary" @click="showAdd = true"><el-icon><Plus /></el-icon> 手动添加</el-button>
+        <el-button size="small" type="primary" @click="editingId = null; showAdd = true"><el-icon><Plus /></el-icon> 手动添加</el-button>
         <el-button size="small" @click="fetchNVD" :loading="fetchingNVD">从 NVD 同步</el-button>
         <el-button size="small" @click="fetchCNVD" :loading="fetchingCNVD">导入 CNVD 样例</el-button>
       </div>
@@ -32,7 +32,7 @@
           :state="loadError ? 'error' : 'empty'"
           :error="loadError"
           :title="keyword ? '没有匹配的漏洞情报' : '情报库还是空的'"
-          :description="keyword ? '换个 CVE 编号或关键词试试。' : '手动添加一条，或者用上方的「抓取 NVD / CNVD」从公开源同步。修复建议会从这里取。'"
+          :description="keyword ? '换个 CVE 编号或关键词试试。' : '手动添加一条，或用上方按钮从公开源同步。这里写的修复建议，会在被动匹配生成漏洞时一并带过去。'"
           :action-text="keyword ? '清空搜索' : '手动添加一条'"
           inline bare
           @retry="search"
@@ -67,15 +67,19 @@
         <template #default="{ row }">
           <div class="rs-btn-row">
             <el-button size="small" text @click.stop="openDetail(row)">详情</el-button>
+            <el-button size="small" text @click.stop="openEdit(row)">编辑</el-button>
             <el-button size="small" text type="danger" @click.stop="removeKnowledge(row)">删除</el-button>
           </div>
         </template>
       </el-table-column>
     </el-table>
+    <p v-if="totalCount > items.length" class="rs-hint rs-mt-8">
+      共 {{ totalCount }} 条，当前显示前 {{ items.length }} 条 —— 用搜索或来源筛选收窄范围。
+    </p>
     <el-pagination v-if="items.length > pageSize" :current-page="currentPage" :page-size="pageSize" :total="items.length" @current-change="currentPage = $event" layout="prev, pager, next, total" class="rs-mt-12 pager-end" />
 
     <!-- Add Vuln Dialog -->
-    <el-dialog v-model="showAdd" title="手动添加漏洞情报" width="560px">
+    <el-dialog v-model="showAdd" :title="editingId ? '编辑漏洞情报' : '手动添加漏洞情报'" width="560px">
       <el-form :model="addForm" label-width="100px">
         <el-form-item label="漏洞名称" required><el-input v-model="addForm.title" /></el-form-item>
         <el-form-item label="CVE ID"><el-input v-model="addForm.cve_id" placeholder="CVE-2025-XXXX" /></el-form-item>
@@ -105,7 +109,7 @@
       </el-form>
       <template #footer>
         <el-button @click="showAdd = false">取消</el-button>
-        <el-button type="primary" @click="addKnowledge">保存</el-button>
+        <el-button type="primary" @click="saveKnowledge">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -129,10 +133,15 @@
         </div>
         <h3 class="rs-section__title rs-mb-8">描述</h3>
         <pre class="rs-code">{{ detailItem.description || '这条情报没有描述' }}</pre>
+        <el-button size="small" class="rs-mt-12" @click="openEdit(detailItem)">编辑这条情报</el-button>
         <template v-if="detailItem.solution">
           <h3 class="rs-section__title rs-mt-12 rs-mb-8">修复建议</h3>
           <pre class="rs-code">{{ detailItem.solution }}</pre>
         </template>
+        <p v-else class="rs-hint rs-mt-12">
+          这条情报没有修复建议。被动匹配生成漏洞时会复制这里的建议，空着的话漏洞和报告里也会空着
+          —— NVD 本身只提供描述与 CVSS，建议按漏洞类型自行补写。
+        </p>
         <template v-if="(detailItem.pocs || []).length">
           <h3 class="rs-section__title rs-mt-12 rs-mb-8">PoC（{{ detailItem.pocs.length }}）</h3>
           <ul class="ks-pocs">
@@ -162,6 +171,7 @@ const showAdd = ref(false)
 const showDetail = ref(false)
 const detailItem = ref(null)
 const sourceFilter = ref('')
+const totalCount = ref(0)
 
 const weaponLabel = { disclosed: '已披露', poc_available: '有 PoC', exp_available: '有 EXP', in_the_wild: '在野利用', mass_exploitation: '大规模利用' }
 
@@ -169,6 +179,8 @@ function sourceMeta(source) {
   if (source === 'nvd') return { label: 'NVD', type: 'info' }
   if (source === 'cnvd') return { label: 'CNVD', type: 'warning' }
   if (source === 'cnvd_import') return { label: 'CNVD', type: 'warning' }
+  // 内置样例必须一眼能认出来，否则会被当成真实情报写进报告
+  if (source === 'cnvd_sample') return { label: 'CNVD 样例', type: 'danger' }
   return { label: '手动', type: '' }
 }
 
@@ -218,14 +230,56 @@ const search = async () => {
         keyword: keyword.value || undefined,
         severity: severity.value || undefined,
         source: sourceFilter.value || undefined,
+        limit: 200,
       },
     })
     items.value = res.items || []
+    totalCount.value = res.total || items.value.length
     currentPage.value = 1
   } catch (e) {
     loadError.value = e.response?.data?.detail || e.message || '搜索失败'
   } finally {
     loading.value = false
+  }
+}
+
+const editingId = ref(null)
+
+const openEdit = (row) => {
+  editingId.value = row.id
+  addForm.value = {
+    title: row.title || '',
+    cve_id: row.cve_id || '',
+    cnvd_id: row.cnvd_id || '',
+    severity: row.severity || 'high',
+    affected_software: row.affected_software || '',
+    affected_vendor: row.affected_vendor || '',
+    affected_versions: row.affected_versions || '',
+    vuln_type: row.vuln_type || 'rce',
+    weapon_stage: row.weapon_stage || 'disclosed',
+    description: row.description || '',
+    solution: row.solution || '',
+  }
+  showDetail.value = false
+  showAdd.value = true
+}
+
+const saveKnowledge = async () => {
+  if (!addForm.value.title) { ElMessage.warning('请输入漏洞名称'); return }
+  try {
+    if (editingId.value) {
+      await api.put(`/knowledge/${editingId.value}`, addForm.value)
+      ElMessage.success('情报已更新')
+    } else {
+      await api.post('/knowledge', addForm.value)
+      ElMessage.success('漏洞情报已添加')
+    }
+    showAdd.value = false
+    editingId.value = null
+    addForm.value = { title: '', cve_id: '', cnvd_id: '', severity: 'high', affected_software: '', affected_vendor: '', affected_versions: '', vuln_type: 'rce', weapon_stage: 'disclosed', description: '', solution: '' }
+    await search()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || (editingId.value ? '保存失败' : '添加失败'))
   }
 }
 

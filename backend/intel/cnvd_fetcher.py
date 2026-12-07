@@ -41,7 +41,7 @@ def fetch_latest():
             "weapon_stage": "poc_available",
             "has_poc": True,
             "tags": ["OA系统", "国产软件", "护网重点"],
-            "source": "cnvd",
+            "source": "cnvd_sample",
         },
     ]
 
@@ -68,7 +68,7 @@ def fetch_latest():
                 weapon_stage=vuln_data.get("weapon_stage", "disclosed"),
                 has_poc=vuln_data.get("has_poc", False),
                 tags=vuln_data.get("tags"),
-                source="cnvd",
+                source="cnvd_sample",
                 published_at=datetime.now(),
             )
             db.add(vuln)

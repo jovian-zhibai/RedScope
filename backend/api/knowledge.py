@@ -54,7 +54,12 @@ async def search_knowledge(
 
     result = await db.execute(query)
     items = result.scalars().all()
-    return {"items": [
+
+    # 总数单独查：前端分页在本地做，不给出 total 的话「共 N 条」只等于当前这一页，
+    # 库里第 51 条之后永远看不到（实测 101 条只显示 50 条）。
+    total = await db.scalar(select(func.count()).select_from(VulnKnowledge)) or 0
+
+    return {"total": total, "limit": limit, "items": [
         {
             "id": v.id, "cve_id": v.cve_id, "cnvd_id": v.cnvd_id, "title": v.title,
             "severity": v.severity, "cvss_score": float(v.cvss_score) if v.cvss_score else None,
@@ -146,6 +151,28 @@ async def create_knowledge(req: KnowledgeCreate, request: Request, db: AsyncSess
     await db.flush()
     await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
     return {"id": vuln.id, "title": vuln.title}
+
+
+@router.put("/{knowledge_id}")
+async def update_knowledge(knowledge_id: int, req: KnowledgeCreate, request: Request, db: AsyncSession = Depends(get_db)):
+    """编辑情报。
+
+    NVD 同步进来的条目只有描述和 CVSS，修复建议是空的 —— 而被动匹配会把
+    这条建议复制到漏洞里。没有编辑接口的话，用户看到「请自行补写」也无从下手。
+    """
+    if request.state.role not in ("admin", "leader"):
+        raise HTTPException(403, "仅管理员/组长可编辑漏洞情报")
+
+    item = await db.get(VulnKnowledge, knowledge_id)
+    if not item:
+        raise HTTPException(404, "知识条目不存在")
+
+    data = req.model_dump(exclude_unset=True)
+    for field, value in data.items():
+        setattr(item, field, value)
+    await db.flush()
+    await db.commit()
+    return {"id": item.id, "title": item.title}
 
 
 @router.delete("/{knowledge_id}")
