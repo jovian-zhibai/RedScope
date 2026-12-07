@@ -33,7 +33,15 @@ def _merge_group(group: list[Finding]) -> int:
             if dup.found_by not in (primary.found_by or ""):
                 primary.found_by = f"{primary.found_by},{dup.found_by}"
 
+        # 被合并的记录必须软删，不能只改 fix_status。
+        # findings 列表只过滤 deleted_at，不看 fix_status ——
+        # 只标 "merged" 的话，客户在界面上还是会看到两条：
+        # 一条主记录（found_by 拼成 "nuclei,dirsearch"）+ 一条
+        # "[已合并到 #3] ..." 的副本。去重做了等于白做。
+        # 软删后列表干净，数据仍在库里可追溯。
+        from datetime import datetime as _dt
         dup.fix_status = "merged"
+        dup.deleted_at = _dt.now()
         dup.description = f"[已合并到 #{primary.id}] {dup.description or ''}"
         merged_count += 1
 

@@ -42,7 +42,14 @@ async def list_findings(
     db: AsyncSession = Depends(get_db),
 ):
     from backend.core.pagination import paginate
-    query = select(Finding).where(Finding.project_id == project_id, Finding.deleted_at == None).order_by(Finding.created_at.desc())
+    # deleted_at 过滤已覆盖「被去重合并」的记录（_merge_group 会软删），
+    # 这里再显式排除 fix_status='merged' 双保险 —— 历史数据里可能有
+    # 只标了 merged 没软删的记录。
+    query = select(Finding).where(
+        Finding.project_id == project_id,
+        Finding.deleted_at == None,
+        Finding.fix_status != 'merged',
+    ).order_by(Finding.created_at.desc())
     if severity:
         query = query.where(Finding.severity == severity)
     if fix_status:

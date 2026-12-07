@@ -44,8 +44,23 @@ async def reload_plugins(_=Depends(require_manager)):
     return {"status": "reloaded", "count": count}
 
 
+class ToggleRequest(BaseModel):
+    """显式设置开关状态。
+
+    不传 enabled 时保持原来的「翻转」语义（兼容旧调用），
+    传了就是幂等设置 —— 这样自检脚本、批量运维、前端重试
+    都不会因为「多点了一次」把状态翻回去。
+    """
+    enabled: bool | None = None
+
+
 @router.put("/{plugin_id}/toggle")
-async def toggle_plugin(plugin_id: str, _=Depends(require_manager), db: AsyncSession = Depends(get_db)):
+async def toggle_plugin(
+    plugin_id: str,
+    req: ToggleRequest | None = None,
+    _=Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
     # 原来写的是 (Plugin.id == int(plugin_id) if plugin_id.isdigit() else False)
     # | (Plugin.name == plugin_id)。plugin_id 不是数字时，左边是 Python 的
     # False，False | SQLAlchemy 表达式直接抛 TypeError → 500。
@@ -59,7 +74,11 @@ async def toggle_plugin(plugin_id: str, _=Depends(require_manager), db: AsyncSes
     plugin = result.scalar_one_or_none()
     if not plugin:
         raise HTTPException(404, "插件不存在")
-    plugin.is_enabled = not plugin.is_enabled
+    # 有显式值时按值设置（幂等），没有才翻转
+    if req is not None and req.enabled is not None:
+        plugin.is_enabled = req.enabled
+    else:
+        plugin.is_enabled = not plugin.is_enabled
     await db.flush()
     await db.commit()  # 显式提交：避免客户端紧接着的请求读到未提交数据
 
