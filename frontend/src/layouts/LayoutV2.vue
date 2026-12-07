@@ -89,8 +89,10 @@
           <button type="button" class="v2-avatar" :aria-label="`账号：${userInitial}`">{{ userInitial }}</button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item @click="$router.push('/v2/profile')">个人资料</el-dropdown-item>
-              <el-dropdown-item @click="$router.push('/v2/settings')">系统设置</el-dropdown-item>
+              <!-- 账号菜单只放「我自己的东西」。
+                   系统设置是管理面（用户/通知/LLM），归左侧「系统」组；
+                   两处都放同一个入口，用户会以为是两个不同的页面。 -->
+              <el-dropdown-item @click="$router.push('/v2/profile')">个人设置</el-dropdown-item>
               <el-dropdown-item divided @click="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
