@@ -328,8 +328,13 @@ def main():
         try:
             with zipfile.ZipFile(path) as z:
                 text = re.sub(r"<[^>]+>", "", z.read("word/document.xml").decode("utf-8"))
-            keys = ["取证记录", "union select", "复现步骤", "1,2,3", "整改复核", "复测"]
-            step("报告含取证", all(k in text for k in keys), f"命中 {sum(k in text for k in keys)}/{len(keys)}")
+            keys = ["取证记录", "union select", "复现步骤", "1,2,3", "复测"]
+            # 「复测」这一章有两个叫法：模板里叫「复测记录」，默认顺序里
+            # _add_retest_section 的兜底标题是「整改复核」。两个都算过。
+            retest_ok = ("复测记录" in text) or ("整改复核" in text)
+            hit = sum(k in text for k in keys) + (1 if retest_ok else 0)
+            step("报告含取证", all(k in text for k in keys) and retest_ok,
+                 f"命中 {hit}/{len(keys)+1}")
         except Exception as e:
             step("报告含取证", False, str(e))
     else:
