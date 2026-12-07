@@ -188,7 +188,7 @@ bundle:
 	     --exclude='._*' --exclude='data/output' --exclude='output' \
 	     --exclude='dist' \
 	     -czf dist/bundle/redscope-src.tar.gz .
-	@echo "导出引擎镜像（amd64）"
+	@echo "导出引擎镜像（$$(uname -m) 架构 —— 只能在同一架构的机器上 load）"
 	@for spec in projectdiscovery/nuclei:v3.3.8 instrumentisto/nmap:latest \
 		projectdiscovery/httpx:v1.6.9 projectdiscovery/subfinder:v2.6.7 \
 		sec32/dirsearch:latest osodevops/wafw00f:latest \
