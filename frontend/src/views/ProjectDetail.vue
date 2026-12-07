@@ -510,7 +510,7 @@
                 v-for="(f, i) in reportPreview.findings"
                 :key="i"
                 class="rs-preview__finding"
-                :style="{ borderLeftColor: sevColor[f.severity] || 'var(--rs-border-strong)' }"
+               
               >
                 <div class="rs-preview__finding-head">
                   <strong>{{ i + 1 }}. {{ f.title }}</strong>
@@ -1255,17 +1255,15 @@ const saveRecording = async () => {
   padding: var(--rs-space-12) var(--rs-space-16);
   background: var(--rs-bg-card);
   border: 1px solid var(--rs-border-subtle);
-  border-left-width: 2px;
-  border-left-color: var(--rs-border-strong);
   border-radius: var(--rs-r-2);
   box-shadow: var(--rs-card-shadow);
   min-width: 0;
 }
 
-.rs-ov.is-danger { border-left-color: var(--rs-danger); }
-.rs-ov.is-warning { border-left-color: var(--rs-warning); }
-.rs-ov.is-accent { border-left-color: var(--rs-accent); }
-.rs-ov.is-success { border-left-color: var(--rs-success); }
+.rs-ov.is-danger { background: linear-gradient(180deg, var(--rs-bg-card) 60%, var(--rs-danger-dim) 100%); }
+.rs-ov.is-warning { background: linear-gradient(180deg, var(--rs-bg-card) 60%, var(--rs-warning-dim) 100%); }
+.rs-ov.is-accent { background: linear-gradient(180deg, var(--rs-bg-card) 60%, var(--rs-accent-dim) 100%); }
+.rs-ov.is-success { background: linear-gradient(180deg, var(--rs-bg-card) 60%, var(--rs-success-dim) 100%); }
 
 .rs-ov__label {
   font-size: var(--rs-fs-meta);
@@ -1425,13 +1423,11 @@ const saveRecording = async () => {
   padding: var(--rs-space-16);
   border-radius: var(--rs-r-2);
   border: 1px solid var(--rs-border-subtle);
-  border-left-width: 3px;
   background: var(--rs-bg-panel);
 }
 
-.rs-ai-block--warning { border-left-color: var(--rs-warning); }
-.rs-ai-block--danger { border-left-color: var(--rs-danger); }
-.rs-ai-block:not(.rs-ai-block--warning):not(.rs-ai-block--danger) { border-left-color: var(--rs-accent); }
+.rs-ai-block--warning { background: linear-gradient(180deg, var(--rs-bg-panel) 70%, var(--rs-warning-dim) 100%); border-color: var(--rs-warning-glow); }
+.rs-ai-block--danger { background: linear-gradient(180deg, var(--rs-bg-panel) 70%, var(--rs-danger-dim) 100%); border-color: var(--rs-danger-glow); }
 
 .rs-ai-block__label {
   display: block;
@@ -1471,8 +1467,7 @@ const saveRecording = async () => {
   padding: var(--rs-space-12);
   background: var(--rs-bg-card);
   border: 1px solid var(--rs-border-subtle);
-  border-left-width: 3px;
-  border-radius: var(--rs-r-1);
+  border-radius: var(--rs-r-2);
 }
 
 .rs-preview__finding-head {

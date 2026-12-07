@@ -226,10 +226,10 @@ function showBody(row) {
 .page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }
 .id-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
-.verdict { border-left: 4px solid var(--rs-border); }
-.v-bola_suspect { border-left-color: var(--rs-danger, var(--rs-danger)); }
-.v-identical { border-left-color: var(--rs-warning, var(--rs-warning)); }
-.v-bfla_protected { border-left-color: var(--rs-success, var(--rs-success)); }
+.verdict { padding: 12px 14px; border-radius: var(--rs-r-2); background: var(--rs-bg-panel); border: 1px solid var(--rs-border-subtle); }
+.v-bola_suspect { background: var(--rs-danger-dim); border-color: var(--rs-danger-glow); }
+.v-identical { background: var(--rs-warning-dim); border-color: var(--rs-warning-glow); }
+.v-bfla_protected { background: var(--rs-success-dim); border-color: var(--rs-success-glow); }
 .v-head { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 8px; }
 .v-explain { font-size: 13px; line-height: 1.7; }
 .v-url { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); margin-top: 8px; }

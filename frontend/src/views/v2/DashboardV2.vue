@@ -566,20 +566,11 @@ onMounted(loadAll)
   overflow: hidden;
 }
 
-.dash-kpi::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--rs-border-strong);
-}
-
-.dash-kpi.is-accent::before { background: var(--rs-accent); }
-.dash-kpi.is-warning::before { background: var(--rs-warning); }
-.dash-kpi.is-danger::before { background: var(--rs-danger); }
-.dash-kpi.is-success::before { background: var(--rs-success); }
+/* 强调靠数字本身，不靠左侧色条 */
+.dash-kpi.is-accent { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-accent-dim) 100%); }
+.dash-kpi.is-warning { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-warning-dim) 100%); }
+.dash-kpi.is-danger { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-danger-dim) 100%); }
+.dash-kpi.is-success { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-success-dim) 100%); }
 
 .dash-kpi__head {
   display: flex;

@@ -194,7 +194,7 @@ onMounted(async () => {
 .drop:hover { border-color: var(--rs-accent); }
 .drop-main { font-size: 15px; margin-bottom: 6px; }
 .drop-sub { font-size: 12px; color: var(--rs-text-secondary); }
-.verdict { border-left: 4px solid var(--rs-danger, var(--rs-danger)); }
+.verdict { padding: 12px 14px; border-radius: var(--rs-r-2); background: var(--rs-bg-panel); border: 1px solid var(--rs-border-subtle); }
 .v-head { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 10px; }
 .v-list { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: var(--rs-text-secondary); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }

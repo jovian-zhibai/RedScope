@@ -186,7 +186,7 @@
         </div>
 
         <!-- Risk Acceptance -->
-        <div v-if="detailFinding.fix_status === 'accepted'" style="margin-top: 12px; padding: 10px; background: var(--rs-bg-secondary); border-radius: 6px; border-left: 3px solid var(--rs-warning);">
+        <div v-if="detailFinding.fix_status === 'accepted'" class="rs-hint rs-hint--warning" style="margin-top: 12px;">
           <div style="font-size: 13px; color: var(--rs-warning);">客户已接受该风险</div>
         </div>
 
@@ -658,7 +658,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.ev-item { border-left: 3px solid var(--rs-border, var(--rs-border-subtle)); padding: 8px 12px; margin-bottom: 10px; }
+.ev-item { border: 1px solid var(--rs-border-subtle); border-radius: var(--rs-r-2); padding: 8px 12px; margin-bottom: 8px; }
 .ev-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .ev-ts { font-size: 11px; color: var(--rs-text-secondary); font-family: ui-monospace, monospace; }
 .ev-note { font-size: 12px; color: var(--rs-text-primary); flex: 1; }
@@ -668,5 +668,5 @@ onMounted(load)
   border-radius: 4px; overflow: auto; max-height: 180px; white-space: pre-wrap;
   word-break: break-all; margin: 0; font-family: ui-monospace, monospace;
 }
-.ev-pre.cmd { border-left: 3px solid var(--rs-success, var(--rs-success)); cursor: pointer; }
+.ev-pre.cmd { border: 1px solid var(--rs-success-glow); cursor: pointer; }
 </style>

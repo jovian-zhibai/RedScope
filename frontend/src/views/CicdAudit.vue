@@ -126,7 +126,7 @@ onMounted(async () => {
 .page-head .hint { color: var(--rs-text-secondary); font-size: 13px; }
 .summary { display: flex; align-items: center; gap: 12px; font-size: 14px; margin-bottom: 12px; }
 .ok { color: var(--rs-text-secondary); font-size: 13px; padding: 12px 0; }
-.finding { border-left: 3px solid var(--rs-border, var(--rs-border-subtle)); padding: 10px 14px; margin-bottom: 12px; }
+.finding { border: 1px solid var(--rs-border-subtle); border-radius: var(--rs-r-2); padding: 10px 14px; margin-bottom: 8px; }
 .f-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .rule { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); }
 .f-detail { font-size: 13px; line-height: 1.7; }
