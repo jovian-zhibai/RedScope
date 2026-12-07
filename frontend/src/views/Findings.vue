@@ -5,6 +5,13 @@
       <div style="display: flex; gap: 8px;">
         <el-button v-if="selectedIds.length" size="small" @click="batchMarkFixed">批量标记已修复 ({{ selectedIds.length }})</el-button>
         <el-button v-if="selectedIds.length" size="small" @click="batchMarkFP">批量标记误报 ({{ selectedIds.length }})</el-button>
+        <!-- 客户说「都修完了」的时候用：一次几十条推进队列，再逐条验证 -->
+        <el-button v-if="selectedIds.length" size="small" type="warning" @click="batchMarkRetest">
+          批量标记待复测 ({{ selectedIds.length }})
+        </el-button>
+        <el-button size="small" @click="openRetestQueue">
+          复测队列<el-badge v-if="retestCount" :value="retestCount" style="margin-left:6px" />
+        </el-button>
         <el-button type="primary" size="small" @click="showAdd = true"><el-icon><Plus /></el-icon> 手动录入</el-button>
       </div>
     </div>
@@ -262,6 +269,35 @@
         <el-button type="primary" @click="addFinding">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 复测队列：待复测 + 复测未通过。渗透测试的核心闭环，原来只能一条条查 -->
+    <el-dialog v-model="retestQueueVisible" title="复测队列" width="880px">
+      <div style="margin-bottom: 12px; font-size: 12px; color: var(--rs-text-secondary);">
+        待复测 {{ retestQueue.length }} 条。客户说修完了的，逐条验证后在这里写结论。
+      </div>
+      <el-table :data="retestQueue" size="small" style="width: 100%" max-height="480">
+        <el-table-column prop="title" label="漏洞" min-width="240" />
+        <el-table-column prop="severity" label="等级" width="80">
+          <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
+        </el-table-column>
+        <el-table-column prop="host" label="目标" width="170" />
+        <el-table-column prop="fix_status" label="状态" width="110">
+          <template #default="{ row }">
+            <el-tag :type="row.fix_status === 'retest_pending' ? 'warning' : 'danger'" size="small">
+              {{ row.fix_status === 'retest_pending' ? '待复测' : '仍存在' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="openDetail(row)">去复测</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="retestQueueVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -489,6 +525,38 @@ const deleteFinding = async (row) => {
     await load()
   } catch (e) {
     if (e !== 'cancel' && e !== 'close') ElMessage.error('删除失败')
+  }
+}
+
+// 复测队列
+const retestQueue = ref([])
+const retestQueueVisible = ref(false)
+const retestCount = ref(0)
+
+const openRetestQueue = async () => {
+  retestQueueVisible.value = true
+  try {
+    const r = await api.get(`/projects/${pid}/findings/retest/queue`)
+    retestQueue.value = r.items || []
+    retestCount.value = r.total || 0
+  } catch (e) {
+    ElMessage.error(e?.friendlyMessage || '加载复测队列失败')
+  }
+}
+
+// 批量标记待复测：客户说「都修完了」时一次推进队列
+const batchMarkRetest = async () => {
+  try {
+    await ElMessageBox.confirm(
+      `把选中的 ${selectedIds.value.length} 条标记为「待复测」？\n标记后进复测队列，逐条验证再写结论。`,
+      '批量标记待复测', { type: 'info' })
+    const r = await api.post(`/projects/${pid}/findings/retest/batch-mark`,
+      { finding_ids: selectedIds.value, status: 'pending' })
+    ElMessage.success(`已标记 ${r.marked ?? selectedIds.value.length} 条为待复测`)
+    await load()
+    retestCount.value += (r.marked || 0)
+  } catch (e) {
+    if (e !== 'cancel') ElMessage.error(e?.friendlyMessage || '标记失败')
   }
 }
 

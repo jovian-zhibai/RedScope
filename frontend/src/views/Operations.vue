@@ -52,6 +52,16 @@
           <el-table-column prop="source_host" label="来源主机" width="150" />
           <el-table-column prop="reuse_count" label="复用" width="60" />
           <el-table-column prop="is_cracked" label="已破解" width="70"><template #default="{ row }">{{ row.is_cracked ? '✅' : '❌' }}</template></el-table-column>
+          <el-table-column label="操作" width="110">
+            <template #default="{ row }">
+              <!-- 复用是最直接的横向线索：一台机器的口令出现在多台上，
+                   拿到一个等于拿到一串。这个接口之前是 TODO 返回
+                   not_implemented，用户点了以为查过 —— 现在真能查 -->
+              <el-button link type="primary" size="small"
+                         :loading="checkingReuseId === row.id"
+                         @click="checkReuse(row)">检查复用</el-button>
+            </template>
+          </el-table-column>
         </el-table>
       </el-tab-pane>
 
@@ -186,6 +196,33 @@
       </el-form>
       <template #footer><el-button @click="showAddLoot = false">取消</el-button><el-button type="primary" @click="addLoot">添加</el-button></template>
     </el-dialog>
+
+    <!-- 凭据复用检测结果 -->
+    <el-dialog v-model="reuseVisible" title="口令复用检测" width="560px">
+      <div v-if="reuseResult">
+        <el-alert
+          :type="reuseResult.reuse_count > 0 ? 'warning' : 'success'"
+          :closable="false"
+          show-icon
+          style="margin-bottom: 14px">
+          <template #title>{{ reuseResult.advice }}</template>
+        </el-alert>
+        <div v-if="reuseResult.reuse_count > 0">
+          <div style="font-size: 13px; margin-bottom: 8px;">
+            同样用这个口令的还有 <strong>{{ reuseResult.reuse_count }}</strong> 台主机：
+          </div>
+          <el-table :data="reuseResult.matches" size="small" style="width:100%">
+            <el-table-column prop="username" label="用户名" width="140" />
+            <el-table-column prop="host" label="主机" min-width="160" />
+            <el-table-column prop="cred_type" label="类型" width="100" />
+          </el-table>
+        </div>
+        <div v-else style="font-size: 13px; color: var(--rs-text-secondary);">
+          这个口令只在这一处出现，没有横向复用的线索。
+        </div>
+      </div>
+      <template #footer><el-button @click="reuseVisible = false">关闭</el-button></template>
+    </el-dialog>
   </div>
 </template>
 
@@ -200,6 +237,27 @@ const pid = route.params.id
 const activeTab = ref('proxy')
 
 const proxies = ref([]); const credentials = ref([]); const hosts = ref([])
+
+// 口令复用检测
+const reuseVisible = ref(false)
+const reuseResult = ref(null)
+const checkingReuseId = ref(null)
+
+const checkReuse = async (row) => {
+  checkingReuseId.value = row.id
+  try {
+    const r = await api.post(`/projects/${pid}/ops/credentials/${row.id}/check-reuse`)
+    reuseResult.value = r
+    reuseVisible.value = true
+    // 同步刷新这一行的复用计数
+    const target = credentials.value.find(c => c.id === row.id)
+    if (target) target.reuse_count = r.reuse_count
+  } catch (e) {
+    ElMessage.error(e?.friendlyMessage || '检测失败')
+  } finally {
+    checkingReuseId.value = null
+  }
+}
 const timeline = ref([]); const cleanupItems = ref([]); const cleanupStats = ref({ total: 0, cleaned: 0, progress: 0 })
 const loots = ref([])
 
