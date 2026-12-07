@@ -300,3 +300,21 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.settings-page { width: 100%; }
+
+/* 系统配置四张卡两列：宽屏下不再一条竖到底、输入框拉成 1400px 面条 */
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: var(--rs-space-12);
+  align-items: start;
+}
+
+.settings-grid > .card { margin-bottom: 0; }
+
+@media (max-width: 900px) {
+  .settings-grid { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
