@@ -98,7 +98,7 @@
       </div>
     </header>
 
-    <div class="v2-main">
+    <div ref="mainRef" class="v2-main">
       <!-- 页面切换：退场 100ms + 进场 180ms ≈ 280ms。
            用 out-in 而不是同时进行：两页同时在文档流里会让内容高度塌一下，
            对着一张会跳的表格做渐隐，比不做动效更难受。 -->
@@ -243,6 +243,7 @@ const badgeOf = (to) => (to === '/v2/scanning' && activeScans.value ? String(act
 let healthTimer = null
 const showTerminal = ref(false)
 const paletteOpen = ref(false)
+const mainRef = ref(null)
 const paletteTrigger = ref(null)
 
 const showQuickCreate = ref(false)
@@ -310,6 +311,12 @@ const breadcrumbs = computed(() => {
     crumbs.push({ label: route.meta.title })
   }
   return crumbs
+})
+
+// 换页回到顶部：不然从长表格点进详情，会停在上一个页面的滚动位置，
+// 看起来像「新页面只有一半内容」
+watch(() => route.path, () => {
+  if (mainRef.value) mainRef.value.scrollTop = 0
 })
 
 watch(() => route.params.id, async (id) => {
