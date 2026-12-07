@@ -6,7 +6,7 @@ import warnings
 
 class Settings(BaseSettings):
     app_name: str = "RedScope"
-    app_version: str = "1.0.0"
+    app_version: str = "3.0.0"
     environment: str = "development"
     debug: bool = False
 

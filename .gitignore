@@ -36,3 +36,10 @@ data/*.key
 
 # 接口覆盖脚本的 openapi 缓存（本地生成）
 .openapi.json
+
+# AI 客户端工作目录（剪贴板/会话标题，不属于项目）
+.reasonix/
+reasonix.toml
+.env.bak*
+.env.*.bak
+docs/ui-screenshots-final/

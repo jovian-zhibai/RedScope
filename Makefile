@@ -182,11 +182,23 @@ bundle:
 		echo ""; \
 	fi
 	@rm -rf dist/bundle && mkdir -p dist/bundle/images
-	@echo "打包源码（排除 ._* 和 .DS_Store）"
+	@echo "打包源码（排除 ._* / .DS_Store / 敏感文件 / 开发过程文档）"
 	@tar --exclude='.git' --exclude='node_modules' --exclude='frontend/dist' \
 	     --exclude='__pycache__' --exclude='*.pyc' --exclude='.DS_Store' \
 	     --exclude='._*' --exclude='data/output' --exclude='output' \
 	     --exclude='dist' \
+	     --exclude='./.env' --exclude='.env.bak*' \
+	     --exclude='./data/init-password' --exclude='./selfcheck.json' \
+	     --exclude='./data/postgres' --exclude='./data/redis' \
+	     --exclude='*.log' --exclude='*.pid' \
+	     --exclude='./docs/ui-screenshots' --exclude='./docs/ui-screenshots-v3' \
+	     --exclude='./docs/ui-screenshots-final' \
+	     --exclude='./docs/design-prompt*.md' --exclude='./docs/design-notes.md' \
+	     --exclude='./docs/design-handoff.md' --exclude='./docs/design-acceptance.md' \
+	     --exclude='./docs/design-language.md' \
+	     --exclude='./docs/ui-map.md' --exclude='./docs/api-page-matrix.md' \
+	     --exclude='./docs/design-coverage-*.md' \
+	     --exclude='./.reasonix' \
 	     -czf dist/bundle/redscope-src.tar.gz .
 	@echo "导出引擎镜像（$$(uname -m) 架构 —— 只能在同一架构的机器上 load）"
 	@for spec in projectdiscovery/nuclei:v3.3.8 instrumentisto/nmap:latest \
