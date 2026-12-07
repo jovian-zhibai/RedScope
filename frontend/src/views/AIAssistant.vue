@@ -9,7 +9,7 @@
         </p>
       </div>
       <div class="rs-page-head__actions">
-        <el-select v-model="projectId" placeholder="关联项目（可选）" clearable style="width: 200px;">
+        <el-select v-model="projectId" placeholder="关联项目（可选）" clearable class="rs-w-200">
           <el-option v-for="p in projects" :key="p.id" :value="p.id" :label="p.name" />
         </el-select>
         <el-button :disabled="!messages.length" @click="clearChat">清空对话</el-button>
@@ -571,6 +571,10 @@ const runNLQuery = async () => {
 @media (max-width: 1180px) {
   .ai-grid { grid-template-columns: minmax(0, 1fr); }
   .ai-chat { height: 62vh; }
+}
+
+@media (min-width: 1680px) {
+  .ai-grid { grid-template-columns: minmax(0, 1fr) 400px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

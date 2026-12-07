@@ -1,5 +1,5 @@
 <template>
-  <div ref="termContainer" style="height: 100%; min-height: 300px; background: var(--rs-bg-void); border-radius: 4px;"></div>
+  <div ref="termContainer" class="term-host"></div>
 </template>
 
 <script setup>

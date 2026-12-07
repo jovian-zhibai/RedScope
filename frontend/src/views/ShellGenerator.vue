@@ -13,19 +13,19 @@
       show-icon
       title="仅限已获书面授权的测试环境"
       description="在未授权的系统上使用反弹 Shell 可能构成犯罪。生成前请确认你手上的授权范围。"
-      style="margin-bottom: 20px"
+      class="rs-mb-20"
     />
 
     <div class="card form-card">
       <el-form :inline="true" label-width="80px">
         <el-form-item label="回连 IP">
-          <el-input v-model="ip" placeholder="你的监听机 IP" style="width: 200px" />
+          <el-input v-model="ip" placeholder="你的监听机 IP" class="rs-w-200" />
         </el-form-item>
         <el-form-item label="端口">
           <el-input-number v-model="port" :min="1" :max="65535" controls-position="right" />
         </el-form-item>
         <el-form-item label="类型">
-          <el-select v-model="kind" style="width: 220px" filterable>
+          <el-select v-model="kind" class="rs-w-220" filterable>
             <el-option-group
               v-for="g in grouped"
               :key="g.cat"
@@ -71,10 +71,10 @@
       </div>
     </div>
 
-    <div class="card form-card" style="margin-top: 16px">
-      <div class="result-head" style="margin-bottom: 12px">
+    <div class="card form-card rs-mt-16">
+      <div class="result-head rs-mb-12">
         <span>监听命令（在你自己的机器上跑）</span>
-        <el-select v-model="listenerKind" size="small" style="width: 220px">
+        <el-select v-model="listenerKind" size="small" class="rs-w-220">
           <el-option v-for="l in listenerOptions" :key="l.id" :label="l.name" :value="l.id" />
         </el-select>
       </div>

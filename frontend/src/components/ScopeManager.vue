@@ -48,10 +48,10 @@
       <h3 class="rs-section__title rs-mb-8">变更历史</h3>
       <el-timeline>
         <el-timeline-item v-for="log in changelog" :key="log.id" :timestamp="log.changed_at?.replace('T', ' ').slice(0, 19)" placement="top">
-          <span style="font-size: 13px;">
+          <span>
             <el-tag :type="log.action === 'add' ? 'success' : 'danger'" size="small">{{ log.action === 'add' ? '新增' : '删除' }}</el-tag>
             {{ log.target_value }}
-            <span v-if="log.reason" style="color: var(--rs-text-secondary); margin-left: 8px;">{{ log.reason }}</span>
+            <span v-if="log.reason" class="sm-reason">{{ log.reason }}</span>
           </span>
         </el-timeline-item>
       </el-timeline>

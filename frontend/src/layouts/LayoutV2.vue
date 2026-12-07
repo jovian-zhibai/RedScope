@@ -99,7 +99,14 @@
     </header>
 
     <div class="v2-main">
-      <router-view @quick-create="showQuickCreate = true" />
+      <!-- 页面切换：退场 100ms + 进场 180ms ≈ 280ms。
+           用 out-in 而不是同时进行：两页同时在文档流里会让内容高度塌一下，
+           对着一张会跳的表格做渐隐，比不做动效更难受。 -->
+      <router-view v-slot="{ Component, route: current }">
+        <transition name="page" mode="out-in">
+          <component :is="Component" :key="current.path" @quick-create="showQuickCreate = true" />
+        </transition>
+      </router-view>
     </div>
 
     <CommandPalette v-model="paletteOpen" :actions="paletteActions" />

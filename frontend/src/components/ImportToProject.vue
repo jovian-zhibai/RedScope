@@ -3,18 +3,18 @@
     <el-button size="small" :type="type" :plain="plain" @click="open">导入为漏洞</el-button>
 
     <el-dialog v-model="visible" title="导入为漏洞" width="460px">
-      <div v-if="!projects.length" class="sub" style="margin-bottom: 12px">
+      <div v-if="!projects.length" class="sub rs-mb-12">
         还没有项目，先去「项目」页建一个。
       </div>
       <el-select v-model="pid" placeholder="选择项目" class="rs-w-full" @change="loadSources">
         <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
       </el-select>
-      <div class="sub" style="margin-top: 10px">
+      <div class="sub rs-mt-8">
         会按 {{ sourceName }} 的粒度生成条目（同一结果重复导入自动去重）。
       </div>
-      <div v-if="supportedSources.length" class="sub" style="margin-top: 8px">
+      <div v-if="supportedSources.length" class="sub rs-mt-8">
         也支持直接导入：
-        <span v-for="(sname, i) in supportedSources" :key="i" class="rs-engine-tag" style="margin-right: 4px">{{ sname }}</span>
+        <span v-for="(sname, i) in supportedSources" :key="i" class="rs-engine-tag rs-mr-4">{{ sname }}</span>
       </div>
       <template #footer>
         <el-button @click="visible = false">取消</el-button>

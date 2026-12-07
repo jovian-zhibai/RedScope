@@ -19,7 +19,7 @@
       <el-table-column prop="name" label="模板名称" min-width="200">
         <template #default="{ row }">
           {{ row.name }}
-          <el-tag v-if="row.is_builtin" size="small" type="info" style="margin-left: 6px;">内置</el-tag>
+          <el-tag v-if="row.is_builtin" size="small" type="info" class="rs-ml-8">内置</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="report_type" label="类型" width="100" />
@@ -44,7 +44,7 @@
           <el-input v-model="form.name" placeholder="如：XX 银行标准渗透报告" />
         </el-form-item>
         <el-form-item label="类型">
-          <el-select v-model="form.report_type" style="width: 200px;">
+          <el-select v-model="form.report_type" class="rs-w-200">
             <el-option value="pentest" label="渗透测试" />
             <el-option value="retest" label="复测报告" />
             <el-option value="quick" label="快速交付" />
@@ -59,9 +59,9 @@
           <el-input v-model="form.cover_config.company" placeholder="出现在封面，如：XX 安全服务有限公司" />
         </el-form-item>
         <el-form-item label="Logo">
-          <div style="display: flex; align-items: center; gap: 10px;">
+          <div class="rt-logo-row">
             <img v-if="form.cover_config.logo_path" :src="logoSrc" alt="logo"
-                 style="height: 36px; border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 4px; padding: 2px;" />
+                 class="rt-logo-preview" />
             <el-upload
               :show-file-list="false"
               :http-request="uploadLogo"
@@ -272,6 +272,14 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.rt-logo-row { display: flex; align-items: center; gap: var(--rs-space-8); }
+.rt-logo-preview {
+  height: 36px;
+  padding: 2px;
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+}
+
 .rt-page { padding: 4px; }
 .rt-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
 .rt-title { margin: 0; font-size: 16px; font-weight: 700; }

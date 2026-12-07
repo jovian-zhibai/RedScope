@@ -5,12 +5,12 @@
         <h2 class="rs-page-head__title">工具管理</h2>
       </div>
       <div class="rs-page-head__actions">
-        <el-select v-model="filterCategory" placeholder="分类筛选" clearable size="small" style="width: 140px;">
+        <el-select v-model="filterCategory" placeholder="分类筛选" clearable size="small" class="rs-w-140">
           <el-option v-for="c in categoryOptions" :key="c.value" :value="c.value" :label="c.label" />
         </el-select>
         <el-button size="small" @click="exportPlugins"><el-icon><Download /></el-icon> 导出</el-button>
         <el-button size="small" @click="triggerImport"><el-icon><Upload /></el-icon> 导入</el-button>
-        <input ref="importFileRef" type="file" accept=".json" style="display: none;" @change="importPlugins" />
+        <input ref="importFileRef" type="file" accept=".json" class="pg-file" @change="importPlugins" />
         <el-button size="small" @click="showAdd = true"><el-icon><Plus /></el-icon> 添加自定义工具</el-button>
         <el-button type="primary" size="small" @click="reloadPlugins"><el-icon><Refresh /></el-icon> 重新加载</el-button>
       </div>
@@ -73,11 +73,11 @@
         <el-form-item v-if="toolForm.run_mode === 'docker'" label="Docker 镜像"><el-input v-model="toolForm.docker_image" placeholder="如 my-tool:latest" /></el-form-item>
         <el-form-item v-if="toolForm.run_mode === 'local'" label="本地路径">
           <el-input v-model="toolForm.local_binary" placeholder="如 /usr/local/bin/my-tool 或 python3 /opt/scripts/scan.py" />
-          <div style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 4px;">支持: 二进制、Python脚本、Shell脚本</div>
+          <div class="rs-note rs-note--sm rs-mt-4">支持: 二进制、Python脚本、Shell脚本</div>
         </el-form-item>
         <el-form-item label="执行命令" required>
           <el-input v-model="toolForm.command" placeholder="如 my-tool scan {target} -o /output/result.json" />
-          <div style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 4px;">可用变量: {target} {url} {domain} {extra_args}</div>
+          <div class="rs-note rs-note--sm rs-mt-4">可用变量: {target} {url} {domain} {extra_args}</div>
         </el-form-item>
         <el-form-item label="输出格式">
           <el-select v-model="toolForm.output_format">

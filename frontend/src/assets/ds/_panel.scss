@@ -502,6 +502,11 @@
   .rs-tool-pane { position: static; }
 }
 
+// 超宽屏：左栏跟着涨一点就够，剩下的宽度留给结果区（表和图才是主体）
+@media (min-width: 1680px) {
+  .rs-tool-grid { grid-template-columns: minmax(380px, 440px) minmax(0, 1fr); }
+}
+
 // ── 极少量排版工具类 ──
 // 「页面里不许写死 px」这条规则，如果只有禁令没有替代品，最后一定会有人写内联样式。
 // 这里只收三类高频、且不可能有语义名字的东西：间距、纯文本块、一行两端对齐。
@@ -513,6 +518,14 @@ $rs-spaces: (4, 6, 8, 12, 16, 20, 24);
 }
 
 .rs-ml-8 { margin-left: var(--rs-space-8); }
+.rs-mr-4 { margin-right: var(--rs-space-4); }
+
+// 条件着色：值本身不写死在模板里，交给 class
+.rs-text-danger { color: var(--rs-danger); }
+.rs-text-warning { color: var(--rs-warning); }
+.rs-text-success { color: var(--rs-success); }
+.rs-strong { font-weight: 600; }
+.rs-text-muted { color: var(--rs-text-placeholder); }
 .rs-w-full { width: 100%; }
 
 .rs-flex-between {
@@ -545,7 +558,7 @@ $rs-spaces: (4, 6, 8, 12, 16, 20, 24);
 }
 
 // 控件宽度也走刻度：下拉框、输入框的宽度不该每页写一个数字
-$rs-widths: (96, 120, 130, 140, 160, 180, 200, 240, 280, 320);
+$rs-widths: (96, 120, 130, 140, 160, 180, 200, 220, 240, 280, 300, 320);
 @each $w in $rs-widths {
   .rs-w-#{$w} { width: #{$w}px; }
 }

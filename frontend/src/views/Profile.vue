@@ -1,12 +1,12 @@
 <template>
-  <div style="max-width: 600px;">
+  <div class="profile-page">
     <div class="rs-page-head">
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">个人设置</h2>
       </div>
     </div>
-    <div class="card" style="padding: 20px; margin-bottom: 16px;">
-      <h3 style="margin-bottom: 16px;">基本信息</h3>
+    <div class="card rs-mb-16">
+      <h3 class="rs-h3 rs-mb-16">基本信息</h3>
       <el-form :model="profile" label-width="80px">
         <el-form-item label="用户名"><el-input :model-value="profile.username" disabled /></el-form-item>
         <el-form-item label="角色"><el-tag>{{ profile.role }}</el-tag></el-form-item>
@@ -16,8 +16,8 @@
         <el-form-item><el-button type="primary" @click="saveProfile" :loading="saving">保存</el-button></el-form-item>
       </el-form>
     </div>
-    <div class="card" style="padding: 20px;">
-      <h3 style="margin-bottom: 16px;">修改密码</h3>
+    <div class="card">
+      <h3 class="rs-h3 rs-mb-16">修改密码</h3>
       <el-form :model="pwdForm" label-width="80px">
         <el-form-item label="原密码"><el-input v-model="pwdForm.old_password" type="password" show-password /></el-form-item>
         <el-form-item label="新密码"><el-input v-model="pwdForm.new_password" type="password" show-password placeholder="至少8位，含字母+数字" /></el-form-item>

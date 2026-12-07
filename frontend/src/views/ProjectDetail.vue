@@ -1,4 +1,5 @@
 <template>
+  <div class="pd-root">
   <div v-if="project">
     <!-- 项目头：名称 + 合规元信息 + 全局动作 -->
     <div class="rs-proj-head">
@@ -605,6 +606,7 @@
     <p class="rs-state__title">正在加载项目…</p>
   </div>
   <RsState v-else :state="'error'" :error="loadError" title="项目打不开" description="项目可能已被删除，或当前账号没有权限。" @retry="loadProject" />
+  </div>
 </template>
 
 <script setup>
@@ -1173,6 +1175,11 @@ const saveRecording = async () => {
   grid-template-columns: 188px minmax(0, 1fr);
   gap: var(--rs-space-16);
   align-items: start;
+}
+
+/* 超宽屏：表格该占满，但段落文字不该跟着拉到 200 字一行 */
+@media (min-width: 1680px) {
+  .rs-proj-body { grid-template-columns: 208px minmax(0, 1fr); }
 }
 
 .rs-subnav {

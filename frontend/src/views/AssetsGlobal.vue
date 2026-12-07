@@ -8,7 +8,7 @@
         </p>
       </div>
       <div class="rs-page-head__actions">
-        <el-input v-model="searchText" placeholder="搜索主机 / IP" clearable style="width: 240px;" @input="onSearch">
+        <el-input v-model="searchText" placeholder="搜索主机 / IP" clearable class="rs-w-240" @input="onSearch">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
         <el-button @click="$router.push('/v2/projects')">项目管理</el-button>

@@ -56,7 +56,7 @@
         <el-input
           v-model="routeTarget"
           placeholder="10.0.0.15"
-          style="width: 240px;"
+          class="rs-w-240"
           clearable
           @keyup.enter="queryRoute"
         />

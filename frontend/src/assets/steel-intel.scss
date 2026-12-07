@@ -455,3 +455,37 @@
 
   &:hover { background: var(--rs-text-placeholder); background-clip: content-box; }
 }
+
+// ── 页面切换 ──
+// 只动 opacity 和 transform（不动 width/height/top/left），退场比进场快，
+// 合起来约 280ms —— 和设计语言里「页面切换 280ms」对得上。
+// out-in：先退场再进场，避免两页同时占文档流导致内容高度抖动。
+// 减弱动效时全部归零，不做「淡一点」这种折中。
+.page-enter-active {
+  transition: opacity 180ms var(--rs-ease-in), transform 180ms var(--rs-ease-in);
+}
+
+.page-leave-active {
+  transition: opacity 100ms var(--rs-ease-out), transform 100ms var(--rs-ease-out);
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(3px);
+}
+
+.page-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active,
+  .page-leave-active {
+    transition: none;
+  }
+
+  .page-enter-from,
+  .page-leave-to {
+    transform: none;
+  }
+}

@@ -85,7 +85,7 @@
 
       <el-table-column label="漏洞" width="80" align="right">
         <template #default="{ row }">
-          <span class="rs-num" :style="row.finding_count ? 'color: var(--rs-warning)' : ''">{{ row.finding_count ?? 0 }}</span>
+          <span class="rs-num" :class="{ 'rs-text-warning': row.finding_count }">{{ row.finding_count ?? 0 }}</span>
         </template>
       </el-table-column>
 

@@ -89,7 +89,7 @@
 
       <el-table-column label="漏洞" width="80" align="right">
         <template #default="{ row }">
-          <span class="rs-num" :style="row.vulns_found ? 'color: var(--rs-danger); font-weight: 600' : 'color: var(--rs-text-placeholder)'">
+          <span class="rs-num rs-strong" :class="row.vulns_found ? 'rs-text-danger' : 'rs-text-muted'">
             {{ row.vulns_found || 0 }}
           </span>
         </template>
@@ -129,7 +129,7 @@
           </div>
           <div class="rs-fact">
             <span class="rs-fact__label">发现漏洞</span>
-            <span class="rs-fact__value rs-num" :style="detailScan.vulns_found ? 'color: var(--rs-danger)' : ''">{{ detailScan.vulns_found || 0 }}</span>
+            <span class="rs-fact__value rs-num" :class="{ 'rs-text-danger': detailScan.vulns_found }">{{ detailScan.vulns_found || 0 }}</span>
           </div>
           <div class="rs-fact">
             <span class="rs-fact__label">耗时</span>

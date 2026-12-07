@@ -1,4 +1,5 @@
 <template>
+  <div class="ks-page">
   <div>
     <div class="rs-page-head">
       <div class="rs-page-head__main">
@@ -12,7 +13,7 @@
     </div>
     <div class="rs-row rs-mb-16">
       <el-input v-model="keyword" placeholder="搜索漏洞..." class="rs-w-320" @keyup.enter="search" />
-      <el-select v-model="severity" placeholder="等级" clearable style="width: 120px;" @change="search">
+      <el-select v-model="severity" placeholder="等级" clearable class="rs-w-120" @change="search">
         <el-option value="critical" label="严重" /><el-option value="high" label="高危" /><el-option value="medium" label="中危" />
       </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
@@ -109,6 +110,7 @@
         <pre class="rs-code">{{ detailItem.description || '暂无描述' }}</pre>
       </div>
     </el-drawer>
+  </div>
 </template>
 
 <script setup>

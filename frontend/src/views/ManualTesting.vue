@@ -69,7 +69,7 @@
           </el-table-column>
           <el-table-column prop="content" label="Payload" min-width="350">
             <template #default="{ row }">
-              <code style="font-size: 12px; color: var(--rs-danger); background: var(--rs-bg-secondary); padding: 2px 6px; border-radius: 3px; word-break: break-all;">{{ row.content }}</code>
+              <code class="mt-payload">{{ row.content }}</code>
             </template>
           </el-table-column>
           <el-table-column prop="applicable_scene" label="适用场景" width="150" />

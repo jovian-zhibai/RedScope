@@ -73,9 +73,9 @@
       <span class="ac-lg"><i class="dot k-foothold"></i>立足点</span>
       <span class="ac-lg"><i class="dot k-lateral"></i>横向</span>
       <span class="ac-lg-sep"></span>
-      <span class="ac-lg"><i class="sev-dot" style="background:var(--rs-danger)"></i>严重</span>
-      <span class="ac-lg"><i class="sev-dot" style="background:var(--rs-warning)"></i>高危</span>
-      <span class="ac-lg"><i class="sev-dot" style="background:var(--rs-warning)"></i>中危</span>
+      <span class="ac-lg"><i class="sev-dot is-critical"></i>严重</span>
+      <span class="ac-lg"><i class="sev-dot is-warning"></i>高危</span>
+      <span class="ac-lg"><i class="sev-dot is-warning"></i>中危</span>
     </div>
 
     <!-- 文本版（报告里也用这个） -->
@@ -221,6 +221,10 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.sev-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.sev-dot.is-critical { background: var(--rs-danger); }
+.sev-dot.is-warning { background: var(--rs-warning); }
+
 .ac-page { padding: 4px; }
 .ac-toolbar { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
 .ac-title { margin: 0; font-size: 16px; font-weight: 700; }

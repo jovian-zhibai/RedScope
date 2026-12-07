@@ -111,7 +111,7 @@
 
       <el-table-column v-if="!hidden.vulns" label="漏洞" width="80" align="right">
         <template #default="{ row }">
-          <span class="rs-num" :style="row.vulns_found ? 'color: var(--rs-danger); font-weight: 600' : 'color: var(--rs-text-placeholder)'">
+          <span class="rs-num rs-strong" :class="row.vulns_found ? 'rs-text-danger' : 'rs-text-muted'">
             {{ row.vulns_found || 0 }}
           </span>
         </template>

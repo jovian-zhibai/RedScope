@@ -28,7 +28,7 @@
     </div>
 
     <div class="rs-toolbar">
-      <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 140px;" @change="load">
+      <el-select v-model="filterStatus" placeholder="全部状态" clearable class="rs-w-140" @change="load">
         <el-option value="unfixed" label="未修复" /><el-option value="fixing" label="修复中" />
         <el-option value="fixed" label="已修复" />
       </el-select>
