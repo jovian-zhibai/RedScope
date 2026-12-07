@@ -127,13 +127,18 @@ def main():
         print(f"  {'✓' if passed else '✗'} {name}")
         ok += 1 if passed else 0
 
-    # 已修的不该在待办里
+    # 已修的不该在待办里。
+    #
+    # 必须用**完整标题**匹配，不能截掉「 - 路径」部分：
+    # 一个项目里可能有三条「CSRF 防护缺失 - /vulnerabilities/xxx/」，
+    # 复测的只有其中一条，另外两条没修、本来就该留在待办里。
+    # 截成「CSRF 防护缺失」会把那两条也算进来，判成失败 ——
+    # 实测就这样误报过一次（4/5，实际产品行为完全正确）。
     i = full.find("修复优先级建议")
     tail = full[i:] if i >= 0 else ""
     title0 = items[0].get("title", "")
-    key = title0.split(" - ")[0]
-    in_todo = key in tail
-    print(f"  {'✓' if not in_todo else '✗'} 已复测项不在修复建议里（{key}）")
+    in_todo = bool(title0) and title0 in tail
+    print(f"  {'✓' if not in_todo else '✗'} 已复测项不在修复建议里（{title0[:48]}）")
     ok += 1 if not in_todo else 0
 
     print(f"\n{ok}/{len(checks)+1} 通过")
