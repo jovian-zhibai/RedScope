@@ -541,43 +541,54 @@ RedScope 最复杂的页面，730 行代码，28 个接口。不是一堆表格�
 
 ---
 
-# 截图（共 47 张，1600px 宽）
+# 截图（51 张，1600px 宽）
 
-## A. 页面 · 暗色 · 空数据（01–20）
+## 分组
 
-数据库清空后截的。**空状态是设计难点**，正好看这些。
+| 组 | 文件 | 说明 |
+|---|---|---|
+| A. 页面 · 暗色 · 空数据 | `01`–`20` | 数据库清空后截的。**空状态是设计难点**，正好看这些 |
+| B. 页面 · 暗色 · 有数据 | `21`–`28` | 1 个项目 / 1 个资产 / 1 条漏洞，真扫 DVWA 出来的 |
+| C. 亮色主题 | `L1`–`L6` | 代码支持切换（顶栏 ☀/☽），但亮色明显弱于暗色 |
+| D. 弹窗 | `d01`–`d10` | 表单类弹窗 7 个 |
+| E. 组件与异常页 | `c01`–`c07` | 终端 / 登录 / 404 / 拓扑 / 边界管理 / 攻击链 |
+| F. 加载与错误态 | `s01`–`s04` | 慢网和请求失败的界面 |
 
-## B. 页面 · 暗色 · 有真实数据（21–28）
+## 加载与错误态（s01–s04）
 
-1 个项目 / 1 个资产 / 1 条漏洞，真扫 DVWA 出来的。
+这几张是用 `docker pause` 把后端冻住截的 —— 请求真的挂着，不是模拟。
 
-## C. 页面 · 亮色主题（L1–L6）
-
-代码支持切换主题（顶栏 ☀/☽），但亮色版明显弱于暗色：
-二级文字、表头、空状态文字对比度不足；卡片边框和分割线过淡；
-层级主要靠留白撑，整体偏「洗白」。亮色是重做时的重点。
-
-## D. 弹窗（d01–d10）
-
-弹窗是高频交互，之前一张都没截。这 7 个是能直接打开的表单类弹窗。
-
-## E. 组件与异常页（c01–c07）
-
-| 截图 | 内容 |
+| 文件 | 状态 |
 |---|---|
-| `c01-terminal-panel` | 底部终端（Ctrl+~ 唤起，xterm.js） |
-| `c02-login` | 登录页 |
-| `c03-not-found` | 404 页 |
-| `c05-network-topology` | 网络拓扑（SVG 渲染） |
-| `c06-scope-manager` | 边界管理（授权范围规则 + 变更历史） |
-| `c07-attack-chain-tab` | 攻击链 tab |
+| `s01-state-loading-projects` | 表格加载中（遮罩 + 转圈，**无文字提示**） |
+| `s02-state-loading-assets` | 同上 |
+| `s03-state-loading-vulns` | 同上 |
+| `s04-state-error` | 30 秒超时后的错误态，显示中文「请求超时，后端服务没有响应」 |
+
+**设计要点**：
+
+1. **加载中只有转圈，没有文字** —— 用户不知道在等什么。长列表可以考虑骨架屏。
+2. **错误态目前借用了空状态的版式** —— 红色文字 + 重试按钮，位置在表格中间。
+   设计上应该和「真的没数据」有明显区分。
+3. **22 个页面还没有 loading 变量** —— 请求期间是纯空白。这是设计要统一解决的。
+
+## 这轮修掉的 UI bug（不在设计范围，但影响截图）
+
+- 顶栏三个服务状态灯是**写死的 HTML**，永远是绿的 → 接真实 `/health`
+- 5 个列表页**没有 v-loading**，请求期间空白
+- 加载中**同时显示「还没有项目」** —— 用户以为数据丢了
+- 请求失败显示 `timeout of 30000ms exceeded` → 统一翻成中文人话
 
 ## 全部文件
 
-**页面**：`01-dashboard.png`、`02-projects.png`、`03-scanning.png`、`04-vulns.png`、`05-assets.png`、`06-mobile-scan.png`、`07-api-diff.png`、`08-alert-triage.png`、`09-log-analysis.png`、`10-ai-scan.png`、`11-cicd.png`、`12-shell.png`、`13-ai.png`、`14-knowledge.png`、`15-plugins.png`、`16-labs.png`、`17-report-templates.png`、`18-settings.png`、`19-profile.png`、`20-baseline.png`、`21-project-detail.png`、`22-project-assets.png`、`23-project-scanning.png`、`24-project-findings.png`、`25-project-operations.png`、`26-project-attack-chain.png`、`27-project-testing.png`、`28-project-llm-test.png`
+**A**：`01-dashboard`、`02-projects`、`03-scanning`、`04-vulns`、`05-assets`、`06-mobile-scan`、`07-api-diff`、`08-alert-triage`、`09-log-analysis`、`10-ai-scan`、`11-cicd`、`12-shell`、`13-ai`、`14-knowledge`、`15-plugins`、`16-labs`、`17-report-templates`、`18-settings`、`19-profile`、`20-baseline`
 
-**亮色**：`L1-dashboard.png`、`L2-projects.png`、`L3-project-detail.png`、`L4-vulns.png`、`L5-plugins.png`、`L6-settings.png`
+**B**：`21-project-detail`、`22-project-assets`、`23-project-scanning`、`24-project-findings`、`25-project-operations`、`26-project-attack-chain`、`27-project-testing`、`28-project-llm-test`
 
-**组件**：`c01-terminal-panel.png`、`c02-login.png`、`c03-not-found.png`、`c05-network-topology.png`、`c06-scope-manager.png`、`c07-attack-chain-tab.png`
+**C**：`L1-dashboard`、`L2-projects`、`L3-project-detail`、`L4-vulns`、`L5-plugins`、`L6-settings`
 
-**弹窗**：`d01-projects-new.png`、`d02-project-scan.png`、`d03-project-assets-add.png`、`d07-baseline-check.png`、`d08-knowledge-add.png`、`d09-plugins-add.png`、`d10-templates-new.png`
+**D**：`d01-projects-new`、`d02-project-scan`、`d03-project-assets-add`、`d07-baseline-check`、`d08-knowledge-add`、`d09-plugins-add`、`d10-templates-new`
+
+**E**：`c01-terminal-panel`、`c02-login`、`c03-not-found`、`c05-network-topology`、`c06-scope-manager`、`c07-attack-chain-tab`
+
+**F**：`s01-state-loading-projects`、`s02-state-loading-assets`、`s03-state-loading-vulns`、`s04-state-error`
