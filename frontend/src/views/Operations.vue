@@ -1,18 +1,27 @@
 <template>
   <div>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">作战管理</h2>
+        <p class="rs-page-head__desc">
+          代理隧道、凭据、已控主机、时间线、战果与战后清理。凭据行的「检查复用」会查出同一口令出现在哪几台机器上 —— 这是最直接的横向线索。
+        </p>
+      </div>
+    </div>
+
     <el-tabs v-model="activeTab">
       <el-tab-pane label="代理隧道" name="proxy">
         <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
           <h3>代理节点</h3>
           <el-button size="small" type="primary" @click="showAddProxy = true"><el-icon><Plus /></el-icon> 添加节点</el-button>
         </div>
-        <el-table :data="proxies">
+        <el-table v-loading="loading" :data="proxies">
           <el-table-column prop="name" label="名称" width="120" />
           <el-table-column prop="proxy_type" label="类型" width="80" />
           <el-table-column label="地址" width="200"><template #default="{ row }">{{ row.host }}:{{ row.port }}</template></el-table-column>
-          <el-table-column prop="status" label="状态" width="100">
+          <el-table-column prop="status" label="状态" width="110">
             <template #default="{ row }">
-              <span>{{ {online:'🟢',offline:'🔴',unstable:'🟡',unknown:'⚪'}[row.status] }} {{ row.status }}</span>
+              <span class="rs-status" :class="proxyStatusClass[row.status] || 'skipped'">{{ proxyStatusLabel[row.status] || row.status }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="latency_ms" label="延迟" width="80"><template #default="{ row }">{{ row.latency_ms ? row.latency_ms + 'ms' : '-' }}</template></el-table-column>
@@ -43,7 +52,7 @@
           <h3>凭据列表</h3>
           <el-button size="small" type="primary" @click="showAddCred = true"><el-icon><Plus /></el-icon> 添加凭据</el-button>
         </div>
-        <el-table :data="credentials">
+        <el-table v-loading="loading" :data="credentials">
           <el-table-column prop="cred_type" label="类型" width="120" />
           <el-table-column prop="username" label="用户名" width="150" />
           <el-table-column prop="secret_masked" label="密码/Hash" width="200" />
@@ -51,7 +60,7 @@
           <el-table-column prop="source" label="来源" width="150" />
           <el-table-column prop="source_host" label="来源主机" width="150" />
           <el-table-column prop="reuse_count" label="复用" width="60" />
-          <el-table-column prop="is_cracked" label="已破解" width="70"><template #default="{ row }">{{ row.is_cracked ? '✅' : '❌' }}</template></el-table-column>
+          <el-table-column prop="is_cracked" label="已破解" width="90"><template #default="{ row }"><span class="rs-status" :class="row.is_cracked ? 'done' : 'skipped'">{{ row.is_cracked ? '已破解' : '未破解' }}</span></template></el-table-column>
           <el-table-column label="操作" width="110">
             <template #default="{ row }">
               <!-- 复用是最直接的横向线索：一台机器的口令出现在多台上，
@@ -70,7 +79,7 @@
           <h3>已控主机</h3>
           <el-button size="small" type="primary" @click="showAddHost = true"><el-icon><Plus /></el-icon> 添加主机</el-button>
         </div>
-        <el-table :data="hosts">
+        <el-table v-loading="loading" :data="hosts">
           <el-table-column prop="ip" label="IP" width="150" />
           <el-table-column prop="hostname" label="主机名" width="150" />
           <el-table-column prop="access_level" label="权限" width="120">
@@ -83,7 +92,7 @@
           <el-table-column prop="shell_type" label="Shell类型" width="120" />
           <el-table-column prop="persistence" label="维持方式" width="150" />
           <el-table-column prop="status" label="状态" width="80">
-            <template #default="{ row }">{{ {active:'🟢',lost:'🔴',cleaned:'⚪'}[row.status] }}</template>
+            <template #default="{ row }"><span class="rs-status" :class="row.status === 'active' ? 'running' : row.status === 'lost' ? 'failed' : 'skipped'">{{ {active:'在线',lost:'失联',cleaned:'已清理'}[row.status] || row.status }}</span></template>
           </el-table-column>
           <el-table-column prop="entry_method" label="入侵方式" min-width="200" />
           <el-table-column label="操作" width="120">
@@ -143,7 +152,7 @@
           <h3>战果记录</h3>
           <el-button size="small" type="primary" @click="showAddLoot = true"><el-icon><Plus /></el-icon> 记录战果</el-button>
         </div>
-        <el-table :data="loots">
+        <el-table v-loading="loading" :data="loots">
           <el-table-column prop="loot_type" label="类型" width="120" />
           <el-table-column prop="title" label="标题" min-width="250" />
           <el-table-column prop="impact" label="影响" width="80"><template #default="{ row }"><span class="severity-badge" :class="row.impact">{{ row.impact }}</span></template></el-table-column>
@@ -238,6 +247,13 @@ const activeTab = ref('proxy')
 
 const proxies = ref([]); const credentials = ref([]); const hosts = ref([])
 
+// 请求失败不能伪装成「没有作战记录」
+const loading = ref(true)
+const loadError = ref('')
+
+const proxyStatusLabel = { online: '在线', offline: '离线', unstable: '不稳定', unknown: '未知' }
+const proxyStatusClass = { online: 'done', offline: 'failed', unstable: 'pending', unknown: 'skipped' }
+
 // 口令复用检测
 const reuseVisible = ref(false)
 const reuseResult = ref(null)
@@ -270,6 +286,8 @@ const hostForm = ref({ ip: '', hostname: '', access_level: 'root', shell_type: '
 const lootForm = ref({ loot_type: 'database', title: '', impact: 'high', description: '' })
 
 const loadAll = async () => {
+  loading.value = true
+  loadError.value = ''
   try {
     const [p, c, h, t, cl, l] = await Promise.all([
       api.get(`/projects/${pid}/ops/proxy`), api.get(`/projects/${pid}/ops/credentials`),
@@ -280,7 +298,11 @@ const loadAll = async () => {
     timeline.value = t.items || []; cleanupItems.value = cl.items || []
     cleanupStats.value = { total: cl.total, cleaned: cl.cleaned, progress: cl.progress }
     loots.value = l.items || []
-  } catch (e) { ElMessage.error('加载数据失败') }
+  } catch (e) {
+    loadError.value = e.response?.data?.detail || e.friendlyMessage || e.message || '加载作战记录失败'
+  } finally {
+    loading.value = false
+  }
 }
 
 const addProxy = async () => {

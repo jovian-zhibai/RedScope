@@ -1,27 +1,46 @@
 <template>
   <div class="topology-container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-      <h3>网络拓扑</h3>
-      <el-button size="small" @click="loadData">刷新</el-button>
+    <div class="rs-section">
+      <div>
+        <h3 class="rs-section__title">网络拓扑</h3>
+        <p class="rs-section__hint">攻击机 → 代理节点 → 已控主机。节点颜色表示实时状态，连线标签是隧道工具。</p>
+      </div>
+      <el-button size="small" @click="loadData" :loading="loading">刷新</el-button>
     </div>
-    <div ref="chartRef" style="width: 100%; height: 500px; background: var(--rs-bg-secondary); border-radius: 8px;"></div>
-    <div v-if="!proxyChain.length && !hosts.length" style="text-align: center; padding: 40px; color: var(--rs-text-secondary);">
-      暂无代理或已控主机数据。添加代理节点和已控主机后，拓扑图将自动生成。
-    </div>
+
+    <RsState
+      v-if="!loading && !proxyChain.length && !hosts.length"
+      state="empty"
+      title="还没有可画的数据"
+      description="拓扑由「作战管理」里的代理节点和已控主机生成。先加一个代理或一台已控主机，这里会自动出现链路。"
+      action-text="去作战管理"
+      inline
+      @retry="loadData"
+    />
+
+    <div v-show="loading || proxyChain.length || hosts.length" ref="chartRef" class="rs-topo-chart" />
+
+    <div v-if="loading" class="rs-hint" style="margin-top: 8px;">正在计算拓扑…</div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import api from '../stores/api'
+import { RsState } from './ui'
+
+/** 从 :root 上取 token 的实际色值，图表 API 只吃具体颜色，不吃 var() */
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 const props = defineProps({ projectId: Number })
 const chartRef = ref(null)
 const proxyChain = ref([])
 const hosts = ref([])
+const loading = ref(true)
 let chartInstance = null
 
 const loadData = async () => {
+  loading.value = true
   try {
     const [p, h] = await Promise.all([
       api.get(`/projects/${props.projectId}/ops/proxy`),
@@ -31,7 +50,12 @@ const loadData = async () => {
     hosts.value = h.items || []
     await nextTick()
     renderChart()
-  } catch (e) { /* empty */ }
+  } catch (e) {
+    proxyChain.value = []
+    hosts.value = []
+  } finally {
+    loading.value = false
+  }
 }
 
 const renderChart = () => {
@@ -54,14 +78,14 @@ const renderChart = () => {
     nodes.push({
       id: nid, name: `${p.name}\n${p.host}:${p.port}`, category: 1,
       symbolSize: 40, symbol: 'diamond',
-      itemStyle: { color: p.status === 'online' ? '#67c23a' : p.status === 'offline' ? '#f56c6c' : '#e6a23c' },
+      itemStyle: { color: p.status === 'online' ? cssVar('--rs-success') : p.status === 'offline' ? cssVar('--rs-danger') : cssVar('--rs-warning') },
     })
     links.push({ source: i === 0 ? 'attacker' : `proxy_${proxyChain.value[i - 1].id || (i - 1)}`, target: nid, label: { show: true, formatter: p.tunnel_tool || p.proxy_type } })
   })
 
   hosts.value.forEach((h, i) => {
     const nid = `host_${h.id || i}`
-    const color = h.access_level === 'domain_admin' ? '#e74c3c' : h.access_level === 'root' || h.access_level === 'system' ? '#e67e22' : '#3498db'
+    const color = h.access_level === 'domain_admin' ? 'var(--rs-danger)' : h.access_level === 'root' || h.access_level === 'system' ? 'var(--rs-warning)' : 'var(--rs-accent)'
     nodes.push({
       id: nid, name: `${h.ip}\n${h.hostname || ''}\n[${h.access_level}]`, category: 2,
       symbolSize: 35, symbol: 'rect',
@@ -73,13 +97,13 @@ const renderChart = () => {
 
   chartInstance.setOption({
     tooltip: { trigger: 'item' },
-    legend: { data: ['攻击机', '代理节点', '已控主机'], textStyle: { color: '#999' } },
+    legend: { data: ['攻击机', '代理节点', '已控主机'], textStyle: { color: 'var(--rs-text-tertiary)' } },
     series: [{
       type: 'graph', layout: 'force', roam: true, draggable: true,
       categories: [{ name: '攻击机' }, { name: '代理节点' }, { name: '已控主机' }],
       data: nodes, links,
-      label: { show: true, fontSize: 10, color: '#ccc' },
-      lineStyle: { color: '#555', width: 2, curveness: 0.1 },
+      label: { show: true, fontSize: 10, color: 'var(--rs-border-strong)' },
+      lineStyle: { color: 'var(--rs-text-tertiary)', width: 2, curveness: 0.1 },
       force: { repulsion: 300, edgeLength: [100, 200], gravity: 0.1 },
     }],
   })
@@ -100,20 +124,20 @@ const renderFallbackCanvas = () => {
   const addNode = (emoji, label, detail, color) => {
     const d = document.createElement('div')
     d.style.cssText = `background: var(--rs-bg-card); border: 2px solid ${color}; border-radius: 10px; padding: 10px 20px; text-align: center; min-width: 140px;`
-    d.innerHTML = `<div style="font-size:22px;">${esc(emoji)}</div><div style="font-weight:bold;font-size:12px;">${esc(label)}</div>${detail ? `<div style="font-size:11px;color:#999;">${esc(detail)}</div>` : ''}`
+    d.innerHTML = `<div style="font-size:22px;">${esc(emoji)}</div><div style="font-weight:bold;font-size:12px;">${esc(label)}</div>${detail ? `<div style="font-size:11px;color:var(--rs-text-tertiary);">${esc(detail)}</div>` : ''}`
     el.appendChild(d)
   }
   const addEdge = (label) => {
     const d = document.createElement('div')
     d.style.cssText = 'text-align:center;'
-    d.innerHTML = `<div style="width:2px;height:20px;background:#555;margin:0 auto;"></div><div style="font-size:11px;color:#999;">${esc(label || '↓')}</div>`
+    d.innerHTML = `<div style="width:2px;height:20px;background:var(--rs-text-tertiary);margin:0 auto;"></div><div style="font-size:11px;color:var(--rs-text-tertiary);">${esc(label || '↓')}</div>`
     el.appendChild(d)
   }
 
   addNode('💻', '攻击机', '', 'var(--rs-accent)')
   proxyChain.value.forEach(p => {
     addEdge(p.tunnel_tool || p.proxy_type)
-    addNode('🔗', p.name, `${p.host}:${p.port}`, p.status === 'online' ? '#67c23a' : '#f56c6c')
+    addNode('🔗', p.name, `${p.host}:${p.port}`, p.status === 'online' ? 'var(--rs-success)' : 'var(--rs-danger)')
   })
   if (hosts.value.length) {
     addEdge('')
@@ -121,9 +145,9 @@ const renderFallbackCanvas = () => {
     grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;'
     hosts.value.forEach(h => {
       const d = document.createElement('div')
-      const color = h.access_level === 'domain_admin' ? '#e74c3c' : '#3498db'
+      const color = h.access_level === 'domain_admin' ? 'var(--rs-danger)' : 'var(--rs-accent)'
       d.style.cssText = `background:var(--rs-bg-card);border:2px solid ${color};border-radius:8px;padding:8px 14px;text-align:center;`
-      d.innerHTML = `<div style="font-size:18px;">🖥️</div><div style="font-weight:bold;font-size:11px;">${esc(h.ip)}</div><div style="font-size:10px;color:#999;">[${esc(h.access_level)}]</div>`
+      d.innerHTML = `<div style="font-size:18px;">🖥️</div><div style="font-weight:bold;font-size:11px;">${esc(h.ip)}</div><div style="font-size:10px;color:var(--rs-text-tertiary);">[${esc(h.access_level)}]</div>`
       grid.appendChild(d)
     })
     el.appendChild(grid)
@@ -144,4 +168,15 @@ onUnmounted(() => {
 
 <style scoped>
 .topology-container { padding: 16px; }
+</style>
+
+
+<style scoped>
+.rs-topo-chart {
+  width: 100%;
+  height: 500px;
+  background: var(--rs-bg-inset);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+}
 </style>

@@ -1,18 +1,21 @@
 <template>
   <div>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
-      <h3>边界管理</h3>
-      <el-button size="small" type="primary" @click="showAdd = true" v-if="mode === 'combat'"><el-icon><Plus /></el-icon> 添加规则</el-button>
+    <div class="rs-section">
+      <div>
+        <h3 class="rs-section__title">授权边界</h3>
+        <p class="rs-section__hint">白名单里的目标才会被扫描；黑名单永远不碰。规则变更会留痕，报告里能交代清楚测了哪些。</p>
+      </div>
+      <el-button size="small" type="primary" @click="showAdd = true" v-if="mode === 'combat'">添加规则</el-button>
     </div>
 
-    <el-alert v-if="mode === 'range'" type="info" show-icon :closable="false" style="margin-bottom: 12px;">
-      靶场模式：边界检查已关闭，仅对公网IP进行提醒
-    </el-alert>
-    <el-alert v-if="mode === 'research'" type="info" show-icon :closable="false" style="margin-bottom: 12px;">
-      研究模式：无边界限制
-    </el-alert>
+    <div v-if="mode === 'range'" class="rs-hint" style="margin-bottom: 12px;">
+      靶场模式：边界检查已关闭，只对公网 IP 做提醒。
+    </div>
+    <div v-if="mode === 'research'" class="rs-hint" style="margin-bottom: 12px;">
+      研究模式：无边界限制。
+    </div>
 
-    <el-table :data="rules" style="width: 100%;" v-if="rules.length">
+    <el-table :data="rules" style="width: 100%;" v-if="rules.length" v-loading="loading">
       <el-table-column prop="rule_type" label="类型" width="80">
         <template #default="{ row }">
           <el-tag :type="row.rule_type === 'include' ? 'success' : 'danger'" size="small">
@@ -29,11 +32,20 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-empty v-else description="暂无边界规则" />
+    <RsState
+      v-else-if="mode === 'combat'"
+      state="empty"
+      title="还没有边界规则"
+      description="实战项目必须先划范围：把客户授权的网段加进白名单，扫描才不会越界 —— 这是合规底线。"
+      action-text="添加第一条规则"
+      inline
+      @action="showAdd = true"
+    />
+    <RsState v-else state="empty" title="当前模式不需要边界规则" description="靶场与研究模式不做边界拦截。" inline />
 
     <!-- Change Log -->
     <div v-if="changelog.length" style="margin-top: 20px;">
-      <h4 style="margin-bottom: 8px;">变更历史</h4>
+      <h3 class="rs-section__title" style="margin-bottom: 8px;">变更历史</h3>
       <el-timeline>
         <el-timeline-item v-for="log in changelog" :key="log.id" :timestamp="log.changed_at?.replace('T', ' ').slice(0, 19)" placement="top">
           <span style="font-size: 13px;">
@@ -73,10 +85,12 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import api from '../stores/api'
+import { RsState } from './ui'
 
 const props = defineProps({ projectId: Number, mode: String })
 const rules = ref([])
 const changelog = ref([])
+const loading = ref(false)
 const showAdd = ref(false)
 const form = ref({ rule_type: 'include', target_type: 'cidr', target_value: '', description: '' })
 

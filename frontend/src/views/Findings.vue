@@ -1,8 +1,15 @@
 <template>
   <div>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-      <h2>漏洞列表</h2>
-      <div style="display: flex; gap: 8px;">
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <el-button text size="small" @click="$router.push(`/v2/projects/${pid}?tab=findings`)">← 返回项目</el-button>
+        <h2 class="rs-page-head__title">漏洞列表</h2>
+        <p class="rs-page-head__desc">
+          客户说「都修完了」时，用「批量标记待复测」推进队列再逐条验证 —— 复测通过才会从修复建议里消失。
+          低置信度的条目是待验证线索，别直接写进报告。
+        </p>
+      </div>
+      <div class="rs-page-head__actions">
         <el-button v-if="selectedIds.length" size="small" @click="batchMarkFixed">批量标记已修复 ({{ selectedIds.length }})</el-button>
         <el-button v-if="selectedIds.length" size="small" @click="batchMarkFP">批量标记误报 ({{ selectedIds.length }})</el-button>
         <!-- 客户说「都修完了」的时候用：一次几十条推进队列，再逐条验证 -->
@@ -16,26 +23,58 @@
       </div>
     </div>
 
-    <div class="stat-grid" style="margin-bottom: 16px;">
-      <div class="stat-card critical"><div class="stat-label">严重</div><div class="stat-value">{{ stats.critical || 0 }}</div></div>
-      <div class="stat-card" style="border-left: 3px solid var(--rs-warning);"><div class="stat-label">高危</div><div class="stat-value">{{ stats.high || 0 }}</div></div>
-      <div class="stat-card info"><div class="stat-label">中危</div><div class="stat-value">{{ stats.medium || 0 }}</div></div>
-      <div class="stat-card success"><div class="stat-label">修复率</div><div class="stat-value">{{ stats.fix_rate || 0 }}%</div></div>
+    <div class="rs-mini-strip">
+      <div class="rs-mini">
+        <span class="rs-mini__label">严重</span>
+        <span class="rs-mini__value rs-mini__value--danger">{{ stats.critical || 0 }}</span>
+      </div>
+      <div class="rs-mini">
+        <span class="rs-mini__label">高危</span>
+        <span class="rs-mini__value rs-mini__value--warning">{{ stats.high || 0 }}</span>
+      </div>
+      <div class="rs-mini">
+        <span class="rs-mini__label">中危</span>
+        <span class="rs-mini__value rs-mini__value--accent">{{ stats.medium || 0 }}</span>
+      </div>
+      <div class="rs-mini">
+        <span class="rs-mini__label">修复率</span>
+        <span class="rs-mini__value rs-mini__value--success">{{ stats.fix_rate || 0 }}<span style="font-size: 0.55em; opacity: 0.7">%</span></span>
+      </div>
     </div>
 
-    <!-- Filters -->
-    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
-      <el-select v-model="filterSev" placeholder="等级" clearable size="small" style="width: 100px;" @change="currentPage = 1; load()">
+    <div class="rs-toolbar">
+      <el-select v-model="filterSev" placeholder="全部等级" clearable style="width: 130px;" @change="currentPage = 1; load()">
         <el-option value="critical" label="严重" /><el-option value="high" label="高危" />
         <el-option value="medium" label="中危" /><el-option value="low" label="低危" />
       </el-select>
-      <el-select v-model="filterStatus" placeholder="修复状态" clearable size="small" style="width: 120px;" @change="currentPage = 1; load()">
+      <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 140px;" @change="currentPage = 1; load()">
         <el-option value="unfixed" label="未修复" /><el-option value="fixing" label="修复中" />
         <el-option value="fixed" label="已修复" />
       </el-select>
+      <span class="rs-toolbar__spacer" />
+      <span class="rs-toolbar__hint">共 {{ totalFindings }} 条</span>
     </div>
 
-    <el-table :data="findings" style="width: 100%;" @selection-change="onSelect" @row-click="openDetail">
+    <el-table v-loading="loading" :data="findings" style="width: 100%;" @selection-change="onSelect" @row-click="openDetail">
+      <template #empty>
+        <div v-if="loading" style="height: 160px" />
+        <RsState
+          v-else
+          :state="loadError ? 'error' : 'empty'"
+          :error="loadError"
+          :title="filterSev || filterStatus ? '当前筛选下没有漏洞' : '还没有发现漏洞'"
+          :description="
+            filterSev || filterStatus
+              ? '放宽筛选条件再看看；也可能是漏洞还没扫描出来。'
+              : '跑一轮扫描，或在右上角手动录入已知漏洞。'
+          "
+          :action-text="filterSev || filterStatus ? '清空筛选' : ''"
+          inline
+          bare
+          @retry="load"
+          @action="filterSev = ''; filterStatus = ''; currentPage = 1; load()"
+        />
+      </template>
       <el-table-column type="selection" width="40" />
       <el-table-column prop="title" label="漏洞名称" min-width="250" />
       <el-table-column prop="severity" label="等级" width="90">
@@ -71,8 +110,12 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="is_verified" label="已验证" width="80">
-        <template #default="{ row }">{{ row.is_verified ? '✅' : '⏳' }}</template>
+      <el-table-column prop="is_verified" label="已验证" width="90">
+        <template #default="{ row }">
+          <span class="rs-status" :class="row.is_verified ? 'done' : 'pending'">
+            {{ row.is_verified ? '已复测' : '未验证' }}
+          </span>
+        </template>
       </el-table-column>
       <el-table-column label="操作" width="160">
         <template #default="{ row }">
@@ -307,6 +350,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 import { logSessionActivity } from '../stores/api'
+import { RsState } from '../components/ui'
 
 const route = useRoute()
 const pid = route.params.id
@@ -427,7 +471,13 @@ const previewImage = (url) => {
 const pageSize = ref(20)
 const currentPage = ref(1)
 
+// 请求失败不能伪装成「没有漏洞」
+const loading = ref(true)
+const loadError = ref('')
+
 const load = async () => {
+  loading.value = true
+  loadError.value = ''
   try {
     const params = { page: currentPage.value, page_size: pageSize.value }
     if (filterSev.value) params.severity = filterSev.value
@@ -436,7 +486,11 @@ const load = async () => {
     findings.value = res.items || []
     totalFindings.value = res.total || 0
     stats.value = { ...st.severities, fix_rate: st.fix_rate }
-  } catch (e) { ElMessage.error('加载漏洞列表失败') }
+  } catch (e) {
+    loadError.value = e.response?.data?.detail || e.friendlyMessage || e.message || '加载漏洞列表失败'
+  } finally {
+    loading.value = false
+  }
 }
 
 const addFinding = async () => {
@@ -590,15 +644,15 @@ onMounted(load)
 </script>
 
 <style scoped>
-.ev-item { border-left: 3px solid var(--rs-border, #263040); padding: 8px 12px; margin-bottom: 10px; }
+.ev-item { border-left: 3px solid var(--rs-border, var(--rs-border-subtle)); padding: 8px 12px; margin-bottom: 10px; }
 .ev-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
 .ev-ts { font-size: 11px; color: var(--rs-text-secondary); font-family: ui-monospace, monospace; }
 .ev-note { font-size: 12px; color: var(--rs-text-primary); flex: 1; }
 .ev-label { font-size: 11px; color: var(--rs-text-secondary); margin: 6px 0 4px; }
 .ev-pre {
-  font-size: 11px; background: var(--rs-bg-secondary, #11151c); padding: 8px 10px;
+  font-size: 11px; background: var(--rs-bg-secondary, var(--rs-bg-inset)); padding: 8px 10px;
   border-radius: 4px; overflow: auto; max-height: 180px; white-space: pre-wrap;
   word-break: break-all; margin: 0; font-family: ui-monospace, monospace;
 }
-.ev-pre.cmd { border-left: 3px solid var(--rs-success, #22c55e); cursor: pointer; }
+.ev-pre.cmd { border-left: 3px solid var(--rs-success, var(--rs-success)); cursor: pointer; }
 </style>

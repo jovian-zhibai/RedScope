@@ -31,13 +31,13 @@
     border-bottom: 1px solid var(--rs-border-subtle);
   }
 
+  // 表头不套全大写：中文表头本来没有大小写，英文列名 CAPS 反而更难扫读
   th.el-table__cell {
-    font-family: var(--rs-font-mono);
-    font-size: var(--rs-fs-label);
-    font-weight: 700;
-    letter-spacing: var(--rs-ls-label);
-    text-transform: uppercase;
-    color: var(--rs-text-tertiary);
+    font-family: var(--rs-font-sans);
+    font-size: var(--rs-fs-meta);
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--rs-text-secondary);
     white-space: nowrap;
     padding: var(--rs-space-8) var(--rs-space-12);
   }
@@ -125,12 +125,10 @@
   th {
     padding: var(--rs-space-8) var(--rs-space-12);
     text-align: left;
-    font-family: var(--rs-font-mono);
-    font-size: var(--rs-fs-label);
-    font-weight: 700;
-    letter-spacing: var(--rs-ls-label);
-    text-transform: uppercase;
-    color: var(--rs-text-tertiary);
+    font-family: var(--rs-font-sans);
+    font-size: var(--rs-fs-meta);
+    font-weight: 600;
+    color: var(--rs-text-secondary);
     border-bottom: 1px solid var(--rs-border-subtle);
   }
 
