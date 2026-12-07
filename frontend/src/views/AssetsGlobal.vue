@@ -1,51 +1,104 @@
 <template>
   <div>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-      <h2>资产管理 <span style="font-size: 14px; color: var(--rs-text-secondary); font-weight: normal;">{{ total }} 个资产</span></h2>
-      <el-input v-model="searchText" placeholder="搜索主机/IP..." size="small" style="width: 240px;" @input="onSearch" />
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">资产管理</h2>
+        <p class="rs-page-head__desc">
+          跨项目的资产总视图，只读。点任意一行进入所属项目的资产列表，在那里能改重要性、加端口扫描。
+        </p>
+      </div>
+      <div class="rs-page-head__actions">
+        <el-input v-model="searchText" placeholder="搜索主机 / IP" clearable style="width: 240px;" @input="onSearch">
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
+        <el-button @click="$router.push('/v2/projects')">项目管理</el-button>
+      </div>
     </div>
 
-    <el-table v-if="assets.length || loading" v-loading="loading" :data="assets" style="width: 100%;" @row-click="goToAsset">
-      <el-table-column prop="project_name" label="项目" width="140" />
-      <el-table-column prop="host" label="主机" min-width="180" />
-      <el-table-column prop="port" label="端口" width="80" />
-      <el-table-column prop="application" label="应用" width="150" />
-      <el-table-column prop="server" label="服务" width="120" />
-      <el-table-column prop="importance" label="重要性" width="100">
+    <div class="rs-toolbar">
+      <span class="rs-toolbar__hint">共 {{ total }} 个资产</span>
+      <span class="rs-toolbar__spacer" />
+      <span class="rs-toolbar__hint">资产由 httpx / whatweb / nmap 扫描后自动入库</span>
+    </div>
+
+    <el-table v-loading="loading" :data="assets" style="width: 100%;" @row-click="goToAsset">
+      <template #empty>
+        <div v-if="loading" style="height: 160px" />
+        <RsState
+          v-else
+          :state="loadError ? 'error' : 'empty'"
+          :error="loadError"
+          :title="searchText ? '没有匹配的资产' : '还没有资产'"
+          :description="
+            searchText
+              ? '换个主机名或 IP 再试。'
+              : '资产在扫描后自动入库。先去项目里配好授权范围和目标，起一轮扫描。'
+          "
+          :action-text="searchText ? '清空搜索' : '去项目管理'"
+          inline
+          bare
+          @retry="load"
+          @action="searchText ? (searchText = '', load()) : $router.push('/v2/projects')"
+        />
+      </template>
+
+      <el-table-column label="主机" min-width="200">
         <template #default="{ row }">
-          <span class="severity-badge" :class="row.importance === 'critical' ? 'critical' : row.importance === 'low' ? 'low' : 'medium'">
-            {{ {critical:'核心', normal:'一般', low:'低'}[row.importance] || row.importance }}
+          <div class="rs-cell-stack">
+            <span class="rs-cell-title rs-mono">{{ row.host }}</span>
+            <span class="rs-cell-sub">{{ row.project_name }}</span>
+          </div>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="端口" width="90" align="right">
+        <template #default="{ row }"><span class="rs-num">{{ row.port || '—' }}</span></template>
+      </el-table-column>
+
+      <el-table-column label="应用" min-width="150">
+        <template #default="{ row }"><span>{{ row.application || '—' }}</span></template>
+      </el-table-column>
+
+      <el-table-column label="服务" width="130">
+        <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ row.server || '—' }}</span></template>
+      </el-table-column>
+
+      <el-table-column label="重要性" width="100">
+        <template #default="{ row }">
+          <span class="rs-sev" :class="row.importance === 'critical' ? 'critical' : row.importance === 'low' ? 'low' : 'medium'">
+            {{ importanceLabel[row.importance] || row.importance }}
           </span>
         </template>
       </el-table-column>
-      <el-table-column prop="is_alive" label="存活" width="70">
-        <template #default="{ row }">{{ row.is_alive ? '🟢' : '🔴' }}</template>
+
+      <el-table-column label="存活" width="100">
+        <template #default="{ row }">
+          <span class="rs-status" :class="row.is_alive ? 'done' : 'failed'">
+            {{ row.is_alive ? '在线' : '不可达' }}
+          </span>
+        </template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!loading && !assets.length" description="暂无资产">
-      <template #description>
-        <p style="margin-bottom: 8px;">{{ loadError || '暂无资产' }}</p>
-        <p style="font-size: 12px; opacity: 0.65;">
-          资产由 httpx / whatweb / nmap 扫描后自动入库
-        </p>
-      </template>
-      <el-button type="primary" @click="$router.push('/v2/projects')">去项目管理</el-button>
-    </el-empty>
   </div>
 </template>
+
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
+import { RsState } from '../components/ui'
 
 const router = useRouter()
 const { p } = useVersionPrefix()
 const assets = ref([])
-const loadError = ref('')   // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
+const loadError = ref('') // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const total = ref(0)
 const loading = ref(false)
 const searchText = ref('')
+
+const importanceLabel = { critical: '核心', normal: '一般', low: '低', deprecated: '废弃' }
+
 let searchTimer = null
 
 const load = async () => {

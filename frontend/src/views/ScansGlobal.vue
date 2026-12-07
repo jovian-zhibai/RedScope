@@ -1,67 +1,115 @@
 <template>
   <div>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-      <h2>扫描任务</h2>
-      <el-button size="small" @click="load" :loading="loading">刷新</el-button>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">扫描任务</h2>
+        <p class="rs-page-head__desc">
+          全部项目的扫描总视图，只读。扫描要在项目里发起，运行中的任务这里能看到实时进度。
+        </p>
+      </div>
+      <div class="rs-page-head__actions">
+        <el-button @click="load" :loading="loading">刷新</el-button>
+        <el-button type="primary" @click="$router.push('/v2/projects')">去项目管理</el-button>
+      </div>
     </div>
 
-    <el-table v-if="tasks.length || loading" v-loading="loading" :data="tasks" style="width: 100%;" @row-click="goToScan">
-      <el-table-column prop="project_name" label="项目" width="160" />
-      <el-table-column prop="task_name" label="任务" min-width="200" />
-      <el-table-column prop="scan_strategy" label="策略" width="80">
+    <el-table v-loading="loading" :data="tasks" style="width: 100%;" @row-click="goToScan">
+      <template #empty>
+        <div v-if="loading" style="height: 160px" />
+        <RsState
+          v-else
+          :state="loadError ? 'error' : 'empty'"
+          :error="loadError"
+          title="还没有扫描任务"
+          description="扫描要在项目里发起：先建项目 → 配授权范围 → 选引擎和策略。这里的列表会把所有项目的任务汇总过来。"
+          action-text="去项目管理"
+          inline
+          bare
+          @retry="load"
+          @action="$router.push('/v2/projects')"
+        />
+      </template>
+
+      <el-table-column label="任务" min-width="230">
         <template #default="{ row }">
-          <el-tag size="small">{{ {quick:'快速',standard:'标准',deep:'深度',passive:'被动'}[row.scan_strategy] || row.scan_strategy }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="引擎" width="150">
-        <template #default="{ row }">
-          <div style="display: flex; gap: 3px; flex-wrap: wrap;">
-            <el-tag v-for="e in (row.engines || []).slice(0, 3)" :key="e" size="small" type="info">{{ e }}</el-tag>
+          <div class="rs-cell-stack">
+            <span class="rs-cell-title">{{ row.task_name }}</span>
+            <span class="rs-cell-sub">{{ row.project_name }}</span>
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="status" label="状态" width="100">
+
+      <el-table-column label="策略" width="90">
         <template #default="{ row }">
-          <el-tag :type="{pending:'info',running:'warning',completed:'success',failed:'danger',stopped:'danger'}[row.status]" size="small">
-            {{ {pending:'等待中',running:'运行中',completed:'已完成',failed:'失败',stopped:'已停止'}[row.status] }}
-          </el-tag>
+          <span class="rs-sev" :class="row.scan_strategy === 'deep' ? 'critical' : row.scan_strategy === 'standard' ? 'medium' : 'low'">
+            {{ strategyLabel[row.scan_strategy] || row.scan_strategy }}
+          </span>
         </template>
       </el-table-column>
-      <el-table-column prop="progress" label="进度" width="100">
-        <template #default="{ row }"><el-progress :percentage="row.progress" :stroke-width="6" /></template>
-      </el-table-column>
-      <el-table-column label="目标/漏洞" width="100">
+
+      <el-table-column label="引擎" width="160">
         <template #default="{ row }">
-          <span style="font-size: 12px;">{{ row.scanned_count || 0 }}/{{ row.total_targets || 0 }}</span>
-          <span v-if="row.vulns_found" style="color: var(--rs-danger); margin-left: 4px; font-size: 12px;">{{ row.vulns_found }}</span>
+          <div class="rs-engine-tags">
+            <span v-for="e in (row.engines || []).slice(0, 3)" :key="e" class="rs-engine-tag">{{ e }}</span>
+            <span v-if="(row.engines || []).length > 3" class="rs-cell-sub">+{{ row.engines.length - 3 }}</span>
+          </div>
         </template>
       </el-table-column>
-      <el-table-column prop="created_at" label="创建时间" width="120">
-        <template #default="{ row }">{{ row.created_at?.split('T')[0] }}</template>
+
+      <el-table-column label="状态" width="110">
+        <template #default="{ row }">
+          <span class="rs-status" :class="statusClass[row.status] || 'skipped'">
+            {{ statusLabel[row.status] || row.status }}
+          </span>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="进度" width="160">
+        <template #default="{ row }">
+          <div class="rs-progress-cell">
+            <span class="rs-bar">
+              <span
+                class="rs-bar__fill"
+                :class="row.status === 'failed' ? 'danger' : row.status === 'completed' ? 'success' : 'warning'"
+                :style="{ width: (row.progress || 0) + '%' }"
+              />
+            </span>
+            <span class="rs-cell-sub rs-mono">{{ row.progress || 0 }}% · {{ row.scanned_count || 0 }}/{{ row.total_targets || 0 }}</span>
+          </div>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="漏洞" width="80" align="right">
+        <template #default="{ row }">
+          <span class="rs-num" :style="row.vulns_found ? 'color: var(--rs-danger); font-weight: 600' : 'color: var(--rs-text-placeholder)'">
+            {{ row.vulns_found || 0 }}
+          </span>
+        </template>
+      </el-table-column>
+
+      <el-table-column label="创建时间" width="130">
+        <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ row.created_at?.split('T')[0] }}</span></template>
       </el-table-column>
     </el-table>
-    <el-empty v-if="!tasks.length && !loading" description="还没有扫描任务">
-      <template #description>
-        <p style="margin-bottom: 8px;">{{ loadError || '还没有扫描任务' }}</p>
-        <p style="font-size: 12px; opacity: 0.65;">
-          扫描要在项目里发起：先建项目 → 配授权范围 → 选引擎
-        </p>
-      </template>
-      <el-button type="primary" @click="$router.push('/v2/projects')">去项目管理</el-button>
-    </el-empty>
   </div>
 </template>
+
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
+import { RsState } from '../components/ui'
 
 const router = useRouter()
 const { p } = useVersionPrefix()
 const tasks = ref([])
-const loadError = ref('')   // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
+const loadError = ref('') // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const loading = ref(false)
+
+const strategyLabel = { quick: '快速', standard: '标准', deep: '深度', passive: '被动' }
+const statusLabel = { pending: '等待中', running: '运行中', completed: '已完成', failed: '失败', stopped: '已停止' }
+const statusClass = { pending: 'pending', running: 'running', completed: 'done', failed: 'failed', stopped: 'skipped' }
 
 const load = async () => {
   loading.value = true
@@ -78,3 +126,8 @@ const goToScan = (row) => { router.push(p(`/projects/${row.project_id}/scanning`
 
 onMounted(load)
 </script>
+
+<style scoped>
+.rs-progress-cell { display: flex; flex-direction: column; gap: var(--rs-space-4); }
+.rs-progress-cell .rs-bar { height: 4px; }
+</style>
