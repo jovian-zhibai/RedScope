@@ -1,0 +1,62 @@
+[
+ {
+  "name": "每个插件都有解析器",
+  "ok": true,
+  "detail": "16 个插件全覆盖",
+  "fatal": true
+ },
+ {
+  "name": "内置引擎在策略预设里",
+  "ok": true,
+  "detail": "5 个内置引擎已覆盖",
+  "fatal": true
+ },
+ {
+  "name": "没有未定义的 logger",
+  "ok": true,
+  "detail": "全部有定义",
+  "fatal": true
+ },
+ {
+  "name": "项目配置字段真的被使用",
+  "ok": true,
+  "detail": "5 个字段都有落地",
+  "fatal": false
+ },
+ {
+  "name": "去重指纹不含引擎名",
+  "ok": false,
+  "detail": "指纹里混了引擎名，跨引擎永远合不上",
+  "fatal": false
+ },
+ {
+  "name": "插件开关生效",
+  "ok": true,
+  "detail": "authz-check 开关可切换",
+  "fatal": false
+ },
+ {
+  "name": "仪表盘数字等于实际数据",
+  "ok": true,
+  "detail": "5 个项目一致",
+  "fatal": false
+ },
+ {
+  "name": "仪表盘有插件数",
+  "ok": true,
+  "detail": "16 个",
+  "fatal": false
+ },
+ {
+  "name": "关键接口有数据",
+  "ok": true,
+  "detail": "4 个接口都有数据",
+  "fatal": false
+ },
+ {
+  "name": "漏洞详情字段完整",
+  "ok": false,
+  "detail": "4 条缺字段: ['#397 缺 detail', '#397 缺 solution', '#396 缺 detail']",
+  "fatal": false
+ }
+]
