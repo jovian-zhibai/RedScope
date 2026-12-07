@@ -295,6 +295,21 @@ SET fix_status = (ARRAY['unfixed','unfixed','unfixed','unfixed','fixing','unfixe
 FROM t WHERE f.id = t.id;
 """)
 
+    sql.append("-- 复测记录：定时线要「发现 vs 复测」两条线，没有复测时间第二条永远是 0")
+    sql.append(f"""
+WITH t AS (
+  SELECT f.id, row_number() OVER (ORDER BY f.id) AS rn
+  FROM findings f JOIN projects p ON p.id = f.project_id
+  WHERE p.name LIKE {q(PREFIX + '%')} AND f.deleted_at IS NULL
+    AND f.fix_status IN ('fixed','retest_pending')
+)
+UPDATE findings f
+SET retested_at = now() - ((t.rn * 2) || ' days')::interval,
+    retest_result = CASE WHEN t.rn % 3 = 1 THEN 'persist' ELSE 'fixed' END,
+    is_verified = TRUE
+FROM t WHERE f.id = t.id;
+""")
+
     # 扫描历史：直接插表，不真跑
     sql.append("-- 扫描历史：完成 / 失败 / 中止 / 进行中，带引擎错误，用来验「扫描健康度」")
     for spec in PROJECTS:

@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -8,7 +9,7 @@ from backend.core.error_handler import global_exception_handler, request_logging
 from backend.core.rate_limiter import rate_limit_middleware
 from backend.core.audit_logger import audit_log_middleware
 from backend.database import get_db, init_db
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api import (
     auth, projects, scope, assets, scanning, findings, knowledge, plugins,
@@ -259,13 +260,41 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
         asset_counts = {}
         finding_counts = {}
 
+    # 首页的「项目交付看板」要判断每个项目卡在哪个阶段，所以按项目给它
+    # 待复测数、是否出过报告、最近活动时间。一次分组查询，不做 N+1。
+    from backend.models.operational import Report
+
+    status_rows = await db.execute(
+        select(Finding.project_id, Finding.fix_status, func.count())
+        .where(Finding.project_id.in_(project_ids), Finding.deleted_at == None)
+        .group_by(Finding.project_id, Finding.fix_status)
+    ) if project_ids else None
+    status_map = {}
+    if status_rows is not None:
+        for pid, st, cnt in status_rows.all():
+            status_map.setdefault(pid, {})[st or "unfixed"] = cnt
+
+    reported_ids = set()
+    if project_ids:
+        reported_ids = set((await db.execute(
+            select(Report.project_id).where(
+                Report.project_id.in_(project_ids), Report.generated_at.isnot(None)
+            )
+        )).scalars().all())
+
     projects_data = []
     for p in projects[:10]:
+        by_status = status_map.get(p.id, {})
         projects_data.append({
             "id": p.id, "name": p.name, "mode": p.mode, "status": p.status,
             "client_name": p.client_name,
             "asset_count": asset_counts.get(p.id, 0),
             "finding_count": finding_counts.get(p.id, 0),
+            "retest_pending": by_status.get("retest_pending", 0) + by_status.get("reopen", 0),
+            "checked": by_status.get("fixed", 0),
+            "has_report": p.id in reported_ids,
+            "auth_end_date": p.auth_end_date.isoformat() if p.auth_end_date else None,
+            "last_activity": p.updated_at.isoformat() if p.updated_at else None,
         })
 
     recent_findings_data = []
@@ -299,6 +328,32 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
                 "project_name": project_name_map.get(f.project_id, ""),
             })
 
+    # 合规红线：这两件事会出事故，首页要能第一眼看见。
+    #   · 实战项目没配授权范围 —— 扫描谁都不知道算不算越界
+    #   · 近 30 天越界拦截 —— 已经拦下来的尝试，说明有人在往边界外打
+    from backend.models.project import ScopeRule
+    from backend.models.scan_task import BoundaryViolation
+
+    projects_without_scope = 0
+    if project_ids:
+        combat_ids = [p.id for p in projects if p.mode == "combat"]
+        if combat_ids:
+            scoped_ids = set((await db.execute(
+                select(ScopeRule.project_id).where(
+                    ScopeRule.project_id.in_(combat_ids), ScopeRule.is_active == True
+                )
+            )).scalars().all())
+            projects_without_scope = len([pid for pid in combat_ids if pid not in scoped_ids])
+
+    violations_30d = 0
+    if project_ids:
+        violations_30d = await db.scalar(
+            select(func.count()).where(
+                BoundaryViolation.project_id.in_(project_ids),
+                BoundaryViolation.created_at >= func.now() - text("interval '30 days'"),
+            )
+        ) or 0
+
     try:
         from backend.core.plugin_manager import plugin_manager
         _plugin_count = len(plugin_manager.list_plugins())
@@ -307,6 +362,8 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
 
     return {
         "active_projects": len(projects),
+        "projects_without_scope": projects_without_scope,
+        "boundary_violations_30d": violations_30d,
         "total_findings": total_findings,
         "critical_high": crit_high,
         "fix_rate": round(fixed / total_findings * 100) if total_findings > 0 else 0,
@@ -417,6 +474,23 @@ async def global_findings(
     crit = await db.scalar(select(func.count()).where(Finding.project_id.in_(project_map.keys()), Finding.deleted_at == None, Finding.severity == "critical")) or 0
     high = await db.scalar(select(func.count()).where(Finding.project_id.in_(project_map.keys()), Finding.deleted_at == None, Finding.severity == "high")) or 0
 
+    # 首页要的是「待办队列」，不是「总量」。状态分布和未验证线索一次分组拿到，
+    # 别让前端拿 100 条样本去数 —— 样本会撒谎。
+    scope_ids = list(project_map.keys())
+    status_rows = await db.execute(
+        select(Finding.fix_status, func.count())
+        .where(Finding.project_id.in_(scope_ids), Finding.deleted_at == None)
+        .group_by(Finding.fix_status)
+    )
+    by_status = {(k or "unfixed"): v for k, v in status_rows.all()}
+    unverified = await db.scalar(
+        select(func.count()).where(
+            Finding.project_id.in_(scope_ids),
+            Finding.deleted_at == None,
+            Finding.is_verified == False,
+        )
+    ) or 0
+
     return {
         "items": [
             {"id": f.id, "title": f.title, "severity": f.severity, "vuln_type": f.vuln_type,
@@ -425,8 +499,126 @@ async def global_findings(
              "created_at": f.created_at.isoformat() if f.created_at else None}
             for f in findings
         ],
-        "stats": {"total": total, "critical": crit, "high": high},
+        "stats": {
+            "total": total,
+            "critical": crit,
+            "high": high,
+            "by_status": by_status,
+            "unverified": unverified,
+        },
     }
+
+
+@app.get("/api/v1/global/reports")
+async def global_reports(request: Request, db: AsyncSession = Depends(get_db)):
+    """跨项目的报告清单 + 「一个报告都还没出的项目」。
+
+    首页的「待出报告」不能再让前端逐个项目去问（N+1），也不能用「有漏洞就算待出」糊过去。
+    这里给两样东西：最近生成过哪些报告、哪些项目还没出过报告。
+    """
+    from backend.models.project import Project
+    from backend.models.operational import Report
+
+    user_id = getattr(request.state, "user_id", 0)
+    role = getattr(request.state, "role", "viewer")
+    proj_query = select(Project.id, Project.name).where(Project.deleted_at == None)
+    if role != "admin":
+        proj_query = proj_query.where(Project.created_by == user_id)
+    project_map = {pid: name for pid, name in (await db.execute(proj_query)).all()}
+    if not project_map:
+        return {"items": [], "projects_without_report": 0, "total": 0}
+
+    rows = await db.execute(
+        select(Report)
+        .where(Report.project_id.in_(project_map.keys()), Report.generated_at.isnot(None))
+        .order_by(Report.generated_at.desc())
+        .limit(20)
+    )
+    reports = rows.scalars().all()
+
+    reported_ids = set((await db.execute(
+        select(Report.project_id).where(
+            Report.project_id.in_(project_map.keys()), Report.generated_at.isnot(None)
+        )
+    )).scalars().all())
+    total = len(reported_ids)
+
+    return {
+        "items": [
+            {
+                "id": r.id,
+                "title": r.title,
+                "format": r.format,
+                "project_id": r.project_id,
+                "project_name": project_map.get(r.project_id, ""),
+                "generated_at": r.generated_at.isoformat() if r.generated_at else None,
+            }
+            for r in reports
+        ],
+        "projects_without_report": len([pid for pid in project_map if pid not in reported_ids]),
+        "total": total,
+    }
+
+
+@app.get("/api/v1/dashboard/trend")
+async def dashboard_trend(days: int = 30, request: Request = None, db: AsyncSession = Depends(get_db)):
+    """近 N 天「新发现」与「完成复测」的逐日计数。
+
+    首页那条线要表达闭环，所以是两条：发现 vs 复测。
+    时间序列必须后端聚合 —— 拿前端的 100 条样本按天分桶，天数一大就全是 0。
+    """
+    from backend.models.project import Project
+    from backend.models.finding import Finding
+
+    days = max(7, min(int(days or 30), 90))
+    user_id = getattr(request.state, "user_id", 0)
+    role = getattr(request.state, "role", "viewer")
+    proj_query = select(Project.id).where(Project.deleted_at == None)
+    if role != "admin":
+        proj_query = proj_query.where(Project.created_by == user_id)
+    project_ids = list((await db.execute(proj_query)).scalars().all())
+
+    labels, new_series, retest_series = [], [], []
+    today = datetime.now(timezone.utc).date()
+    if not project_ids:
+        for i in range(days - 1, -1, -1):
+            d = today - timedelta(days=i)
+            labels.append(d.strftime("%m/%d"))
+            new_series.append(0)
+            retest_series.append(0)
+        return {"labels": labels, "new": new_series, "retested": retest_series}
+
+    new_rows = await db.execute(
+        select(func.date(Finding.created_at), func.count())
+        .where(
+            Finding.project_id.in_(project_ids),
+            Finding.deleted_at == None,
+            Finding.created_at >= func.now() - text(f"interval '{days} days'"),
+        )
+        .group_by(func.date(Finding.created_at))
+    )
+    new_map = {str(d): c for d, c in new_rows.all()}
+
+    retest_rows = await db.execute(
+        select(func.date(Finding.retested_at), func.count())
+        .where(
+            Finding.project_id.in_(project_ids),
+            Finding.deleted_at == None,
+            Finding.retested_at.isnot(None),
+            Finding.retested_at >= func.now() - text(f"interval '{days} days'"),
+        )
+        .group_by(func.date(Finding.retested_at))
+    )
+    retest_map = {str(d): c for d, c in retest_rows.all()}
+
+    for i in range(days - 1, -1, -1):
+        d = today - timedelta(days=i)
+        key = d.isoformat()
+        labels.append(d.strftime("%m/%d"))
+        new_series.append(int(new_map.get(key, 0)))
+        retest_series.append(int(retest_map.get(key, 0)))
+
+    return {"labels": labels, "new": new_series, "retested": retest_series}
 
 
 @app.get("/api/v1/global/assets")
