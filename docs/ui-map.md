@@ -537,16 +537,21 @@ RedScope 最复杂的页面，730 行代码，28 个接口。不是一堆表格�
 
 设计时必须知道这些，否则做出来的界面还是缺它们。
 
-## 必须补（不补就是「假功能」或「断流程」）
+## ✅ 已补（2026-12-07）
 
-| 功能 | 接口 | 现状与影响 |
+| 功能 | 接口 | 补在哪 |
 |---|---|---|
-| **凭据复用检测** | `POST /projects/{id}/ops/credentials/{cid}/check-reuse` | 后端注释：「原来这里是 TODO 直接返回 not_implemented，接口在、功能没有 —— 用户点一下以为查过了」。后端修了，**前端没按钮**。凭据复用时横向移动最直接的线索 |
-| **复测队列** | `GET /projects/{id}/findings/retest/queue` | 「待复测 + 复测未通过（要再盯）」的清单。没有入口，复测流程只能靠人记 |
-| **批量标记复测** | `POST /projects/{id}/findings/retest/batch-mark` | 后端注释：「客户说『都修完了』的时候用：一次把几十条推进队列」。现在只能一条条点 |
-| **截图查看** | `GET /projects/{id}/screenshots/{sid}/view` | 截图能传、能列，但**点不开** —— 传了等于白传 |
+| **凭据复用检测** | `POST /projects/{id}/ops/credentials/{cid}/check-reuse` | Operations → 凭据管理，每行「检查复用」按钮，弹窗显示复用主机 + 处置建议。**实测**：造两条同口令凭据，检出 `reuse_count:1` |
+| **复测队列** | `GET /projects/{id}/findings/retest/queue` | Findings 工具栏「复测队列」按钮，弹窗列出待复测 + 仍存在，标「去复测」。**实测**：1 条待复测正常显示 |
+| **批量标记复测** | `POST /projects/{id}/findings/retest/batch-mark` | Findings 多选后出现「批量标记待复测 (N)」按钮。**后端实测**：`{"status":"ok","marked":1}` |
 
-## 该补（整个功能没有入口）
+### 更正：截图查看不是缺口
+
+前端在 ProjectDetail 里已经用 `<img :src="s.view_url">` 显示缩略图 +
+点击 `previewScreenshot()` 放大。`view_url` 是后端返回的完整签名 URL，
+不是前端拼路径 —— 我第一遍做差集时误判了。
+
+## ⏳ 待补（建议交给设计一起规划，需要新页面/新入口）
 
 | 功能 | 接口 | 说明 |
 |---|---|---|
@@ -554,7 +559,7 @@ RedScope 最复杂的页面，730 行代码，28 个接口。不是一堆表格�
 | **导入项目归档** | `POST /projects/{id}/import/archive` | 后端注释：「此前只有导出，恢复不回来」。现在能导出快照，但**没法恢复** |
 | **API 越权规则** | `GET /tools/api-diff/rules` | 内置的越权检测规则清单，页面上看不到检了什么 |
 
-## 可选（按需）
+## 可选（按需，可后台自动跑）
 
 | 功能 | 接口 | 说明 |
 |---|---|---|
