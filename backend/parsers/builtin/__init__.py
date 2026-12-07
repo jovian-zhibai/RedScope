@@ -571,8 +571,16 @@ def parse_ffuf(file_path: str, output_dir: str) -> list[dict]:
         hit = next((s for s in SENSITIVE if s.lower() in low), "")
 
         if hit:
-            sev = "medium"
-            title = f"敏感文件/目录可访问 - {hit}"
+            # 301/302 只是重定向，没拿到任何内容 —— 说明目录存在但列表关闭，
+            # 危险程度远低于「文件能下载」。实测 DVWA 的 /config/ 和 /database/
+            # 都是 301，报 medium 偏高，客户会当成两件真问题。
+            # 200 才是「真的能读到东西」。
+            if status in (301, 302):
+                sev = "low"
+                title = f"敏感目录存在（重定向）- {hit}"
+            else:
+                sev = "medium"
+                title = f"敏感文件/目录可访问 - {hit}"
             detail = (f"请求 {url} 返回 {status}，命中敏感路径特征「{hit}」。"
                       f"这类文件通常包含源码、凭据、备份数据或调试信息。")
             solution = ("1) 删除或移出 Web 根目录这些文件；\n"
@@ -654,7 +662,8 @@ def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
             path = (item.get("path", url) or url).lower()
             hit = next((p for p in sensitive_patterns if p in path), "")
             if hit:
-                severity = "medium"
+                # 301/302 只说明目录在，没拿到内容；200 才是真能读
+                severity = "low" if status in (301, 302) else "medium"
                 title = f"敏感文件暴露: {url} [{status}]"
                 vuln_type = "info_leak"
                 desc = f"发现可直接访问的敏感路径（{hit}），HTTP {status}"
