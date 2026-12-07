@@ -58,7 +58,7 @@
         />
       </template>
 
-      <el-table-column label="主机" :min-width="isCompact ? 140 : 200">
+      <el-table-column label="主机" min-width="200">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title rs-mono">{{ row.host }}</span>
@@ -67,22 +67,22 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact && !isNarrow" label="端口" width="90" align="right">
+      <el-table-column label="端口" width="90" align="right">
         <template #default="{ row }"><span class="rs-num">{{ row.port || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact && !isNarrow" label="应用" min-width="150">
+      <el-table-column label="应用" min-width="150">
         <template #default="{ row }">
           <span>{{ row.application || '—' }}</span>
           <span v-if="row.app_version" class="rs-cell-sub rs-mono"> {{ row.app_version }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isNarrow" label="服务" width="120">
+      <el-table-column label="服务" width="120">
         <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ row.server || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!isNarrow" label="重要性" width="120">
+      <el-table-column label="重要性" width="120">
         <template #default="{ row }">
           <!-- 就地改：核心资产要能标出来，原来只能删了重建 -->
           <el-select
@@ -116,7 +116,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="操作" width="150" fixed="right">
+      <el-table-column label="操作" width="150" fixed="right">
         <template #default="{ row }">
           <div class="rs-btn-row">
             <el-button size="small" text type="primary" @click.stop="quickScan(row)">扫描</el-button>
@@ -215,15 +215,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
-import { useCompact } from '../composables/useCompact'
 import { RsState, RsFacets } from '../components/ui'
 
 const route = useRoute()
 const router = useRouter()
 const { p } = useVersionPrefix()
 
-// 手机上表格少列：只留「是谁 + 状态 + 一个关键数字」，细节进详情页看
-const { isCompact, isNarrow } = useCompact()
 const pid = route.params.id
 const assets = ref([])
 const totalAssets = ref(0)

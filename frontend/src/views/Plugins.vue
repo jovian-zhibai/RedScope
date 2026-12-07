@@ -31,15 +31,15 @@
         />
       </template>
       <el-table-column prop="display_name" label="工具名称" width="150" />
-      <el-table-column v-if="!isCompact" prop="version" label="版本" width="100" />
-      <el-table-column v-if="!isCompact" prop="description" label="描述" min-width="250" />
-      <el-table-column v-if="!isNarrow" prop="category" label="分类" width="100">
+      <el-table-column prop="version" label="版本" width="100" />
+      <el-table-column prop="description" label="描述" min-width="250" />
+      <el-table-column prop="category" label="分类" width="100">
         <template #default="{ row }">
           <el-tag size="small">{{ {recon:'侦察',vuln_scan:'漏扫',brute:'爆破',fuzz:'模糊',crawl:'爬虫',custom:'自定义'}[row.category] || row.category }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column v-if="!isCompact" prop="docker_image" label="Docker镜像" width="250" />
-      <el-table-column v-if="!isCompact" prop="proxy_supported" label="代理" width="90">
+      <el-table-column prop="docker_image" label="Docker镜像" width="250" />
+      <el-table-column prop="proxy_supported" label="代理" width="90">
         <template #default="{ row }">
           <span class="rs-status" :class="row.proxy_supported ? 'done' : 'skipped'">{{ row.proxy_supported ? '支持' : '不支持' }}</span>
         </template>
@@ -100,11 +100,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
-import { useCompact } from '../composables/useCompact'
 import { RsState } from '../components/ui'
 
-// 手机上只留工具名 + 启用开关
-const { isCompact, isNarrow } = useCompact()
 
 const plugins = ref([])
 const filterCategory = ref('')

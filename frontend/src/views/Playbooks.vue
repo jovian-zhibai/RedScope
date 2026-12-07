@@ -55,7 +55,7 @@
         />
       </template>
 
-      <el-table-column label="战术名称" :min-width="isCompact ? 180 : 260">
+      <el-table-column label="战术名称" min-width="260">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title">{{ row.title || '未命名录制' }}</span>
@@ -68,7 +68,7 @@
         <template #default="{ row }"><span class="rs-num">{{ row.commands_count ?? 0 }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="所属项目" min-width="180">
+      <el-table-column label="所属项目" min-width="180">
         <template #default="{ row }">
           <router-link class="rs-link" :to="`/v2/projects/${row.project_id}?tab=sessions`">
             {{ projectName(row.project_id) }}
@@ -76,11 +76,11 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="保存时间" width="170">
+      <el-table-column label="保存时间" width="170">
         <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ fmt(row.recorded_at) }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="操作" width="110" align="right">
+      <el-table-column label="操作" width="110" align="right">
         <template #default="{ row }">
           <el-button size="small" text type="primary" @click="$router.push(`/v2/projects/${row.project_id}?tab=sessions`)">
             去项目
@@ -94,10 +94,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import api from '../stores/api'
-import { useCompact } from '../composables/useCompact'
 import { RsState, RsFacets } from '../components/ui'
 
-const { isCompact, isNarrow } = useCompact()
 const loading = ref(true)
 const loadError = ref('')
 const records = ref([])

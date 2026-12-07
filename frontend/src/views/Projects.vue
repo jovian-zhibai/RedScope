@@ -62,7 +62,7 @@
         />
       </template>
 
-      <el-table-column label="项目" :min-width="isCompact ? 160 : 260">
+      <el-table-column label="项目" min-width="260">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title">{{ row.name }}</span>
@@ -71,7 +71,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="模式" width="90">
+      <el-table-column label="模式" width="90">
         <template #default="{ row }">
           <span class="rs-sev" :class="row.mode === 'combat' ? 'critical' : row.mode === 'range' ? 'medium' : 'low'">
             {{ modeLabel[row.mode] || row.mode }}
@@ -79,17 +79,17 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="资产" width="80" align="right">
+      <el-table-column label="资产" width="80" align="right">
         <template #default="{ row }"><span class="rs-num">{{ row.asset_count ?? 0 }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!isCompact" label="漏洞" width="80" align="right">
+      <el-table-column label="漏洞" width="80" align="right">
         <template #default="{ row }">
           <span class="rs-num" :class="{ 'rs-text-warning': row.finding_count }">{{ row.finding_count ?? 0 }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="状态" :width="isCompact ? 88 : 110">
+      <el-table-column label="状态" width="110">
         <template #default="{ row }">
           <span class="rs-status" :class="statusClass[row.status] || 'skipped'">
             {{ statusLabel[row.status] || row.status }}
@@ -97,7 +97,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="授权截止" :width="isCompact ? 96 : 130">
+      <el-table-column label="授权截止" width="130">
         <template #default="{ row }">
           <span v-if="row.auth_end_date" class="rs-mono" :class="expiringClass(row.auth_end_date)">
             {{ row.auth_end_date }}
@@ -106,14 +106,14 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!isNarrow" label="创建时间" width="120">
+      <el-table-column label="创建时间" width="120">
         <template #default="{ row }">
           <span class="rs-mono rs-cell-sub">{{ row.created_at?.split('T')[0] }}</span>
         </template>
       </el-table-column>
 
       <!-- 操作列：原来表格没有任何操作入口，建错的项目只能去 API 删 -->
-      <el-table-column v-if="!isCompact" label="操作" width="140" fixed="right">
+      <el-table-column label="操作" width="140" fixed="right">
         <template #default="{ row }">
           <div class="rs-btn-row">
             <el-button size="small" text type="primary" @click.stop="router.push('/v2/projects/' + row.id)">
@@ -261,15 +261,12 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
-import { useCompact } from '../composables/useCompact'
 import { RsState, RsFacets } from '../components/ui'
 
 const router = useRouter()
 const route = useRoute()
 const { p } = useVersionPrefix()
 
-// 手机上表格要少列：只留「是谁 + 状态 + 一个关键数字」
-const { isCompact, isNarrow } = useCompact()
 
 const loading = ref(true) // 初始 true：首屏就是加载态，不然会闪一下空状态
 const projects = ref([])

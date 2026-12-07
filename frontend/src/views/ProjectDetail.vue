@@ -127,13 +127,13 @@
             <span class="rs-section__hint">只显示最近 8 条，完整列表在「管理资产」</span>
           </div>
           <el-table v-if="recentAssets.length" :data="recentAssets" size="small" class="rs-w-full">
-            <el-table-column label="主机" :min-width="isCompact ? 130 : 180">
+            <el-table-column label="主机" min-width="180">
               <template #default="{ row }"><span class="rs-mono">{{ row.host }}</span></template>
             </el-table-column>
-            <el-table-column v-if="!isCompact" label="端口" width="80" align="right">
+            <el-table-column label="端口" width="80" align="right">
               <template #default="{ row }"><span class="rs-num">{{ row.port || '—' }}</span></template>
             </el-table-column>
-            <el-table-column v-if="!isCompact" label="应用" min-width="140">
+            <el-table-column label="应用" min-width="140">
               <template #default="{ row }">{{ row.application || '—' }}</template>
             </el-table-column>
             <el-table-column label="存活" width="90">
@@ -619,7 +619,6 @@ import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import api from '../stores/api'
-import { useCompact } from '../composables/useCompact'
 import ScopeManager from '../components/ScopeManager.vue'
 // 拓扑图要带 ECharts（~200KB gzip），只有切到「网络拓扑」这一栏才该下载。
 // 静态 import 会把它塞进项目详情首屏，10 个 tab 里 9 个用不上。
@@ -628,7 +627,6 @@ import { useVersionPrefix } from '../composables/useVersionPrefix'
 import { RsState, RsProgress, RsDistBar } from '../components/ui'
 
 const route = useRoute()
-const { isCompact, isNarrow } = useCompact()
 const router = useRouter()
 const { p } = useVersionPrefix()
 const pid = route.params.id
@@ -1260,7 +1258,7 @@ const saveRecording = async () => {
 .rs-ov-grid {
   display: grid;
   /* 卡片数量会随 tab 变化（3~4 张），用 auto-fit 让三张卡也铺满，不留空格 */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: var(--rs-space-8);
 }
 

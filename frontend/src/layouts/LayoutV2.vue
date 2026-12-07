@@ -1,7 +1,6 @@
 <template>
   <div class="v2-layout">
-    <div v-if="navOpen" class="v2-nav-mask" @click="navOpen = false" />
-    <aside class="v2-sidebar" :class="{ 'is-collapsed': collapsed && !isNarrow, 'is-open': navOpen }">
+    <aside class="v2-sidebar" :class="{ 'is-collapsed': collapsed }">
       <div class="v2-sidebar-brand">
         <span class="v2-brand-mark" aria-hidden="true">R</span>
         <span class="v2-brand-name">RedScope</span>
@@ -47,13 +46,7 @@
 
     <header class="v2-topbar">
       <div class="v2-topbar-left">
-        <button
-          type="button"
-          class="v2-icon-btn"
-          :aria-label="isNarrow ? '打开导航' : (collapsed ? '展开导航' : '收起导航')"
-          :aria-expanded="isNarrow ? navOpen : !collapsed"
-          @click="toggleSidebar"
-        >
+        <button type="button" class="v2-icon-btn" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="toggleSidebar">
           <span aria-hidden="true">{{ collapsed ? '»' : '«' }}</span>
         </button>
         <nav class="v2-crumbs" aria-label="面包屑">
@@ -187,21 +180,7 @@ const isDark = ref(localStorage.getItem('rs_theme') !== 'light')
 // 导航默认展开：hover 才展开会导致「想点二级项，鼠标一动侧栏又缩回去」
 const collapsed = ref(localStorage.getItem('rs_nav_collapsed') === '1')
 
-// 窄屏（≤1024）没有横向空间同时放侧栏和内容：侧栏改成抽屉，
-// 之前的做法是侧栏始终占 224px，414 宽的手机上正文只剩 190px。
-const isNarrow = ref(false)
-const navOpen = ref(false)
-let mq = null
-const syncViewport = () => {
-  isNarrow.value = mq.matches
-  if (!mq.matches) navOpen.value = false
-}
-
 const toggleSidebar = () => {
-  if (isNarrow.value) {
-    navOpen.value = !navOpen.value
-    return
-  }
   collapsed.value = !collapsed.value
   localStorage.setItem('rs_nav_collapsed', collapsed.value ? '1' : '0')
 }
@@ -339,7 +318,6 @@ const breadcrumbs = computed(() => {
 // 看起来像「新页面只有一半内容」
 watch(() => route.path, () => {
   if (mainRef.value) mainRef.value.scrollTop = 0
-  navOpen.value = false
 })
 
 watch(() => route.params.id, async (id) => {
@@ -385,16 +363,12 @@ const handleKeydown = (e) => {
 }
 
 onMounted(() => {
-  mq = window.matchMedia('(max-width: 1024px)')
-  syncViewport()
-  mq.addEventListener('change', syncViewport)
   window.addEventListener('keydown', handleKeydown)
   document.documentElement.className = isDark.value ? 'dark' : 'light'
   refreshHealth()
   healthTimer = setInterval(refreshHealth, 30000)   // 30 秒刷新，别太频繁
 })
 onUnmounted(() => {
-  mq?.removeEventListener('change', syncViewport)
   window.removeEventListener('keydown', handleKeydown)
   if (healthTimer) clearInterval(healthTimer)
 })
