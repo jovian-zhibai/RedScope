@@ -105,12 +105,54 @@
               <el-button type="primary" size="small" @click="$router.push(p(`/projects/${project.id}/assets`))">管理资产 →</el-button>
             </div>
           </div>
+          <!-- 概览卡：进 tab 第一眼先看「有多少、什么状态」，而不是一整张表 -->
+          <div class="rs-ov-grid">
+            <div class="rs-ov">
+              <span class="rs-ov__label">资产总数</span>
+              <span class="rs-ov__value">{{ assetStats.total ?? project.asset_count ?? 0 }}</span>
+            </div>
+            <div class="rs-ov is-success">
+              <span class="rs-ov__label">存活</span>
+              <span class="rs-ov__value">{{ assetStats.alive ?? 0 }}</span>
+            </div>
+            <div class="rs-ov is-danger">
+              <span class="rs-ov__label">不可达</span>
+              <span class="rs-ov__value">{{ (assetStats.total ?? 0) - (assetStats.alive ?? 0) }}</span>
+            </div>
+            <div class="rs-ov is-accent">
+              <span class="rs-ov__label">端口分布</span>
+              <span class="rs-ov__value">{{ assetStats.by_port?.length || '—' }}<span class="rs-ov__unit"> 类</span></span>
+            </div>
+          </div>
+
+          <div class="rs-section">
+            <h3 class="rs-section__title">最近入库</h3>
+            <span class="rs-section__hint">只显示最近 8 条，完整列表在「管理资产」</span>
+          </div>
+          <el-table v-if="recentAssets.length" :data="recentAssets" size="small" style="width: 100%;">
+            <el-table-column label="主机" min-width="180">
+              <template #default="{ row }"><span class="rs-mono">{{ row.host }}</span></template>
+            </el-table-column>
+            <el-table-column label="端口" width="80" align="right">
+              <template #default="{ row }"><span class="rs-num">{{ row.port || '—' }}</span></template>
+            </el-table-column>
+            <el-table-column label="应用" min-width="140">
+              <template #default="{ row }">{{ row.application || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="存活" width="90">
+              <template #default="{ row }">
+                <span class="rs-status" :class="row.is_alive ? 'done' : 'failed'">{{ row.is_alive ? '在线' : '不可达' }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
           <RsState
+            v-else
             state="empty"
-            title="资产在独立页面里管理"
-            description="列表、手动新增、端口扫描、存活状态都在「管理资产」里；本页只做汇总入口，避免两处维护同一张表。"
+            title="还没有资产"
+            description="贴目标起一轮扫描就会自动入库，也可以批量导入 CSV / Nessus。"
             action-text="打开资产列表"
             inline
+            bare
             @action="$router.push(p(`/projects/${project.id}/assets`))"
           />
         </div>
@@ -137,6 +179,26 @@
               <el-button size="small" @click="runVulnMatch" :loading="matching">被动漏洞匹配</el-button>
               <el-button size="small" @click="runOpsecCheck" :loading="opsecChecking">OPSEC 预检</el-button>
               <el-button type="primary" size="small" @click="$router.push(p(`/projects/${project.id}/scanning`))">扫描任务 →</el-button>
+            </div>
+          </div>
+
+          <!-- 概览卡：扫描相关先给「在跑几个、跑完几个、出了多少洞」 -->
+          <div class="rs-ov-grid">
+            <div class="rs-ov is-warning">
+              <span class="rs-ov__label">运行中</span>
+              <span class="rs-ov__value">{{ scanSummary.running || 0 }}</span>
+            </div>
+            <div class="rs-ov is-success">
+              <span class="rs-ov__label">已完成</span>
+              <span class="rs-ov__value">{{ scanSummary.completed || 0 }}</span>
+            </div>
+            <div class="rs-ov is-danger">
+              <span class="rs-ov__label">失败 / 停止</span>
+              <span class="rs-ov__value">{{ scanSummary.failed || 0 }}</span>
+            </div>
+            <div class="rs-ov">
+              <span class="rs-ov__label">累计漏洞</span>
+              <span class="rs-ov__value">{{ scanSummary.vulns || 0 }}</span>
             </div>
           </div>
 
@@ -178,6 +240,36 @@
               <el-button type="primary" size="small" @click="$router.push(p(`/projects/${project.id}/findings`))">漏洞列表 →</el-button>
             </div>
           </div>
+
+          <!-- 概览卡 + 分布条：进 tab 先看构成，再看清单 -->
+          <div class="rs-ov-grid">
+            <div class="rs-ov is-danger">
+              <span class="rs-ov__label">严重</span>
+              <span class="rs-ov__value">{{ findingStats.critical || 0 }}</span>
+            </div>
+            <div class="rs-ov is-warning">
+              <span class="rs-ov__label">高危</span>
+              <span class="rs-ov__value">{{ findingStats.high || 0 }}</span>
+            </div>
+            <div class="rs-ov is-accent">
+              <span class="rs-ov__label">中危</span>
+              <span class="rs-ov__value">{{ findingStats.medium || 0 }}</span>
+            </div>
+            <div class="rs-ov is-success">
+              <span class="rs-ov__label">修复率</span>
+              <span class="rs-ov__value">{{ findingStats.fix_rate || 0 }}<span class="rs-ov__unit">%</span></span>
+            </div>
+          </div>
+          <RsDistBar
+            v-if="findingStats.total"
+            :items="[
+              { label: '严重', value: findingStats.critical || 0, tone: 'danger' },
+              { label: '高危', value: findingStats.high || 0, tone: 'warning' },
+              { label: '中危', value: findingStats.medium || 0, tone: 'accent' },
+              { label: '低危', value: findingStats.low || 0, tone: 'success' },
+            ]"
+            style="margin-bottom: 4px;"
+          />
 
           <div class="rs-section" style="margin-top: 8px;">
             <h3 class="rs-section__title">客户风险接受记录</h3>
@@ -524,7 +616,7 @@ import api from '../stores/api'
 import ScopeManager from '../components/ScopeManager.vue'
 import NetworkTopology from '../components/NetworkTopology.vue'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
-import { RsState, RsProgress } from '../components/ui'
+import { RsState, RsProgress, RsDistBar } from '../components/ui'
 
 const route = useRoute()
 const router = useRouter()
@@ -533,6 +625,12 @@ const pid = route.params.id
 const project = ref(null)
 const loading = ref(true)
 const loadError = ref('')
+
+// 各 tab 的概览数据：进 tab 先看汇总，不要求用户自己去数表格
+const assetStats = ref({})
+const recentAssets = ref([])
+const scanSummary = ref({})
+const findingStats = ref({})
 
 const modeLabel = { combat: '实战', range: '靶场', research: '研究' }
 const sevColor = { critical: 'var(--rs-danger)', high: 'var(--rs-warning)', medium: 'var(--rs-accent)', low: 'var(--rs-success)' }
@@ -673,6 +771,21 @@ const loadProject = async () => {
   }
   loading.value = false
   const loads = [
+    // 概览卡的数据源：三个 stats 端点 + 最近资产
+    api.get(`/projects/${pid}/assets/stats`).then(r => { assetStats.value = r || {} }).catch(() => {}),
+    api.get(`/projects/${pid}/assets`, { params: { page: 1, page_size: 8 } }).then(r => { recentAssets.value = r.items || [] }).catch(() => {}),
+    api.get(`/projects/${pid}/scans`).then(r => {
+      const items = r.items || []
+      scanSummary.value = {
+        running: items.filter(x => x.status === 'running' || x.status === 'pending').length,
+        completed: items.filter(x => x.status === 'completed').length,
+        failed: items.filter(x => x.status === 'failed' || x.status === 'stopped').length,
+        vulns: items.reduce((a, x) => a + (x.vulns_found || 0), 0),
+      }
+    }).catch(() => {}),
+    api.get(`/projects/${pid}/findings/stats`).then(r => {
+      findingStats.value = { ...(r.severities || {}), total: r.total, fix_rate: r.fix_rate }
+    }).catch(() => {}),
     api.get(`/projects/${pid}/reports`).then(r => { reports.value = r.items || [] }).catch(() => {}),
     api.get(`/projects/${pid}/sessions`).then(r => {
       sessions.value = r.items || []
@@ -1127,6 +1240,57 @@ const saveRecording = async () => {
   display: flex;
   flex-direction: column;
   gap: var(--rs-space-16);
+}
+
+.rs-ov-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--rs-space-8);
+}
+
+.rs-ov {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--rs-space-12) var(--rs-space-16);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-left-width: 2px;
+  border-left-color: var(--rs-border-strong);
+  border-radius: var(--rs-r-2);
+  box-shadow: var(--rs-card-shadow);
+  min-width: 0;
+}
+
+.rs-ov.is-danger { border-left-color: var(--rs-danger); }
+.rs-ov.is-warning { border-left-color: var(--rs-warning); }
+.rs-ov.is-accent { border-left-color: var(--rs-accent); }
+.rs-ov.is-success { border-left-color: var(--rs-success); }
+
+.rs-ov__label {
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+  white-space: nowrap;
+}
+
+.rs-ov__value {
+  font-family: var(--rs-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rs-fs-metric);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--rs-text-primary);
+}
+
+.rs-ov.is-danger .rs-ov__value { color: var(--rs-danger); }
+.rs-ov.is-warning .rs-ov__value { color: var(--rs-warning); }
+.rs-ov.is-accent .rs-ov__value { color: var(--rs-accent); }
+.rs-ov.is-success .rs-ov__value { color: var(--rs-success); }
+
+.rs-ov__unit { font-size: 0.5em; opacity: 0.7; margin-left: 1px; }
+
+@media (max-width: 1180px) {
+  .rs-ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .rs-block {
