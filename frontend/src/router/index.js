@@ -56,6 +56,7 @@ const routes = [
     children: [
       { path: '', name: 'DashboardV2', component: () => import('../views/v2/DashboardV2.vue'), meta: { title: 'SITUATION OVERVIEW' } },
       { path: 'projects', name: 'ProjectsV2', component: () => import('../views/Projects.vue'), meta: { title: 'PROJECTS' } },
+      { path: 'playbooks', name: 'PlaybooksV2', component: () => import('../views/Playbooks.vue'), meta: { title: 'PLAYBOOKS' } },
       { path: 'projects/:id', name: 'ProjectDetailV2', component: () => import('../views/ProjectDetail.vue'), meta: { title: 'PROJECT DETAIL' } },
       { path: 'projects/:id/assets', name: 'AssetsDetailV2', component: () => import('../views/Assets.vue'), meta: { title: 'ASSETS' } },
       { path: 'projects/:id/scanning', name: 'ScanningDetailV2', component: () => import('../views/Scanning.vue'), meta: { title: 'SCAN OPERATIONS' } },

@@ -8,19 +8,33 @@
       </div>
 
       <nav class="v2-nav" aria-label="主导航">
-        <div v-for="g in navGroups" :key="g.title" class="v2-nav-group">
-          <div class="v2-nav-title">{{ g.title }}</div>
-          <router-link
-            v-for="item in g.items"
-            :key="item.to"
-            :to="item.to"
-            class="v2-nav-item"
-            :class="{ 'is-on': isNavActive(item) }"
+        <div v-for="g in NAV_GROUPS" :key="g.title" class="v2-nav-group">
+          <button
+            type="button"
+            class="v2-nav-title"
+            :aria-expanded="!collapsedGroups.includes(g.title)"
+            @click="toggleGroup(g.title)"
           >
-            <el-icon class="v2-nav-icon"><component :is="item.icon" /></el-icon>
-            <span class="v2-nav-text">{{ item.label }}</span>
-            <span v-if="item.badge" class="v2-nav-badge">{{ item.badge }}</span>
-          </router-link>
+            <span>{{ g.title }}</span>
+            <svg class="v2-nav-caret" :class="{ 'is-closed': collapsedGroups.includes(g.title) }" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <div v-show="!collapsedGroups.includes(g.title)" class="v2-nav-items">
+            <router-link
+              v-for="item in g.items"
+              :key="item.to"
+              :to="item.to"
+              class="v2-nav-item"
+              :class="{ 'is-on': isNavActive(route.path, item.to) }"
+              :aria-current="isNavActive(route.path, item.to) ? 'page' : undefined"
+              :title="item.desc"
+            >
+              <el-icon class="v2-nav-icon"><component :is="item.icon" /></el-icon>
+              <span class="v2-nav-text">{{ item.label }}</span>
+              <span v-if="badgeOf(item.to)" class="v2-nav-badge">{{ badgeOf(item.to) }}</span>
+            </router-link>
+          </div>
         </div>
       </nav>
 
@@ -45,39 +59,18 @@
       </div>
 
       <div class="v2-topbar-right">
-        <div class="v2-search">
-          <el-icon class="v2-search-icon"><Search /></el-icon>
-          <input
-            v-model="searchQuery"
-            class="v2-search-input"
-            placeholder="搜索项目 / 漏洞 / 资产"
-            @input="onSearch"
-            @focus="showSearchResults = true"
-            @blur="hideSearch"
-            @keydown.esc="searchQuery = ''"
-          />
-          <kbd class="v2-kbd">Ctrl K</kbd>
-          <div v-if="showSearchResults && hasResults" class="v2-search-drop">
-            <div v-if="searchResults.projects.length">
-              <div class="v2-search-section">项目</div>
-              <div v-for="r in searchResults.projects" :key="'p'+r.id" class="v2-search-item" @mousedown="goTo(`/v2/projects/${r.id}`)">{{ r.name }}</div>
-            </div>
-            <div v-if="searchResults.findings.length">
-              <div class="v2-search-section">漏洞</div>
-              <div v-for="r in searchResults.findings" :key="'f'+r.id" class="v2-search-item" @mousedown="goTo(`/v2/projects/${r.project_id}/findings`)">
-                <span class="rs-sev" :class="r.severity" style="margin-right: 6px;">{{ r.severity }}</span>{{ r.title }}
-              </div>
-            </div>
-            <div v-if="searchResults.assets.length">
-              <div class="v2-search-section">资产</div>
-              <div v-for="r in searchResults.assets" :key="'a'+r.id" class="v2-search-item" @mousedown="goTo(`/v2/projects/${r.project_id}/assets`)">{{ r.host }}</div>
-            </div>
-            <div v-if="searchResults.knowledge.length">
-              <div class="v2-search-section">情报</div>
-              <div v-for="r in searchResults.knowledge" :key="'k'+r.id" class="v2-search-item" @mousedown="goTo('/v2/knowledge')">{{ r.cve_id }} {{ r.title }}</div>
-            </div>
-          </div>
-        </div>
+        <!-- 搜索框只是命令面板的入口：真正的跳转/检索/动作都在 ⌘K 里 -->
+        <button
+          ref="paletteTrigger"
+          type="button"
+          class="v2-palette-trigger"
+          aria-keyshortcuts="Control+K Meta+K"
+          @click="paletteOpen = true"
+        >
+          <el-icon class="v2-palette-icon"><Search /></el-icon>
+          <span class="v2-palette-text">搜索或跳转</span>
+          <kbd class="v2-kbd">⌘K</kbd>
+        </button>
 
         <!-- 服务健康：三盏灯合成一组，鼠标悬停看具体说明。
              数据来自 /health，不是写死的 HTML（旧的假绿灯比没有更危险） -->
@@ -109,9 +102,13 @@
       <router-view @quick-create="showQuickCreate = true" />
     </div>
 
-    <el-dialog v-model="showQuickCreate" title="新建项目" width="520px">
+    <CommandPalette v-model="paletteOpen" :actions="paletteActions" />
+
+    <el-dialog v-model="showQuickCreate" title="新建项目" width="520px" class="rs-dialog--md">
       <el-form :model="quickForm" label-width="100px">
-        <el-form-item label="项目名称" required><el-input v-model="quickForm.name" placeholder="如：XX公司渗透测试" /></el-form-item>
+        <el-form-item label="项目名称" required>
+          <el-input v-model="quickForm.name" placeholder="如：XX公司渗透测试" @keyup.enter="quickCreateProject" />
+        </el-form-item>
         <el-form-item label="项目模式">
           <el-radio-group v-model="quickForm.mode">
             <el-radio-button value="combat">实战</el-radio-button>
@@ -119,7 +116,13 @@
             <el-radio-button value="research">研究</el-radio-button>
           </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="quickForm.mode === 'combat'" label="客户名称"><el-input v-model="quickForm.client_name" /></el-form-item>
+        <!-- 实战模式的客户名和授权期是合规凭证，缺了后端会 400，这里先说清楚 -->
+        <el-form-item v-if="quickForm.mode === 'combat'" label="客户名称" required>
+          <el-input v-model="quickForm.client_name" placeholder="委托方全称" />
+        </el-form-item>
+        <p v-if="quickForm.mode === 'combat'" class="v2-form-hint">
+          实战模式下客户名称和授权期都是必填，创建后可在项目详情页补授权期。
+        </p>
       </el-form>
       <template #footer>
         <el-button @click="showQuickCreate = false">取消</el-button>
@@ -129,92 +132,65 @@
 
     <div v-if="showTerminal" class="v2-terminal-panel">
       <div class="v2-terminal-header">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <span v-for="(s, i) in termSessions" :key="s"
-            style="cursor: pointer; padding: 2px 8px; border-radius: 2px; font-size: 10px; font-family: var(--rs2-mono);"
-            :style="{ background: activeSession === s ? 'var(--rs2-accent)' : 'transparent', color: activeSession === s ? 'var(--rs-on-accent)' : 'var(--rs-text-tertiary)' }"
-            @click="activeSession = s">
+        <div class="v2-term-tabs">
+          <button
+            v-for="(s, i) in termSessions"
+            :key="s"
+            type="button"
+            class="v2-term-tab"
+            :class="{ 'is-on': activeSession === s }"
+            @click="activeSession = s"
+          >
             {{ s }}
-            <span v-if="termSessions.length > 1" style="margin-left: 4px; opacity: 0.6;" @click.stop="closeSession(i)">×</span>
-          </span>
-          <span style="cursor: pointer; font-size: 13px; color: var(--rs2-text-muted);" @click="addSession">+</span>
+            <span v-if="termSessions.length > 1" class="v2-term-close" @click.stop="closeSession(i)">×</span>
+          </button>
+          <button type="button" class="v2-term-add" aria-label="新建终端会话" @click="addSession">+</button>
         </div>
-        <el-button size="small" text @click="showTerminal = false" style="color: var(--rs2-text-muted);">✕</el-button>
+        <button type="button" class="v2-term-hide" aria-label="收起终端" @click="showTerminal = false">✕</button>
       </div>
       <TerminalPanel :key="activeSession" :session-id="activeSession" />
     </div>
 
-    <div class="v2-terminal-bar" @click="showTerminal = !showTerminal">
+    <button type="button" class="v2-terminal-bar" @click="showTerminal = !showTerminal">
       {{ showTerminal ? '▼ 收起终端' : '▲ 终端 (Ctrl+`)' }}
-    </div>
+    </button>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import { NAV_GROUPS, isNavActive } from '../navigation'
+import CommandPalette from '../components/CommandPalette.vue'
 import TerminalPanel from '../components/TerminalPanel.vue'
 
 const router = useRouter()
-
-// 导航用数据驱动：19 项分 4 组，加项只改这里。
-// 注意「合规检测」(/v2/baseline) 之前没有任何入口 —— 只能手打 URL 才到得了，是个孤岛页面。
-const navGroups = [
-  {
-    title: '作战',
-    items: [
-      { to: '/v2', label: '态势总览', icon: 'DataBoard' },
-      { to: '/v2/scanning', label: '扫描任务', icon: 'VideoPlay' },
-      { to: '/v2/vulns', label: '漏洞管理', icon: 'Warning' },
-      { to: '/v2/assets', label: '资产管理', icon: 'Monitor' },
-    ],
-  },
-  {
-    title: '工具',
-    items: [
-      { to: '/v2/mobile-scan', label: '移动应用', icon: 'Iphone' },
-      { to: '/v2/api-diff', label: 'API 越权', icon: 'Connection' },
-      { to: '/v2/alert-triage', label: '告警分析', icon: 'Bell' },
-      { to: '/v2/log-analysis', label: '日志分析', icon: 'Document' },
-      { to: '/v2/ai-scan', label: 'AI 暴露面', icon: 'Cpu' },
-      { to: '/v2/cicd', label: '供应链检测', icon: 'SetUp' },
-      { to: '/v2/shell', label: '反弹 Shell', icon: 'Promotion' },
-      { to: '/v2/baseline', label: '合规检测', icon: 'Grid' },
-    ],
-  },
-  {
-    title: '管理',
-    items: [
-      { to: '/v2/projects', label: '项目管理', icon: 'FolderOpened' },
-      { to: '/v2/ai', label: 'AI 助手', icon: 'MagicStick' },
-      { to: '/v2/knowledge', label: '漏洞情报', icon: 'Document' },
-      { to: '/v2/plugins', label: '工具引擎', icon: 'SetUp' },
-      { to: '/v2/labs', label: '靶场自检', icon: 'Grid' },
-      { to: '/report-templates', label: '报告模板', icon: 'Document' },
-    ],
-  },
-  {
-    title: '系统',
-    items: [{ to: '/v2/settings', label: '系统设置', icon: 'Setting' }],
-  },
-]
-
-/** 项目详情及其子页都算「项目管理」激活 */
-const isNavActive = (item) => {
-  const path = route.path
-  if (item.to === '/v2') return path === '/v2' || path === '/v2/'
-  if (item.to === '/v2/projects') return path.startsWith('/v2/projects')
-  return path.startsWith(item.to)
-}
 const route = useRoute()
+
 const isDark = ref(localStorage.getItem('rs_theme') !== 'light')
 // 导航默认展开：hover 才展开会导致「想点二级项，鼠标一动侧栏又缩回去」
 const collapsed = ref(localStorage.getItem('rs_nav_collapsed') === '1')
 const toggleSidebar = () => {
   collapsed.value = !collapsed.value
   localStorage.setItem('rs_nav_collapsed', collapsed.value ? '1' : '0')
+}
+
+// 分组折叠：20 个入口全铺开会把侧栏撑得比内容还长
+const collapsedGroups = ref(readCollapsedGroups())
+function readCollapsedGroups() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('rs_nav_groups') || '[]')
+    return Array.isArray(raw) ? raw : []
+  } catch { return [] }
+}
+function toggleGroup(title) {
+  const set = new Set(collapsedGroups.value)
+  if (set.has(title)) set.delete(title)
+  else set.add(title)
+  collapsedGroups.value = [...set]
+  localStorage.setItem('rs_nav_groups', JSON.stringify(collapsedGroups.value))
 }
 
 // 服务健康状态：null = 还没查到（灰），true = 正常（绿），false = 异常（红）
@@ -254,11 +230,13 @@ async function refreshHealth() {
   } catch { /* 摘要失败不影响状态灯 */ }
 }
 
+/** 侧栏角标：运行中的扫描任务数，回到 0 自动消失 */
+const badgeOf = (to) => (to === '/v2/scanning' && activeScans.value ? String(activeScans.value) : '')
+
 let healthTimer = null
 const showTerminal = ref(false)
-const searchQuery = ref('')
-const showSearchResults = ref(false)
-const searchResults = ref({ projects: [], assets: [], findings: [], knowledge: [] })
+const paletteOpen = ref(false)
+const paletteTrigger = ref(null)
 
 const showQuickCreate = ref(false)
 const quickCreating = ref(false)
@@ -285,13 +263,27 @@ const userInitial = computed(() => {
   try { const token = localStorage.getItem('token'); if (!token) return 'U'; const payload = JSON.parse(atob(token.split('.')[1])); return (payload.username || 'U')[0].toUpperCase() } catch { return 'U' }
 })
 
-const hasResults = computed(() =>
-  searchResults.value.projects.length || searchResults.value.assets.length ||
-  searchResults.value.findings.length || searchResults.value.knowledge.length
-)
-
-
 const logout = () => { localStorage.removeItem('token'); router.push('/v2/login') }
+
+// 命令面板里的动作：外壳自己的状态，页面不该知道
+const paletteActions = computed(() => [
+  {
+    key: 'new-project', label: '新建项目', desc: '建一个项目并进入它', kbd: 'Ctrl N',
+    run: () => { showQuickCreate.value = true },
+  },
+  {
+    key: 'toggle-theme', label: isDark.value ? '切到亮色主题' : '切到暗色主题', desc: '只影响这台机器', kbd: '☀',
+    run: toggleTheme,
+  },
+  {
+    key: 'terminal', label: showTerminal.value ? '收起终端' : '打开终端', desc: '当前项目的交互式 shell', kbd: 'Ctrl `',
+    run: () => { showTerminal.value = !showTerminal.value },
+  },
+  {
+    key: 'health', label: '重新检测服务状态', desc: '数据库 / 缓存 / 扫描队列', kbd: '↻',
+    run: () => { refreshHealth(); ElMessage.success('已重新检测服务状态') },
+  },
+])
 
 const projectNameCache = ref({})
 const breadcrumbs = computed(() => {
@@ -318,38 +310,41 @@ watch(() => route.params.id, async (id) => {
     try {
       const res = await api.get(`/projects/${id}`)
       projectNameCache.value[id] = res.name
-    } catch {}
+    } catch { /* 面包屑拿不到名字就显示 #id，不阻塞页面 */ }
   }
 }, { immediate: true })
 
-const goTo = (path) => { showSearchResults.value = false; searchQuery.value = ''; router.push(path) }
-const hideSearch = () => { setTimeout(() => { showSearchResults.value = false }, 200) }
-
-let searchTimer = null
-const onSearch = () => {
-  clearTimeout(searchTimer)
-  if (searchQuery.value.length < 2) { searchResults.value = { projects: [], assets: [], findings: [], knowledge: [] }; return }
-  searchTimer = setTimeout(async () => {
-    try { searchResults.value = await api.get('/search', { params: { q: searchQuery.value } }) } catch {}
-  }, 300)
-}
-
 const quickCreateProject = async () => {
-  if (!quickForm.value.name) { ElMessage.warning('请输入项目名称'); return }
+  if (!quickForm.value.name.trim()) { ElMessage.warning('请输入项目名称'); return }
+  if (quickForm.value.mode === 'combat' && !quickForm.value.client_name.trim()) {
+    ElMessage.warning('实战模式必须填客户名称')
+    return
+  }
   quickCreating.value = true
   try {
-    const res = await api.post('/projects', quickForm.value)
+    const res = await api.post('/projects', {
+      ...quickForm.value,
+      name: quickForm.value.name.trim(),
+      client_name: quickForm.value.client_name.trim(),
+    })
     showQuickCreate.value = false
+    quickForm.value = { name: '', mode: 'combat', client_name: '' }
     ElMessage.success('项目已创建')
     router.push(`/v2/projects/${res.id}`)
-  } catch (e) { ElMessage.error('创建失败') }
-  finally { quickCreating.value = false }
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '创建失败')
+  } finally { quickCreating.value = false }
 }
 
 const handleKeydown = (e) => {
-  if (e.ctrlKey && e.key === '`') { e.preventDefault(); showTerminal.value = !showTerminal.value }
-  if (e.ctrlKey && e.key === 'k') { e.preventDefault(); document.querySelector('.v2-search-bar input')?.focus() }
-  if (e.ctrlKey && e.key === 'n') { e.preventDefault(); showQuickCreate.value = true }
+  const mod = e.metaKey || e.ctrlKey
+  if (mod && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    paletteOpen.value = !paletteOpen.value
+    return
+  }
+  if (mod && e.key === '`') { e.preventDefault(); showTerminal.value = !showTerminal.value; return }
+  if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); showQuickCreate.value = true }
 }
 
 onMounted(() => {
@@ -363,3 +358,115 @@ onUnmounted(() => {
   if (healthTimer) clearInterval(healthTimer)
 })
 </script>
+
+<style scoped>
+.v2-nav-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--rs-space-4) var(--rs-space-8);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--rs-text-tertiary);
+  font-size: var(--rs-fs-label);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.v2-nav-title:hover { color: var(--rs-text-secondary); }
+
+.v2-nav-caret {
+  width: 12px;
+  height: 12px;
+  transition: transform var(--rs-dur-base) var(--rs-ease-in);
+}
+
+.v2-nav-caret.is-closed { transform: rotate(-90deg); }
+
+.v2-nav-items { display: flex; flex-direction: column; gap: 1px; }
+
+.v2-palette-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-8);
+  min-width: 220px;
+  height: 28px;
+  padding: 0 var(--rs-space-8);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  cursor: pointer;
+  color: var(--rs-text-tertiary);
+}
+
+.v2-palette-trigger:hover { border-color: var(--rs-border-strong); color: var(--rs-text-secondary); }
+
+.v2-palette-trigger:focus-visible {
+  outline: none;
+  border-color: var(--rs-border-focus);
+  box-shadow: var(--rs-shadow-glow);
+}
+
+.v2-palette-icon { font-size: 13px; }
+
+.v2-palette-text {
+  flex: 1;
+  text-align: left;
+  font-size: var(--rs-fs-meta);
+}
+
+.v2-form-hint {
+  margin: 0 0 var(--rs-space-12) 100px;
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+}
+
+.v2-term-tabs { display: flex; align-items: center; gap: var(--rs-space-4); }
+
+.v2-term-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-space-4);
+  padding: 2px var(--rs-space-8);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--rs-r-1);
+  cursor: pointer;
+  color: var(--rs-text-tertiary);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+}
+
+.v2-term-tab.is-on {
+  background: var(--rs-accent-dim);
+  border-color: var(--rs-accent);
+  color: var(--rs-text-primary);
+}
+
+.v2-term-close { opacity: 0.6; }
+.v2-term-close:hover { opacity: 1; }
+
+.v2-term-add,
+.v2-term-hide {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--rs-text-tertiary);
+  font-size: var(--rs-fs-body);
+}
+
+.v2-term-hide { margin-left: auto; }
+
+@media (max-width: 900px) {
+  .v2-palette-text { display: none; }
+  .v2-palette-trigger { min-width: 0; }
+  .v2-health { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-nav-caret { transition: none; }
+}
+</style>

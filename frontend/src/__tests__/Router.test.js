@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import router from '../router/index.js'
+import { NAV_GROUPS } from '../navigation.js'
 
 describe('路由配置', () => {
   const routes = router.getRoutes()
@@ -7,7 +8,7 @@ describe('路由配置', () => {
 
   it('V2 核心页面全部注册', () => {
     const required = [
-      'DashboardV2', 'ProjectsV2', 'ProjectDetailV2', 'AssetsDetailV2',
+      'DashboardV2', 'ProjectsV2', 'PlaybooksV2', 'ProjectDetailV2', 'AssetsDetailV2',
       'ScanningDetailV2', 'FindingsDetailV2', 'OperationsDetailV2',
       'AttackChainV2', 'TestingDetailV2', 'LLMTestDetailV2',
       'ScanningV2', 'VulnsV2', 'AssetsV2', 'AIV2', 'AlertTriageV2',
@@ -17,6 +18,23 @@ describe('路由配置', () => {
     ]
     const missing = required.filter(n => !byName(n))
     expect(missing, `缺失路由: ${missing.join(', ')}`).toEqual([])
+  })
+
+  it('侧栏每一个入口都能路由到真实页面（防「点了没反应」）', () => {
+    // 这一条是补出来的：曾经「报告模板」写的是 /report-templates，
+    // 而路由挂在 /v2 下，点进去靠旧路径重定向才没白屏，激活态永远不亮。
+    const paths = router.getRoutes().map((r) => r.path)
+    const broken = NAV_GROUPS
+      .flatMap((g) => g.items)
+      .filter((item) => !paths.includes(item.to))
+      .map((item) => `${item.label} → ${item.to}`)
+    expect(broken, `导航指向了不存在的路由: ${broken.join(', ')}`).toEqual([])
+  })
+
+  it('战术库挂在 /v2 下，和侧栏导航指向同一个路径', () => {
+    const route = byName('PlaybooksV2')
+    expect(route).toBeTruthy()
+    expect(route.path).toBe('/v2/playbooks')
   })
 
   it('登录页不需要鉴权', () => {

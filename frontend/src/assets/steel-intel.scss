@@ -100,16 +100,6 @@
   margin-top: var(--rs-space-12);
 }
 
-.v2-nav-title {
-  padding: var(--rs-space-6) var(--rs-space-8) var(--rs-space-4);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rs-text-placeholder);
-  white-space: nowrap;
-}
-
 .v2-nav-item {
   display: flex;
   align-items: center;
@@ -263,44 +253,7 @@
   color: var(--rs-text-placeholder);
 }
 
-// ── 搜索 ──
-.v2-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--rs-space-6);
-  width: 260px;
-  height: 28px;
-  padding: 0 var(--rs-space-8);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-2);
-  background: var(--rs-bg-card);
-  transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
-
-  &:focus-within {
-    border-color: var(--rs-accent);
-  }
-}
-
-.v2-search-icon {
-  font-size: 13px;
-  color: var(--rs-text-placeholder);
-  flex: none;
-}
-
-.v2-search-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--rs-text-primary);
-  font-family: inherit;
-  font-size: var(--rs-fs-meta);
-
-  &::placeholder { color: var(--rs-text-placeholder); }
-}
-
+// ── 命令面板入口（真正的面板在 CommandPalette.vue） ──
 .v2-kbd {
   flex: none;
   padding: 1px 4px;
@@ -309,43 +262,6 @@
   color: var(--rs-text-placeholder);
   font-family: var(--rs-font-mono);
   font-size: 10px;
-}
-
-.v2-search-drop {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
-  z-index: var(--rs-z-dropdown);
-  max-height: 360px;
-  overflow-y: auto;
-  padding: var(--rs-space-4);
-  background: var(--rs-bg-elevated);
-  border: 1px solid var(--rs-border-strong);
-  border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-shadow-2);
-}
-
-.v2-search-section {
-  padding: var(--rs-space-6) var(--rs-space-8) var(--rs-space-2);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--rs-text-placeholder);
-}
-
-.v2-search-item {
-  padding: var(--rs-space-6) var(--rs-space-8);
-  border-radius: var(--rs-r-1);
-  color: var(--rs-text-secondary);
-  font-size: var(--rs-fs-meta);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--rs-bg-hover);
-    color: var(--rs-text-primary);
-  }
 }
 
 // ── 服务健康 ──
@@ -426,7 +342,9 @@
   align-items: center;
   justify-content: center;
   height: 26px;
+  width: 100%;
   background: var(--rs-bg-panel);
+  border: 0;
   border-top: 1px solid var(--rs-border-subtle);
   color: var(--rs-text-tertiary);
   font-family: var(--rs-font-mono);
@@ -485,44 +403,38 @@
 }
 
 // ── 登录页 ──
+// 不再用径向渐变光斑 + 网格 HUD：那是纯装饰，且是最典型的「生成感」。
+// 现在只有一块地面、一张卡片、一道 1px 顶部标线 —— 进来看的是登录框，不是背景。
 .v2-login-page {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
-  overflow: hidden;
+  min-height: 100vh;
+  padding: var(--rs-space-24);
   background: var(--rs-bg-void);
-}
-
-.v2-login-bg {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(600px circle at 30% 45%, var(--rs-accent-dim) 0%, transparent 70%),
-    radial-gradient(500px circle at 70% 60%, var(--rs-danger-dim) 0%, transparent 70%);
-}
-
-.v2-login-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(var(--rs-border-subtle) 1px, transparent 1px),
-    linear-gradient(90deg, var(--rs-border-subtle) 1px, transparent 1px);
-  background-size: 56px 56px;
-  opacity: 0.5;
-  mask-image: radial-gradient(circle at 50% 50%, black 0%, transparent 75%);
+  overflow-y: auto;
 }
 
 .v2-login-card {
   position: relative;
-  z-index: var(--rs-z-base);
   width: 380px;
+  max-width: 100%;
   padding: var(--rs-space-32) var(--rs-space-32) var(--rs-space-24);
   background: var(--rs-bg-panel);
-  border: 1px solid var(--rs-border-strong);
+  border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-3);
-  box-shadow: var(--rs-shadow-3);
+  box-shadow: var(--rs-shadow-2);
+}
+
+.v2-login-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--rs-space-32);
+  right: var(--rs-space-32);
+  height: 1px;
+  background: var(--rs-border-strong);
 }
 
 // ── 细滚动条 ──

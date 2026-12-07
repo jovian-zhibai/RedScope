@@ -7,9 +7,9 @@ import 'element-plus/theme-chalk/dark/css-vars.css'
 // 而全站只用到 20 个 —— 首屏因此多下载几百 KB。
 // 新增图标时往这里加，别改回全量引入。
 import {
-  Bell, Connection, Cpu, DataBoard, Document, Download, FolderOpened, Grid,
-  Iphone, MagicStick, Monitor, Plus, Promotion, Refresh, SetUp, Setting,
-  Upload, VideoPlay, Warning, Search,
+  Aim, Bell, Connection, Cpu, DataBoard, Document, Download, Files, FolderOpened,
+  Grid, Iphone, MagicStick, Monitor, Notebook, Plus, Promotion, Reading, Refresh,
+  SetUp, Setting, Share, Upload, VideoPlay, Warning, Search,
 } from '@element-plus/icons-vue'
 
 import App from './App.vue'
@@ -22,9 +22,9 @@ import './assets/main.scss'
 import './assets/steel-intel.scss'
 
 const ICONS = {
-  Bell, Connection, Cpu, DataBoard, Document, Download, FolderOpened, Grid,
-  Iphone, MagicStick, Monitor, Plus, Promotion, Refresh, SetUp, Setting,
-  Upload, VideoPlay, Warning, Search,
+  Aim, Bell, Connection, Cpu, DataBoard, Document, Download, Files, FolderOpened,
+  Grid, Iphone, MagicStick, Monitor, Notebook, Plus, Promotion, Reading, Refresh,
+  SetUp, Setting, Share, Upload, VideoPlay, Warning, Search,
 }
 
 const app = createApp(App)
