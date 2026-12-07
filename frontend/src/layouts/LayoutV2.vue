@@ -123,9 +123,13 @@
           </div>
         </div>
         <div style="display: flex; gap: 10px; align-items: center;">
-          <span style="display:flex;align-items:center;gap:4px;font-family:var(--rs2-mono);font-size:9px;color:var(--rs2-text-muted);"><span class="v2-status-dot green"></span>DB</span>
-          <span style="display:flex;align-items:center;gap:4px;font-family:var(--rs2-mono);font-size:9px;color:var(--rs2-text-muted);"><span class="v2-status-dot green"></span>REDIS</span>
-          <span style="display:flex;align-items:center;gap:4px;font-family:var(--rs2-mono);font-size:9px;color:var(--rs2-text-muted);"><span class="v2-status-dot amber"></span>SCAN</span>
+          <!-- 状态灯接真实数据。原来这三个点是写死的 HTML，数据库挂了也永远显示绿灯，
+               是「假绿」—— 比没有状态灯更危险。 -->
+          <span v-for="s in statusLights" :key="s.key"
+                :title="s.title"
+                style="display:flex;align-items:center;gap:4px;font-family:var(--rs2-mono);font-size:9px;color:var(--rs2-text-muted);">
+            <span class="v2-status-dot" :class="s.color"></span>{{ s.key }}
+          </span>
         </div>
         <el-button size="small" circle @click="toggleTheme" style="background:var(--rs2-bg-card);border-color:var(--rs2-border);color:var(--rs2-text-secondary);width:26px;height:26px;font-size:13px;">
           {{ isDark ? '☀' : '☽' }}
@@ -199,6 +203,39 @@ import TerminalPanel from '../components/TerminalPanel.vue'
 const router = useRouter()
 const route = useRoute()
 const isDark = ref(localStorage.getItem('rs_theme') !== 'light')
+
+// 服务健康状态：null = 还没查到（灰），true = 正常（绿），false = 异常（红）
+const health = ref({ db: null, redis: null, scan: null })
+const activeScans = ref(0)
+
+const statusLights = computed(() => [
+  { key: 'DB',    color: health.value.db === null ? '' : (health.value.db ? 'green' : 'red'),
+    title: health.value.db === null ? '数据库状态未知' : (health.value.db ? '数据库正常' : '数据库连接失败') },
+  { key: 'REDIS', color: health.value.redis === null ? '' : (health.value.redis ? 'green' : 'red'),
+    title: health.value.redis === null ? '缓存状态未知' : (health.value.redis ? '缓存正常' : '缓存连接失败') },
+  { key: 'SCAN',  color: health.value.scan === null ? '' : (health.value.scan ? 'amber' : 'red'),
+    title: health.value.scan === null ? '扫描服务状态未知'
+         : (health.value.scan ? `扫描服务正常${activeScans.value ? '，' + activeScans.value + ' 个任务运行中' : ''}` : '扫描服务不可达') },
+])
+
+async function refreshHealth() {
+  try {
+    const h = await api.get('/health')
+    health.value.db = h.database === 'ok'
+    health.value.redis = h.redis === 'ok'
+    health.value.scan = true          // 能拿到响应说明后端活着
+  } catch {
+    health.value.db = false
+    health.value.redis = false
+    health.value.scan = false
+  }
+  try {
+    const s = await api.get('/dashboard/summary')
+    activeScans.value = (s.active_scans || []).length
+  } catch { /* 摘要失败不影响状态灯 */ }
+}
+
+let healthTimer = null
 const showTerminal = ref(false)
 const searchQuery = ref('')
 const showSearchResults = ref(false)
@@ -299,6 +336,11 @@ const handleKeydown = (e) => {
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   document.documentElement.className = isDark.value ? 'dark' : 'light'
+  refreshHealth()
+  healthTimer = setInterval(refreshHealth, 30000)   // 30 秒刷新，别太频繁
 })
-onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown)
+  if (healthTimer) clearInterval(healthTimer)
+})
 </script>

@@ -88,9 +88,11 @@ html.light {
 .v2-search-bar input::placeholder { color: var(--rs2-text-muted); }
 .v2-search-bar input:focus { border-color: var(--rs2-accent); box-shadow: 0 0 0 2px var(--rs2-accent-dim); }
 
-.v2-status-dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; animation: v2pulse 2.5s ease-in-out infinite; }
+.v2-status-dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; animation: v2pulse 2.5s ease-in-out infinite; background: var(--rs2-text-muted); }
 .v2-status-dot.green { background: var(--rs2-success); }
 .v2-status-dot.amber { background: var(--rs2-warning); }
+.v2-status-dot.red { background: var(--rs2-danger); animation: v2pulse 1s ease-in-out infinite; }
+.v2-status-dot:not(.green):not(.amber):not(.red) { animation: none; opacity: .5; }
 
 .v2-main { position: fixed; left: 56px; top: 47px; right: 0; bottom: 26px; overflow-y: auto; padding: 2px; background: var(--rs2-bg-void); }
 
