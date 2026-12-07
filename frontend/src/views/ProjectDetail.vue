@@ -241,15 +241,15 @@
           <!-- 概览卡 + 分布条：进 tab 先看构成，再看清单 -->
           <div class="rs-ov-grid">
             <div class="rs-ov is-danger">
-              <span class="rs-ov__label">严重</span>
+              <span class="rs-ov__label">{{ severityLabel('critical') }}</span>
               <span class="rs-ov__value">{{ findingStats.critical || 0 }}</span>
             </div>
             <div class="rs-ov is-warning">
-              <span class="rs-ov__label">高危</span>
+              <span class="rs-ov__label">{{ severityLabel('high') }}</span>
               <span class="rs-ov__value">{{ findingStats.high || 0 }}</span>
             </div>
             <div class="rs-ov is-accent">
-              <span class="rs-ov__label">中危</span>
+              <span class="rs-ov__label">{{ severityLabel('medium') }}</span>
               <span class="rs-ov__value">{{ findingStats.medium || 0 }}</span>
             </div>
             <div class="rs-ov is-success">
@@ -260,10 +260,10 @@
           <RsDistBar
             v-if="findingStats.total"
             :items="[
-              { label: '严重', value: findingStats.critical || 0, tone: 'danger' },
-              { label: '高危', value: findingStats.high || 0, tone: 'warning' },
-              { label: '中危', value: findingStats.medium || 0, tone: 'accent' },
-              { label: '低危', value: findingStats.low || 0, tone: 'success' },
+              { label: severityLabel('critical'), value: findingStats.critical || 0, tone: 'danger' },
+              { label: severityLabel('high'), value: findingStats.high || 0, tone: 'warning' },
+              { label: severityLabel('medium'), value: findingStats.medium || 0, tone: 'accent' },
+              { label: severityLabel('low'), value: findingStats.low || 0, tone: 'success' },
             ]"
             class="rs-mb-4"
           />
@@ -615,6 +615,7 @@
 
 <script setup>
 import AttackChain from './AttackChain.vue'
+import { severityLabel } from '../constants/labels'
 import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'

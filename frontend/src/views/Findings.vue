@@ -30,8 +30,8 @@
 
     <div class="rs-toolbar">
       <el-select v-model="filterSev" placeholder="全部等级" clearable class="rs-w-130" @change="currentPage = 1; load()">
-        <el-option value="critical" label="严重" /><el-option value="high" label="高危" />
-        <el-option value="medium" label="中危" /><el-option value="low" label="低危" />
+        <el-option value="critical" :label="severityLabel('critical')" /><el-option value="high" :label="severityLabel('high')" />
+        <el-option value="medium" :label="severityLabel('medium')" /><el-option value="low" :label="severityLabel('low')" />
       </el-select>
       <el-select v-model="filterStatus" placeholder="全部状态" clearable class="rs-w-140" @change="currentPage = 1; load()">
         <el-option value="unfixed" label="未修复" /><el-option value="fixing" label="修复中" />
@@ -402,9 +402,9 @@ const severityFacet = computed({
 })
 const facetItems = computed(() => [
   { label: '总计', value: totalFindings.value },
-  { key: 'critical', label: '严重', value: stats.value.critical || 0, tone: 'danger' },
-  { key: 'high', label: '高危', value: stats.value.high || 0, tone: 'warning' },
-  { key: 'medium', label: '中危', value: stats.value.medium || 0, tone: 'accent' },
+  { key: 'critical', label: severityLabel('critical'), value: stats.value.critical || 0, tone: 'danger' },
+  { key: 'high', label: severityLabel('high'), value: stats.value.high || 0, tone: 'warning' },
+  { key: 'medium', label: severityLabel('medium'), value: stats.value.medium || 0, tone: 'accent' },
   { label: '修复率', value: stats.value.fix_rate || 0, unit: '%', tone: 'success', hint: '已修复 / 全部' },
 ])
 const filterStatus = ref('')

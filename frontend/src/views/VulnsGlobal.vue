@@ -149,10 +149,11 @@ const toggleColumn = (key) => { hidden.value = { ...hidden.value, [key]: !hidden
 /** 统计条：点击直接把该分类当筛选条件，不用再去下拉里找 */
 const chips = computed(() => [
   { key: 'all', label: '全部', value: stats.value.total || 0, tone: 'muted', sev: '', status: '' },
-  { key: 'critical', label: '严重', value: stats.value.critical || 0, tone: 'danger', sev: 'critical', status: '' },
-  { key: 'high', label: '高危', value: stats.value.high || 0, tone: 'warning', sev: 'high', status: '' },
-  { key: 'medium', label: '中危', value: stats.value.medium || 0, tone: 'accent', sev: 'medium', status: '' },
-  { key: 'low', label: '低危', value: stats.value.low || 0, tone: 'success', sev: 'low', status: '' },
+  // 统计条标签和表格徽标用同一套英文等级，避免「上面中文、下面英文」
+  { key: 'critical', label: severityLabel('critical'), value: stats.value.critical || 0, tone: 'danger', sev: 'critical', status: '' },
+  { key: 'high', label: severityLabel('high'), value: stats.value.high || 0, tone: 'warning', sev: 'high', status: '' },
+  { key: 'medium', label: severityLabel('medium'), value: stats.value.medium || 0, tone: 'accent', sev: 'medium', status: '' },
+  { key: 'low', label: severityLabel('low'), value: stats.value.low || 0, tone: 'success', sev: 'low', status: '' },
   { key: 'fixed', label: '已修复', value: stats.value.fixed || 0, tone: 'success', sev: '', status: 'fixed' },
 ])
 
