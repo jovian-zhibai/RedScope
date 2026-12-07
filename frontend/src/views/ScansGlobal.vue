@@ -60,7 +60,7 @@
         />
       </template>
 
-      <el-table-column label="任务" min-width="240">
+      <el-table-column label="任务" :min-width="isCompact ? 160 : 240">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title">{{ row.task_name }}</span>
@@ -69,7 +69,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.strategy" label="策略" width="90">
+      <el-table-column v-if="!hidden.strategy && !isCompact" label="策略" width="90">
         <template #default="{ row }">
           <span class="rs-sev" :class="row.scan_strategy === 'deep' ? 'critical' : row.scan_strategy === 'standard' ? 'medium' : 'low'">
             {{ strategyLabel[row.scan_strategy] || row.scan_strategy }}
@@ -77,7 +77,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.engines" label="引擎" width="170">
+      <el-table-column v-if="!hidden.engines && !isNarrow" label="引擎" width="150">
         <template #default="{ row }">
           <div class="rs-engine-tags">
             <span v-for="e in (row.engines || []).slice(0, 3)" :key="e" class="rs-engine-tag">{{ e }}</span>
@@ -86,7 +86,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.status" label="状态" width="132">
+      <el-table-column v-if="!hidden.status" label="状态" :width="isCompact ? 96 : 132">
         <template #default="{ row }">
           <el-tooltip
             v-if="row.fail_reason || row.stop_reason"
@@ -104,7 +104,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="进度" width="170">
+      <el-table-column label="进度" :width="isCompact ? 84 : 140">
         <template #default="{ row }">
           <div class="rs-progress-cell">
             <span class="rs-bar">
@@ -119,7 +119,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.vulns" label="漏洞" width="80" align="right">
+      <el-table-column v-if="!hidden.vulns && !isCompact" label="漏洞" width="80" align="right">
         <template #default="{ row }">
           <span class="rs-num rs-strong" :class="row.vulns_found ? 'rs-text-danger' : 'rs-text-muted'">
             {{ row.vulns_found || 0 }}
@@ -127,11 +127,11 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.date" label="创建时间" width="120">
+      <el-table-column v-if="!hidden.date && !isCompact" label="创建时间" width="120">
         <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ (row.created_at || '').split('T')[0] || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column label="" width="96" fixed="right">
+      <el-table-column v-if="!isCompact" label="" width="96" fixed="right">
         <template #default="{ row }">
           <el-button size="small" text type="primary" @click.stop="goToScan(row)">打开</el-button>
         </template>
@@ -145,10 +145,14 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
+import { useCompact } from '../composables/useCompact'
 import { RsState } from '../components/ui'
 
 const router = useRouter()
 const { p } = useVersionPrefix()
+
+// 手机上表格少列：只留「是谁 + 状态 + 一个关键数字」，细节进详情页看
+const { isCompact, isNarrow } = useCompact()
 const tasks = ref([])
 const loadError = ref('') // 请求失败的原因。不修这个的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const loading = ref(false)

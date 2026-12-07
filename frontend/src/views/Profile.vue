@@ -74,7 +74,7 @@ const changePassword = async () => {
 /* 两块两列：宽屏下不要一块 1400px 宽、输入框拉成面条 */
 .profile-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
   gap: var(--rs-space-12);
   align-items: start;
 }

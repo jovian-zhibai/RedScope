@@ -307,7 +307,7 @@ onMounted(async () => {
 /* 系统配置四张卡两列：宽屏下不再一条竖到底、输入框拉成 1400px 面条 */
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(520px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
   gap: var(--rs-space-12);
   align-items: start;
 }

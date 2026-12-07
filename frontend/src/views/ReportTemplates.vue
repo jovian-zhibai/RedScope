@@ -16,20 +16,20 @@
     <el-alert v-if="error" type="error" :closable="false" :title="error" show-icon class="rs-mb-12" />
 
     <el-table :data="templates" :key="tableKey" row-key="id" v-loading="loading" class="rs-w-full">
-      <el-table-column prop="name" label="模板名称" min-width="200">
+      <el-table-column prop="name" label="模板名称" :min-width="isCompact ? 160 : 200">
         <template #default="{ row }">
           {{ row.name }}
           <el-tag v-if="row.is_builtin" size="small" type="info" class="rs-ml-8">内置</el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="report_type" label="类型" width="100" />
-      <el-table-column label="章节" width="90">
+      <el-table-column v-if="!isCompact" prop="report_type" label="类型" width="100" />
+      <el-table-column v-if="!isCompact" label="章节" width="90">
         <template #default="{ row }">
           {{ (row.sections || []).filter(s => s.enabled !== false).length }} 个
         </template>
       </el-table-column>
-      <el-table-column prop="description" label="说明" min-width="260" show-overflow-tooltip />
-      <el-table-column label="操作" width="230">
+      <el-table-column v-if="!isCompact" prop="description" label="说明" min-width="260" show-overflow-tooltip />
+      <el-table-column label="操作" :width="isCompact ? 132 : 230">
         <template #default="{ row }">
           <el-button size="small" @click="openEdit(row)">查看/编辑</el-button>
           <el-button size="small" @click="duplicate(row)">复制</el-button>
@@ -105,6 +105,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api.js'
+import { useCompact } from '../composables/useCompact.js'
+
+// 手机上表格少列：只留模板名 + 操作
+const { isCompact, isNarrow } = useCompact()
 
 const templates = ref([])
 const catalog = ref([])

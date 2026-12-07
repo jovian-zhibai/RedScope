@@ -629,7 +629,7 @@ $rs-widths: (96, 120, 130, 140, 160, 180, 200, 220, 240, 280, 300, 320);
 // 现在统一：固定 4:3 框、contain 不裁、同一行等高等宽、最多一行说明。
 .rs-thumbs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
   gap: var(--rs-space-8);
 }
 

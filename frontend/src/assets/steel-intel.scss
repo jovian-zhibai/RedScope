@@ -534,3 +534,19 @@
   .v2-crumbs { display: none; }
   .v2-palette-trigger { min-width: 0; }
 }
+
+
+// ── El-Tabs 在窄屏横向滚动 ──
+// 作战 / 手工测试这类页面有 4~6 个 tab，375 宽下会顶出屏幕。
+// 让 tab 条自己横向滑，不要撑破页面。
+@media (max-width: 1024px) {
+  .v2-main .el-tabs__nav-wrap { overflow-x: auto; overflow-y: hidden; }
+  .v2-main .el-tabs__nav-wrap::after { display: none; }
+  .v2-main .el-tabs__nav-scroll { overflow: visible; }
+  .v2-main .el-tabs__nav { white-space: nowrap; }
+  .v2-main .el-tabs__item { padding: 0 var(--rs-space-12); }
+  .v2-main .el-tabs__nav-prev,
+  .v2-main .el-tabs__nav-next { display: none; }
+  .v2-main .el-tabs__nav-wrap { scrollbar-width: none; }
+  .v2-main .el-tabs__nav-wrap::-webkit-scrollbar { display: none; }
+}

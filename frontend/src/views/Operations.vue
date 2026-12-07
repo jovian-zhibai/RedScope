@@ -16,18 +16,25 @@
           <el-button size="small" type="primary" @click="showAddProxy = true"><el-icon><Plus /></el-icon> 添加节点</el-button>
         </div>
         <el-table v-loading="loading" :data="proxies">
-          <el-table-column prop="name" label="名称" width="120" />
-          <el-table-column prop="proxy_type" label="类型" width="80" />
-          <el-table-column label="地址" width="200"><template #default="{ row }">{{ row.host }}:{{ row.port }}</template></el-table-column>
-          <el-table-column prop="status" label="状态" width="110">
+          <el-table-column label="名称" :width="isCompact ? 150 : 120">
+            <template #default="{ row }">
+              <div class="rs-cell-stack">
+                <span class="rs-cell-title">{{ row.name }}</span>
+                <span v-if="isCompact" class="rs-cell-sub rs-mono">{{ row.host }}:{{ row.port }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="!isCompact" prop="proxy_type" label="类型" width="80" />
+          <el-table-column v-if="!isCompact" label="地址" width="200"><template #default="{ row }">{{ row.host }}:{{ row.port }}</template></el-table-column>
+          <el-table-column prop="status" label="状态" :width="isCompact ? 96 : 110">
             <template #default="{ row }">
               <span class="rs-status" :class="proxyStatusClass[row.status] || 'skipped'">{{ proxyStatusLabel[row.status] || row.status }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="latency_ms" label="延迟" width="80"><template #default="{ row }">{{ row.latency_ms ? row.latency_ms + 'ms' : '-' }}</template></el-table-column>
-          <el-table-column prop="reachable_cidrs" label="可达网段" min-width="200"><template #default="{ row }">{{ (row.reachable_cidrs || []).join(', ') }}</template></el-table-column>
-          <el-table-column prop="tunnel_tool" label="隧道工具" width="100" />
-          <el-table-column label="" width="80">
+          <el-table-column v-if="!isCompact" prop="latency_ms" label="延迟" width="80"><template #default="{ row }">{{ row.latency_ms ? row.latency_ms + 'ms' : '-' }}</template></el-table-column>
+          <el-table-column v-if="!isCompact" prop="reachable_cidrs" label="可达网段" min-width="200"><template #default="{ row }">{{ (row.reachable_cidrs || []).join(', ') }}</template></el-table-column>
+          <el-table-column v-if="!isCompact" prop="tunnel_tool" label="隧道工具" width="100" />
+          <el-table-column label="" :width="isCompact ? 64 : 80">
             <template #default="{ row }">
               <el-button size="small" text type="danger" @click.stop="removeProxy(row)">删除</el-button>
             </template>
@@ -60,8 +67,8 @@
         <el-table v-loading="loading" :data="credentials">
           <el-table-column prop="cred_type" label="类型" width="120" />
           <el-table-column prop="username" label="用户名" width="150" />
-          <el-table-column prop="secret_masked" label="密码/Hash" width="200" />
-          <el-table-column prop="domain" label="域" width="120" />
+          <el-table-column v-if="!isCompact" prop="secret_masked" label="密码/Hash" width="200" />
+          <el-table-column v-if="!isCompact" prop="domain" label="域" width="120" />
           <el-table-column prop="source" label="来源" width="150" />
           <el-table-column prop="source_host" label="来源主机" width="150" />
           <el-table-column prop="reuse_count" label="复用" width="60" />
@@ -286,8 +293,10 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
+import { useCompact } from '../composables/useCompact'
 
 const route = useRoute()
+const { isCompact } = useCompact()
 const pid = route.params.id
 const activeTab = ref('proxy')
 

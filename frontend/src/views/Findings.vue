@@ -76,9 +76,9 @@
           @action="filterSev = ''; filterStatus = ''; currentPage = 1; load()"
         />
       </template>
-      <el-table-column type="selection" width="40" />
+      <el-table-column v-if="!isCompact" type="selection" width="40" />
       <!-- 名称列带类型副标题，省掉一个独立列；风险列把等级 + CVSS/综合分合成一格 -->
-      <el-table-column label="漏洞" min-width="260">
+      <el-table-column label="漏洞" :min-width="isCompact ? 150 : 260">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title rs-ellipsis" :title="row.title">{{ row.title }}</span>
@@ -86,7 +86,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="风险" width="98">
+      <el-table-column label="风险" :width="isCompact ? 86 : 98">
         <template #default="{ row }">
           <div class="fv-risk">
             <span class="rs-sev" :class="row.severity">{{ sevShort[row.severity] || row.severity }}</span>
@@ -98,7 +98,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column v-if="!hidden.confidence" prop="confidence" label="置信度" width="82">
+      <el-table-column v-if="!hidden.confidence && !isCompact" prop="confidence" label="置信度" width="82">
         <template #default="{ row }">
           <el-tooltip v-if="row.confidence" :content="row.confidence_reason || '无判定依据'" placement="top">
             <el-tag :type="row.confidence === 'high' ? 'success' : row.confidence === 'medium' ? 'warning' : 'info'" size="small">
@@ -108,7 +108,7 @@
           <span v-else class="rs-cell-sub">—</span>
         </template>
       </el-table-column>
-      <el-table-column v-if="!hidden.foundBy" prop="found_by" label="来源" width="88" show-overflow-tooltip />
+      <el-table-column v-if="!hidden.foundBy && !isCompact" prop="found_by" label="来源" width="88" show-overflow-tooltip />
       <el-table-column prop="fix_status" label="修复状态" width="96">
         <template #default="{ row }">
           <el-tag :type="row.fix_status === 'fixed' ? 'success' : row.fix_status === 'fixing' ? 'warning' : 'danger'" size="small">
@@ -116,14 +116,14 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column v-if="!hidden.verified" prop="is_verified" label="已验证" width="80">
+      <el-table-column v-if="!hidden.verified && !isCompact" prop="is_verified" label="已验证" width="80">
         <template #default="{ row }">
           <span class="rs-status" :class="row.is_verified ? 'done' : 'pending'">
             {{ row.is_verified ? '已复测' : '未验证' }}
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="132">
+      <el-table-column v-if="!isCompact" label="操作" width="132">
         <template #default="{ row }">
           <el-button size="small" @click.stop="openDetail(row)">详情</el-button>
           <el-button size="small" type="danger" @click.stop="deleteFinding(row)">删除</el-button>
@@ -368,9 +368,13 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 import { logSessionActivity } from '../stores/api'
 import { RsState, RsFacets } from '../components/ui'
+import { useCompact } from '../composables/useCompact'
 
 const route = useRoute()
 const pid = route.params.id
+
+// 手机上只留「漏洞 / 风险 / 修复状态」，其余进详情抽屉看
+const { isCompact, isNarrow } = useCompact()
 const findings = ref([])
 const totalFindings = ref(0)
 const stats = ref({})

@@ -66,7 +66,7 @@
         />
       </template>
 
-      <el-table-column label="主机" min-width="210">
+      <el-table-column label="主机" :min-width="isCompact ? 160 : 210">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title rs-mono">{{ row.host }}</span>
@@ -75,22 +75,22 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.port" label="端口" width="90" align="right">
+      <el-table-column v-if="!hidden.port && !isCompact" label="端口" width="90" align="right">
         <template #default="{ row }"><span class="rs-num">{{ row.port || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.app" label="应用" min-width="160">
+      <el-table-column v-if="!hidden.app && !isCompact" label="应用" min-width="160">
         <template #default="{ row }">
           <span>{{ row.application || '—' }}</span>
           <span v-if="row.app_version" class="rs-cell-sub rs-mono"> {{ row.app_version }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.server" label="服务" width="130">
+      <el-table-column v-if="!hidden.server && !isCompact" label="服务" width="130">
         <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ row.server || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.importance" label="重要性" width="100">
+      <el-table-column v-if="!hidden.importance && !isCompact" label="重要性" width="100">
         <template #default="{ row }">
           <span class="rs-sev" :class="row.importance === 'critical' ? 'critical' : row.importance === 'low' ? 'low' : 'medium'">
             {{ importanceLabel[row.importance] || row.importance }}
@@ -106,7 +106,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="" width="96" fixed="right">
+      <el-table-column v-if="!isCompact" label="" width="96" fixed="right">
         <template #default="{ row }">
           <el-button size="small" text type="primary" @click.stop="goToAsset(row)">打开</el-button>
         </template>
@@ -120,10 +120,14 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
+import { useCompact } from '../composables/useCompact'
 import { RsState } from '../components/ui'
 
 const router = useRouter()
 const { p } = useVersionPrefix()
+
+// 手机上表格少列：只留「是谁 + 状态 + 一个关键数字」，细节进详情页看
+const { isCompact, isNarrow } = useCompact()
 const assets = ref([])
 const loadError = ref('') // 请求失败的原因。不修这个的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const total = ref(0)

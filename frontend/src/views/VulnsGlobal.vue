@@ -77,11 +77,11 @@
         />
       </template>
 
-      <el-table-column v-if="!hidden.severity" label="等级" width="90">
+      <el-table-column v-if="!hidden.severity" label="等级" :width="isCompact ? 84 : 90">
         <template #default="{ row }"><span class="rs-sev" :class="row.severity">{{ sevLabel[row.severity] || row.severity }}</span></template>
       </el-table-column>
 
-      <el-table-column label="漏洞" min-width="280">
+      <el-table-column label="漏洞" :min-width="isCompact ? 150 : 280">
         <template #default="{ row }">
           <div class="rs-cell-stack">
             <span class="rs-cell-title">{{ row.title }}</span>
@@ -90,11 +90,11 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.project" label="项目" width="150">
+      <el-table-column v-if="!hidden.project && !isCompact" label="项目" width="150">
         <template #default="{ row }"><span class="rs-cell-sub">{{ row.project_name }}</span></template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.status" label="修复状态" width="110">
+      <el-table-column v-if="!hidden.status" label="修复状态" :width="isCompact ? 92 : 110">
         <template #default="{ row }">
           <span class="rs-status" :class="fixClass[row.fix_status] || 'skipped'">
             {{ fixLabel[row.fix_status] || row.fix_status }}
@@ -102,11 +102,11 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.date" label="发现时间" width="120">
+      <el-table-column v-if="!hidden.date && !isCompact" label="发现时间" width="120">
         <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ (row.created_at || '').split('T')[0] || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column label="" width="96" fixed="right">
+      <el-table-column v-if="!isCompact" label="" width="96" fixed="right">
         <template #default="{ row }">
           <el-button size="small" text type="primary" @click.stop="goToFinding(row)">去处理</el-button>
         </template>
@@ -120,10 +120,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
+import { useCompact } from '../composables/useCompact'
 import { RsState } from '../components/ui'
 
 const router = useRouter()
 const { p } = useVersionPrefix()
+const { isCompact, isNarrow } = useCompact()
 const findings = ref([])
 const loadError = ref('') // 请求失败的原因。不修这个的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const stats = ref({})

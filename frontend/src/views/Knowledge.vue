@@ -33,20 +33,20 @@
           @action="keyword ? (keyword = '', search()) : (showAdd = true)"
         />
       </template>
-      <el-table-column prop="title" label="漏洞名称" min-width="300" />
-      <el-table-column prop="cve_id" label="CVE" width="160" />
-      <el-table-column prop="cnvd_id" label="CNVD" width="160" />
+      <el-table-column prop="title" label="漏洞名称" :min-width="isNarrow ? 170 : 260" />
+      <el-table-column v-if="!isNarrow" prop="cve_id" label="CVE" width="160" />
+      <el-table-column v-if="!isNarrow" prop="cnvd_id" label="CNVD" width="160" />
       <el-table-column prop="severity" label="等级" width="90"><template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template></el-table-column>
-      <el-table-column prop="affected_software" label="影响软件" width="150" />
-      <el-table-column prop="weapon_stage" label="武器化" width="120">
+      <el-table-column v-if="!isNarrow" prop="affected_software" label="影响软件" width="150" />
+      <el-table-column v-if="!isNarrow" prop="weapon_stage" label="武器化" width="120">
         <template #default="{ row }">
           <el-tag :type="{disclosed:'info',poc_available:'warning',exp_available:'danger',in_the_wild:'danger'}[row.weapon_stage]" size="small">
             {{ {disclosed:'已披露',poc_available:'有PoC',exp_available:'有EXP',in_the_wild:'在野利用',mass_exploitation:'大规模利用'}[row.weapon_stage] }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="has_poc" label="PoC" width="60"><template #default="{ row }">{{ row.has_poc ? '有' : '无' }}</template></el-table-column>
-      <el-table-column label="" width="130" fixed="right">
+      <el-table-column v-if="!isCompact" prop="has_poc" label="PoC" width="60"><template #default="{ row }">{{ row.has_poc ? '有' : '无' }}</template></el-table-column>
+      <el-table-column v-if="!isCompact" label="" width="130" fixed="right">
         <template #default="{ row }">
           <div class="rs-btn-row">
             <el-button size="small" text @click.stop="openDetail(row)">详情</el-button>
@@ -117,6 +117,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
+import { useCompact } from '../composables/useCompact'
+
+// 手机上只留名称 + 等级，其余进详情抽屉
+const { isCompact, isNarrow } = useCompact()
 
 const keyword = ref(''); const severity = ref(''); const items = ref([])
 const loading = ref(true)
