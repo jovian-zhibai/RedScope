@@ -86,9 +86,19 @@
         </template>
       </el-table-column>
 
-      <el-table-column v-if="!hidden.status" label="状态" width="110">
+      <el-table-column v-if="!hidden.status" label="状态" width="132">
         <template #default="{ row }">
-          <span class="rs-status" :class="statusClass[row.status] || 'skipped'">
+          <el-tooltip
+            v-if="row.fail_reason || row.stop_reason"
+            :content="row.fail_reason || row.stop_reason"
+            placement="top"
+          >
+            <span class="rs-status" :class="statusClass[row.status] || 'skipped'">
+              {{ statusLabel[row.status] || row.status }}
+              <span class="scan-why" aria-hidden="true">?</span>
+            </span>
+          </el-tooltip>
+          <span v-else class="rs-status" :class="statusClass[row.status] || 'skipped'">
             {{ statusLabel[row.status] || row.status }}
           </span>
         </template>
@@ -196,6 +206,22 @@ onMounted(load)
 </script>
 
 <style scoped>
+/* 「?」是可悬浮的文字标记，不是图标：失败原因一整段塞进列里会把表撑宽 */
+.scan-why {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  margin-left: var(--rs-space-4);
+  border-radius: 50%;
+  background: var(--rs-bg-hover);
+  color: var(--rs-text-secondary);
+  font-family: var(--rs-font-mono);
+  font-size: 9px;
+  line-height: 1;
+}
+
 .rs-statbar {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

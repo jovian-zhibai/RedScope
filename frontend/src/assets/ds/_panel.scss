@@ -622,3 +622,56 @@ $rs-widths: (96, 120, 130, 140, 160, 180, 200, 220, 240, 280, 300, 320);
   flex-direction: column;
   gap: var(--rs-space-4);
 }
+
+// ── 截图墙：证据缩略图统一成同一块 ──
+// 以前两处截图墙各写一套：一处固定 96px 高 + cover（把证据裁掉），
+// 一处宽 120px + 高度 auto（每张图按自己的比例撑开，一行里高矮不齐）。
+// 现在统一：固定 4:3 框、contain 不裁、同一行等高等宽、最多一行说明。
+.rs-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: var(--rs-space-8);
+}
+
+.rs-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-4);
+  padding: var(--rs-space-6);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+  transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
+}
+
+.rs-thumb:hover { border-color: var(--rs-accent); }
+.rs-thumb:focus-visible { outline: none; border-color: var(--rs-border-focus); box-shadow: var(--rs-shadow-glow); }
+
+.rs-thumb__frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--rs-r-1);
+  background: var(--rs-bg-inset);
+}
+
+/* 证据要能看清全图，所以 contain 不裁；留白靠底色吃掉，观感仍然是齐的 */
+.rs-thumb__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rs-thumb__cap {
+  font-size: var(--rs-fs-label);
+  color: var(--rs-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

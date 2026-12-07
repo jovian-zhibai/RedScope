@@ -380,10 +380,18 @@
               <h3 class="rs-section__title">截图</h3>
               <span class="rs-section__hint">{{ screenshots.length }} 张 · 点击查看大图</span>
             </div>
-            <div class="rs-shots">
-              <button v-for="s in screenshots" :key="s.id" type="button" class="rs-shot" @click="previewScreenshot(s)">
-                <img :src="s.view_url" :alt="s.caption || s.filename || '漏洞截图'" />
-                <span class="rs-shot__cap">{{ s.caption || s.filename }}</span>
+            <div class="rs-thumbs">
+              <button
+                v-for="s in screenshots"
+                :key="s.id"
+                type="button"
+                class="rs-thumb"
+                @click="previewScreenshot(s)"
+              >
+                <span class="rs-thumb__frame">
+                  <img :src="s.view_url" :alt="s.caption || s.filename || '漏洞截图'" loading="lazy" />
+                </span>
+                <span class="rs-thumb__cap" :title="s.caption || s.filename">{{ s.caption || s.filename || '未命名截图' }}</span>
               </button>
             </div>
           </div>
@@ -1377,43 +1385,7 @@ const saveRecording = async () => {
 .rs-warn__msg { font-size: var(--rs-fs-body); color: var(--rs-text-primary); }
 .rs-warn__fix { grid-column: 2; font-size: var(--rs-fs-meta); color: var(--rs-text-secondary); }
 
-/* ── 截图 ── */
-.rs-shots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: var(--rs-space-8);
-}
 
-.rs-shot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rs-space-4);
-  padding: var(--rs-space-6);
-  background: var(--rs-bg-card);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-1);
-  cursor: pointer;
-  font-family: inherit;
-  transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
-}
-
-.rs-shot:hover { border-color: var(--rs-accent); }
-
-.rs-shot img {
-  width: 100%;
-  height: 96px;
-  object-fit: cover;
-  border-radius: var(--rs-r-1);
-  background: var(--rs-bg-inset);
-}
-
-.rs-shot__cap {
-  font-size: var(--rs-fs-label);
-  color: var(--rs-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .rs-drop {
   padding: var(--rs-space-20);

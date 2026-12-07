@@ -76,12 +76,28 @@
         />
       </template>
       <el-table-column type="selection" width="40" />
-      <el-table-column prop="title" label="漏洞名称" min-width="250" />
-      <el-table-column prop="severity" label="等级" width="90">
-        <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
+      <!-- 名称列带类型副标题，省掉一个独立列；风险列把等级 + CVSS/综合分合成一格 -->
+      <el-table-column label="漏洞" min-width="260">
+        <template #default="{ row }">
+          <div class="rs-cell-stack">
+            <span class="rs-cell-title rs-ellipsis" :title="row.title">{{ row.title }}</span>
+            <span class="rs-cell-sub">{{ row.vuln_type || '未分类' }}<template v-if="row.found_by"> · {{ row.found_by }}</template></span>
+          </div>
+        </template>
       </el-table-column>
-      <el-table-column v-if="!hidden.type" prop="vuln_type" label="类型" width="120" />
-      <el-table-column v-if="!hidden.confidence" prop="confidence" label="置信度" width="90">
+      <el-table-column label="风险" width="98">
+        <template #default="{ row }">
+          <div class="fv-risk">
+            <span class="rs-sev" :class="row.severity">{{ sevShort[row.severity] || row.severity }}</span>
+            <span
+              v-if="row.combined_risk_score || row.cvss_score"
+              class="rs-num fv-risk__score"
+              :class="riskClass(row.combined_risk_score || row.cvss_score)"
+            >{{ row.combined_risk_score || row.cvss_score }}</span>
+          </div>
+        </template>
+      </el-table-column>
+      <el-table-column v-if="!hidden.confidence" prop="confidence" label="置信度" width="82">
         <template #default="{ row }">
           <el-tooltip v-if="row.confidence" :content="row.confidence_reason || '无判定依据'" placement="top">
             <el-tag :type="row.confidence === 'high' ? 'success' : row.confidence === 'medium' ? 'warning' : 'info'" size="small">
@@ -91,33 +107,22 @@
           <span v-else class="rs-cell-sub">—</span>
         </template>
       </el-table-column>
-      <el-table-column v-if="!hidden.cvss" prop="cvss_score" label="CVSS" width="70">
-        <template #default="{ row }">{{ row.cvss_score || '-' }}</template>
-      </el-table-column>
-      <el-table-column v-if="!hidden.risk" prop="combined_risk_score" label="综合风险" width="90">
-        <template #default="{ row }">
-          <span v-if="row.combined_risk_score" class="rs-num" :class="riskClass(row.combined_risk_score)">
-            {{ row.combined_risk_score }}
-          </span>
-          <span v-else class="rs-cell-sub">—</span>
-        </template>
-      </el-table-column>
-      <el-table-column v-if="!hidden.foundBy" prop="found_by" label="来源" width="100" />
-      <el-table-column prop="fix_status" label="修复状态" width="100">
+      <el-table-column v-if="!hidden.foundBy" prop="found_by" label="来源" width="88" show-overflow-tooltip />
+      <el-table-column prop="fix_status" label="修复状态" width="96">
         <template #default="{ row }">
           <el-tag :type="row.fix_status === 'fixed' ? 'success' : row.fix_status === 'fixing' ? 'warning' : 'danger'" size="small">
-            {{ {unfixed:'未修复', fixing:'修复中', fixed:'已修复', reopen:'复发'}[row.fix_status] }}
+            {{ {unfixed:'未修复', fixing:'修复中', fixed:'已修复', reopen:'复发', retest_pending:'待复测'}[row.fix_status] || row.fix_status }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column v-if="!hidden.verified" prop="is_verified" label="已验证" width="90">
+      <el-table-column v-if="!hidden.verified" prop="is_verified" label="已验证" width="80">
         <template #default="{ row }">
           <span class="rs-status" :class="row.is_verified ? 'done' : 'pending'">
             {{ row.is_verified ? '已复测' : '未验证' }}
           </span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="160">
+      <el-table-column label="操作" width="132">
         <template #default="{ row }">
           <el-button size="small" @click.stop="openDetail(row)">详情</el-button>
           <el-button size="small" type="danger" @click.stop="deleteFinding(row)">删除</el-button>
@@ -201,8 +206,19 @@
           >
             <el-button size="small">上传截图</el-button>
           </el-upload>
-          <div v-if="findingScreenshots.length" class="fv-shots rs-mt-8">
-            <button v-for="s in findingScreenshots" :key="s.id" type="button" class="fv-shot" @click="previewImage(s.view_url)"><img :src="s.view_url" :alt="s.caption || '漏洞截图'" /></button>
+          <div v-if="findingScreenshots.length" class="rs-thumbs rs-mt-8">
+            <button
+              v-for="s in findingScreenshots"
+              :key="s.id"
+              type="button"
+              class="rs-thumb"
+              @click="previewImage(s.view_url)"
+            >
+              <span class="rs-thumb__frame">
+                <img :src="s.view_url" :alt="s.caption || '漏洞截图'" loading="lazy" />
+              </span>
+              <span class="rs-thumb__cap" :title="s.caption || s.filename">{{ s.caption || s.filename || '漏洞截图' }}</span>
+            </button>
           </div>
         </div>
 
@@ -365,13 +381,13 @@ const filterSev = ref('')
 
 // 列显隐：默认全显示，按需关掉
 const optionalColumns = [
-  { key: 'type', label: '类型' },
   { key: 'confidence', label: '置信度' },
-  { key: 'cvss', label: 'CVSS' },
-  { key: 'risk', label: '综合风险' },
   { key: 'foundBy', label: '来源' },
   { key: 'verified', label: '已验证' },
 ]
+
+// 等级用两三个字母，省掉一列宽度；完整级别靠 title 和颜色
+const sevShort = { critical: 'CRIT', high: 'HIGH', medium: 'MED', low: 'LOW', info: 'INFO' }
 const hidden = ref({})
 const toggleColumn = (key) => { hidden.value = { ...hidden.value, [key]: !hidden.value[key] } }
 // 统计条的选中项与筛选器双向绑定：点统计条等于改下拉，改下拉也会点亮统计条
