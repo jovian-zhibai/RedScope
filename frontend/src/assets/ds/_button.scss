@@ -21,7 +21,7 @@
   --el-button-active-bg-color: var(--rs-accent-dim);
   --el-button-active-border-color: var(--rs-accent);
 
-  height: 32px;
+  height: 28px;
   padding: 0 var(--rs-space-12);
   border-radius: var(--rs-r-2);
   font-family: var(--rs-font-sans);
@@ -46,22 +46,22 @@
 
 // ── 尺寸 ──
 .el-button--small {
-  height: 26px;
+  height: 24px;
   padding: 0 var(--rs-space-8);
   font-size: var(--rs-fs-meta);
   border-radius: var(--rs-r-1);
 }
 
 .el-button--large {
-  height: 40px;
+  height: 34px;
   padding: 0 var(--rs-space-20);
   font-size: var(--rs-fs-h3);
 }
 
 // 纯图标按钮：必须有 aria-label，方形不留多余额度
 .el-button.is-circle {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
 }
 

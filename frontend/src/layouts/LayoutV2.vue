@@ -1,150 +1,104 @@
 <template>
   <div class="v2-layout">
-    <div class="v2-threat-bar"></div>
-
     <aside class="v2-sidebar" :class="{ 'is-collapsed': collapsed }">
-      <div class="v2-sidebar-logo">
-        <div class="v2-logo-icon">R</div>
-        <div class="v2-logo-text"><span style="color: var(--rs2-danger);">RED</span><span style="color: var(--rs2-text-secondary);">SCOPE</span></div>
+      <div class="v2-sidebar-brand">
+        <span class="v2-brand-mark" aria-hidden="true">R</span>
+        <span class="v2-brand-name">RedScope</span>
+        <span class="v2-brand-ver">v2</span>
       </div>
-      <nav style="padding: 8px 0; flex: 1; overflow-y: auto;">
-        <div class="v2-nav-label">作战</div>
-        <router-link to="/v2" class="v2-nav-item" exact>
-          <el-icon><DataBoard /></el-icon>
-          <span class="v2-nav-text">态势总览</span>
-        </router-link>
-        <router-link to="/v2/scanning" class="v2-nav-item">
-          <el-icon><VideoPlay /></el-icon>
-          <span class="v2-nav-text">扫描任务</span>
-        </router-link>
-        <router-link to="/v2/vulns" class="v2-nav-item">
-          <el-icon><Warning /></el-icon>
-          <span class="v2-nav-text">漏洞管理</span>
-        </router-link>
-        <router-link to="/v2/assets" class="v2-nav-item">
-          <el-icon><Monitor /></el-icon>
-          <span class="v2-nav-text">资产管理</span>
-        </router-link>
 
-        <div class="v2-nav-label">工具</div>
-        <router-link to="/v2/mobile-scan" class="v2-nav-item">
-          <el-icon><Iphone /></el-icon>
-          <span class="v2-nav-text">移动应用</span>
-        </router-link>
-        <router-link to="/v2/api-diff" class="v2-nav-item">
-          <el-icon><Connection /></el-icon>
-          <span class="v2-nav-text">API 越权</span>
-        </router-link>
-        <router-link to="/v2/alert-triage" class="v2-nav-item">
-          <el-icon><Bell /></el-icon>
-          <span class="v2-nav-text">告警分析</span>
-        </router-link>
-        <router-link to="/v2/log-analysis" class="v2-nav-item">
-          <el-icon><Document /></el-icon>
-          <span class="v2-nav-text">日志分析</span>
-        </router-link>
-        <router-link to="/v2/ai-scan" class="v2-nav-item">
-          <el-icon><Cpu /></el-icon>
-          <span class="v2-nav-text">AI 暴露面</span>
-        </router-link>
-        <router-link to="/v2/cicd" class="v2-nav-item">
-          <el-icon><SetUp /></el-icon>
-          <span class="v2-nav-text">供应链检测</span>
-        </router-link>
-        <router-link to="/v2/shell" class="v2-nav-item">
-          <el-icon><Promotion /></el-icon>
-          <span class="v2-nav-text">反弹 Shell</span>
-        </router-link>
-
-        <div class="v2-nav-label">管理</div>
-        <router-link to="/v2/projects" class="v2-nav-item" active-class="active">
-          <el-icon><FolderOpened /></el-icon>
-          <span class="v2-nav-text">项目管理</span>
-        </router-link>
-        <router-link to="/v2/ai" class="v2-nav-item">
-          <el-icon><MagicStick /></el-icon>
-          <span class="v2-nav-text">AI 助手</span>
-        </router-link>
-        <router-link to="/v2/knowledge" class="v2-nav-item">
-          <el-icon><Document /></el-icon>
-          <span class="v2-nav-text">漏洞情报</span>
-        </router-link>
-        <router-link to="/v2/plugins" class="v2-nav-item">
-          <el-icon><SetUp /></el-icon>
-          <span class="v2-nav-text">工具引擎</span>
-        </router-link>
-        <router-link to="/v2/labs" class="v2-nav-item">
-          <el-icon><Grid /></el-icon>
-          <span class="v2-nav-text">靶场自检</span>
-        </router-link>
-        <router-link to="/report-templates" class="v2-nav-item">
-          <el-icon><Document /></el-icon>
-          <span class="v2-nav-text">报告模板</span>
-        </router-link>
-
-        <div class="v2-nav-label">系统</div>
-        <router-link to="/v2/settings" class="v2-nav-item">
-          <el-icon><Setting /></el-icon>
-          <span class="v2-nav-text">系统设置</span>
-        </router-link>
+      <nav class="v2-nav" aria-label="主导航">
+        <div v-for="g in navGroups" :key="g.title" class="v2-nav-group">
+          <div class="v2-nav-title">{{ g.title }}</div>
+          <router-link
+            v-for="item in g.items"
+            :key="item.to"
+            :to="item.to"
+            class="v2-nav-item"
+            :class="{ 'is-on': isNavActive(item) }"
+          >
+            <el-icon class="v2-nav-icon"><component :is="item.icon" /></el-icon>
+            <span class="v2-nav-text">{{ item.label }}</span>
+            <span v-if="item.badge" class="v2-nav-badge">{{ item.badge }}</span>
+          </router-link>
+        </div>
       </nav>
+
+      <div class="v2-sidebar-foot">
+        <span class="v2-foot-dot" :class="statusLights[0]?.color" />
+        <span class="v2-foot-text">{{ healthLabel }}</span>
+      </div>
     </aside>
 
     <header class="v2-topbar">
       <div class="v2-topbar-left">
-        <button type="button" class="v2-collapse-btn" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="toggleSidebar">
-          <span aria-hidden="true">{{ collapsed ? '›' : '‹' }}</span>
+        <button type="button" class="v2-icon-btn" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="toggleSidebar">
+          <span aria-hidden="true">{{ collapsed ? '»' : '«' }}</span>
         </button>
-        <template v-for="(crumb, i) in breadcrumbs" :key="i">
-          <span v-if="i > 0" style="color: var(--rs2-text-muted); margin: 0 2px;">/</span>
-          <span v-if="crumb.path && i < breadcrumbs.length - 1" style="cursor: pointer; transition: color 0.12s;" :style="{ color: 'var(--rs2-text-secondary)' }" @click="$router.push(crumb.path)" @mouseenter="$event.target.style.color='var(--rs2-accent)'" @mouseleave="$event.target.style.color='var(--rs2-text-secondary)'">{{ crumb.label }}</span>
-          <span v-else style="color: var(--rs2-accent); font-weight: 600;">{{ crumb.label }}</span>
-        </template>
+        <nav class="v2-crumbs" aria-label="面包屑">
+          <template v-for="(crumb, i) in breadcrumbs" :key="i">
+            <span v-if="i > 0" class="v2-crumb-sep">/</span>
+            <router-link v-if="crumb.path && i < breadcrumbs.length - 1" :to="crumb.path" class="v2-crumb">{{ crumb.label }}</router-link>
+            <span v-else class="v2-crumb is-current">{{ crumb.label }}</span>
+          </template>
+        </nav>
       </div>
+
       <div class="v2-topbar-right">
-        <div class="v2-search-bar" style="position: relative;">
-          <el-input v-model="searchQuery" placeholder="搜索项目/漏洞/资产... (Ctrl+K)" size="small" style="width: 260px;" @input="onSearch" @focus="showSearchResults = true" @blur="hideSearch" />
-          <div v-if="showSearchResults && hasResults" class="v2-search-dropdown">
+        <div class="v2-search">
+          <el-icon class="v2-search-icon"><Search /></el-icon>
+          <input
+            v-model="searchQuery"
+            class="v2-search-input"
+            placeholder="搜索项目 / 漏洞 / 资产"
+            @input="onSearch"
+            @focus="showSearchResults = true"
+            @blur="hideSearch"
+            @keydown.esc="searchQuery = ''"
+          />
+          <kbd class="v2-kbd">Ctrl K</kbd>
+          <div v-if="showSearchResults && hasResults" class="v2-search-drop">
             <div v-if="searchResults.projects.length">
-              <div class="v2-search-section">PROJECTS</div>
+              <div class="v2-search-section">项目</div>
               <div v-for="r in searchResults.projects" :key="'p'+r.id" class="v2-search-item" @mousedown="goTo(`/v2/projects/${r.id}`)">{{ r.name }}</div>
             </div>
             <div v-if="searchResults.findings.length">
-              <div class="v2-search-section">VULNS</div>
+              <div class="v2-search-section">漏洞</div>
               <div v-for="r in searchResults.findings" :key="'f'+r.id" class="v2-search-item" @mousedown="goTo(`/v2/projects/${r.project_id}/findings`)">
-                <span class="v2-sev" :class="r.severity" style="margin-right: 6px;">{{ r.severity }}</span>{{ r.title }}
+                <span class="rs-sev" :class="r.severity" style="margin-right: 6px;">{{ r.severity }}</span>{{ r.title }}
               </div>
             </div>
             <div v-if="searchResults.assets.length">
-              <div class="v2-search-section">ASSETS</div>
+              <div class="v2-search-section">资产</div>
               <div v-for="r in searchResults.assets" :key="'a'+r.id" class="v2-search-item" @mousedown="goTo(`/v2/projects/${r.project_id}/assets`)">{{ r.host }}</div>
             </div>
             <div v-if="searchResults.knowledge.length">
-              <div class="v2-search-section">INTEL</div>
+              <div class="v2-search-section">情报</div>
               <div v-for="r in searchResults.knowledge" :key="'k'+r.id" class="v2-search-item" @mousedown="goTo('/v2/knowledge')">{{ r.cve_id }} {{ r.title }}</div>
             </div>
           </div>
         </div>
-        <div style="display: flex; gap: 10px; align-items: center;">
-          <!-- 状态灯接真实数据。原来这三个点是写死的 HTML，数据库挂了也永远显示绿灯，
-               是「假绿」—— 比没有状态灯更危险。 -->
-          <span v-for="s in statusLights" :key="s.key"
-                :title="s.title"
-                style="display:flex;align-items:center;gap:4px;font-family:var(--rs2-mono);font-size:9px;color:var(--rs2-text-muted);">
-            <span class="v2-status-dot" :class="s.color"></span>{{ s.key }}
+
+        <!-- 服务健康：三盏灯合成一组，鼠标悬停看具体说明。
+             数据来自 /health，不是写死的 HTML（旧的假绿灯比没有更危险） -->
+        <div class="v2-health" :title="statusLights.map(s => s.title).join(' · ')">
+          <span v-for="s in statusLights" :key="s.key" class="v2-health-item">
+            <span class="v2-status-dot" :class="s.color" />
+            {{ s.key }}
           </span>
         </div>
-        <el-button size="small" circle @click="toggleTheme" style="background:var(--rs2-bg-card);border-color:var(--rs2-border);color:var(--rs2-text-secondary);width:26px;height:26px;font-size:13px;">
-          {{ isDark ? '☀' : '☽' }}
-        </el-button>
+
+        <button type="button" class="v2-icon-btn" :aria-label="isDark ? '切到亮色' : '切到暗色'" @click="toggleTheme">
+          <span aria-hidden="true">{{ isDark ? '☀' : '☾' }}</span>
+        </button>
+
         <el-dropdown trigger="click">
-          <div style="width:26px;height:26px;border-radius:2px;background:var(--rs2-accent);display:flex;align-items:center;justify-content:center;font-family:var(--rs2-mono);font-weight:700;font-size:11px;color:var(--rs-on-accent);cursor:pointer;">
-            {{ userInitial }}
-          </div>
+          <button type="button" class="v2-avatar" :aria-label="`账号：${userInitial}`">{{ userInitial }}</button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item @click="$router.push('/v2/settings')">个人设置</el-dropdown-item>
-              <el-dropdown-item @click="logout">退出登录</el-dropdown-item>
+              <el-dropdown-item @click="$router.push('/v2/profile')">个人资料</el-dropdown-item>
+              <el-dropdown-item @click="$router.push('/v2/settings')">系统设置</el-dropdown-item>
+              <el-dropdown-item divided @click="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -204,6 +158,56 @@ import api from '../stores/api'
 import TerminalPanel from '../components/TerminalPanel.vue'
 
 const router = useRouter()
+
+// 导航用数据驱动：19 项分 4 组，加项只改这里。
+// 注意「合规检测」(/v2/baseline) 之前没有任何入口 —— 只能手打 URL 才到得了，是个孤岛页面。
+const navGroups = [
+  {
+    title: '作战',
+    items: [
+      { to: '/v2', label: '态势总览', icon: 'DataBoard' },
+      { to: '/v2/scanning', label: '扫描任务', icon: 'VideoPlay' },
+      { to: '/v2/vulns', label: '漏洞管理', icon: 'Warning' },
+      { to: '/v2/assets', label: '资产管理', icon: 'Monitor' },
+    ],
+  },
+  {
+    title: '工具',
+    items: [
+      { to: '/v2/mobile-scan', label: '移动应用', icon: 'Iphone' },
+      { to: '/v2/api-diff', label: 'API 越权', icon: 'Connection' },
+      { to: '/v2/alert-triage', label: '告警分析', icon: 'Bell' },
+      { to: '/v2/log-analysis', label: '日志分析', icon: 'Document' },
+      { to: '/v2/ai-scan', label: 'AI 暴露面', icon: 'Cpu' },
+      { to: '/v2/cicd', label: '供应链检测', icon: 'SetUp' },
+      { to: '/v2/shell', label: '反弹 Shell', icon: 'Promotion' },
+      { to: '/v2/baseline', label: '合规检测', icon: 'Grid' },
+    ],
+  },
+  {
+    title: '管理',
+    items: [
+      { to: '/v2/projects', label: '项目管理', icon: 'FolderOpened' },
+      { to: '/v2/ai', label: 'AI 助手', icon: 'MagicStick' },
+      { to: '/v2/knowledge', label: '漏洞情报', icon: 'Document' },
+      { to: '/v2/plugins', label: '工具引擎', icon: 'SetUp' },
+      { to: '/v2/labs', label: '靶场自检', icon: 'Grid' },
+      { to: '/report-templates', label: '报告模板', icon: 'Document' },
+    ],
+  },
+  {
+    title: '系统',
+    items: [{ to: '/v2/settings', label: '系统设置', icon: 'Setting' }],
+  },
+]
+
+/** 项目详情及其子页都算「项目管理」激活 */
+const isNavActive = (item) => {
+  const path = route.path
+  if (item.to === '/v2') return path === '/v2' || path === '/v2/'
+  if (item.to === '/v2/projects') return path.startsWith('/v2/projects')
+  return path.startsWith(item.to)
+}
 const route = useRoute()
 const isDark = ref(localStorage.getItem('rs_theme') !== 'light')
 // 导航默认展开：hover 才展开会导致「想点二级项，鼠标一动侧栏又缩回去」
@@ -216,6 +220,12 @@ const toggleSidebar = () => {
 // 服务健康状态：null = 还没查到（灰），true = 正常（绿），false = 异常（红）
 const health = ref({ db: null, redis: null, scan: null })
 const activeScans = ref(0)
+
+const healthLabel = computed(() => {
+  const bad = statusLights.value.filter((s) => s.color === 'red').length
+  if (!statusLights.value.some((s) => s.color)) return '状态检测中'
+  return bad ? `${bad} 项服务异常` : '所有服务正常'
+})
 
 const statusLights = computed(() => [
   { key: 'DB',    color: health.value.db === null ? '' : (health.value.db ? 'green' : 'red'),

@@ -1,82 +1,70 @@
 // ═══════════════════════════════════════════════════════════════
-// DS · 组件 1/8 — 卡片 / 面板 / 指标卡
+// DS · 组件 1/8 — 表面 / 区段 / 指标 / 页面骨架
 //
-// 原来分散在两处且互相打架：
-//   · main.scss 的 .card        radius 10px + hover 上浮 2px
-//   · steel-intel.scss 在 .v2-layout 里又把它改成 radius 2px 且禁用上浮
-// 现在只有一份。方向：工业直角 + 边框承担结构 + 不使用上浮阴影。
+// 这一版把「卡片堆卡片」换成「表面 + 区段」：
+//   · 一个表面 = 一块内容，发丝线描边，圆角 8，暗色不加投影
+//   · 区段标题靠一条分隔线建立层级，不再给每个区块套框
+//   · 彩色左边框一律去掉（那是最典型的 AI 卡片观感），
+//     语义色只出现在数字、角标和状态点上
 // ═══════════════════════════════════════════════════════════════
 
-// ── 通用面板：标题条 + 角落 HUD 刻度 ──
+// ── 基础表面 ──
+.rs-panel,
+.v2-panel,
+.card {
+  position: relative;
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-3);
+  box-shadow: var(--rs-card-shadow);
+}
+
 .rs-panel,
 .v2-panel {
   display: flex;
   flex-direction: column;
-  position: relative;
-  overflow: hidden;
-  background: var(--rs-bg-panel);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-card-shadow);
   min-height: 0;
-
-  // 角落刻度：只做结构提示，降到 1px，不再抢视线
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    z-index: 2;
-    pointer-events: none;
-    width: 12px;
-    height: 12px;
-  }
-
-  &::before {
-    top: 0;
-    left: 0;
-    border-top: 1px solid var(--rs-border-hud);
-    border-left: 1px solid var(--rs-border-hud);
-  }
-
-  &::after {
-    right: 0;
-    bottom: 0;
-    border-right: 1px solid var(--rs-border-hud);
-    border-bottom: 1px solid var(--rs-border-hud);
-  }
 }
 
+.card {
+  padding: var(--rs-space-16);
+  margin-bottom: var(--rs-space-12);
+  transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
+}
+
+.card:hover {
+  border-color: var(--rs-border-strong);
+}
+
+.card.clickable,
+.onboard-step {
+  cursor: pointer;
+  padding: var(--rs-space-16);
+  text-align: center;
+}
+
+.card.clickable:hover,
+.onboard-step:hover {
+  border-color: var(--rs-accent);
+  background: var(--rs-accent-dim);
+}
+
+// ── 面板头（内联，不再绝对定位浮在角落）──
 .rs-panel__head,
 .v2-panel-tag {
   display: flex;
   align-items: center;
   gap: var(--rs-space-8);
-  align-self: flex-start;
-  padding: var(--rs-space-4) var(--rs-space-12);
-  background: var(--rs-bg-card);
-  border-right: 1px solid var(--rs-border-subtle);
+  padding: var(--rs-space-12) var(--rs-space-16);
   border-bottom: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-0);
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-label);
-  font-weight: 700;
-  letter-spacing: var(--rs-ls-label);
-  text-transform: uppercase;
-  // 旧值 --rs2-text-muted 只有 2.35:1，这里是「小标题被吃掉」的元凶
-  color: var(--rs-text-tertiary);
+  font-size: var(--rs-fs-body);
+  font-weight: 600;
+  color: var(--rs-text-primary);
 
   &.accent { color: var(--rs-accent); }
   &.danger { color: var(--rs-danger); }
   &.warning { color: var(--rs-warning); }
   &.success { color: var(--rs-success); }
-}
-
-// 兼容旧结构：标签绝对定位浮在面板左上
-.v2-panel > .v2-panel-tag {
-  position: absolute;
-  top: 0;
-  left: var(--rs-space-16);
-  z-index: 5;
 }
 
 .rs-panel__body,
@@ -85,298 +73,16 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--rs-space-16);
-  position: relative;
-  z-index: 3;
 }
 
-// 有标题条时给正文让出顶部空间
-.v2-panel > .v2-panel-tag + .v2-panel-body,
-.rs-panel--tagged > .rs-panel__body {
-  padding-top: var(--rs-space-32);
-}
-
-// 密度
 .rs-panel--compact > .rs-panel__body { padding: var(--rs-space-8); }
 .rs-panel--roomy > .rs-panel__body { padding: var(--rs-space-24); }
 
-// 强调变体
 .v2-panel.alert-emphasis {
   border-color: var(--rs-danger-glow);
-
-  &::before,
-  &::after {
-    border-color: var(--rs-danger-glow);
-  }
 }
 
-// ── 旧 .card：106 处在用，不能删，改为引用 token ──
-.card {
-  background: var(--rs-bg-card);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-card-shadow);
-  padding: var(--rs-space-16);
-  margin-bottom: var(--rs-space-12);
-  position: relative;
-  transition: border-color var(--rs-dur-base) var(--rs-ease-in),
-    background-color var(--rs-dur-base) var(--rs-ease-in);
-
-  &:hover {
-    // 只动边框和底色，不上浮、不加投影
-    border-color: var(--rs-border-strong);
-  }
-}
-
-.card.clickable,
-.onboard-step {
-  cursor: pointer;
-  padding: var(--rs-space-16);
-  text-align: center;
-
-  &:hover {
-    border-color: var(--rs-accent);
-    background: var(--rs-accent-dim);
-  }
-}
-
-// ── 指标卡 ──
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--rs-space-8);
-  margin-bottom: var(--rs-space-16);
-}
-
-.stat-card {
-  position: relative;
-  overflow: hidden;
-  background: var(--rs-bg-panel);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-card-shadow);
-  padding: var(--rs-space-16);
-
-  // 左侧 3px 语义色条：指标卡专用，不是通用 callout
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 3px;
-    background: var(--rs-border-strong);
-  }
-
-  .stat-label {
-    font-family: var(--rs-font-mono);
-    font-size: var(--rs-fs-label);
-    font-weight: 700;
-    letter-spacing: var(--rs-ls-label);
-    text-transform: uppercase;
-    color: var(--rs-text-tertiary);
-    margin-bottom: var(--rs-space-8);
-  }
-
-  .stat-value {
-    font-family: var(--rs-font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: var(--rs-fs-metric);
-    font-weight: 700;
-    line-height: 1;
-    color: var(--rs-text-primary);
-  }
-
-  &.critical {
-    &::before { background: var(--rs-danger); }
-    .stat-value { color: var(--rs-danger); }
-  }
-
-  &.warning {
-    &::before { background: var(--rs-warning); }
-    .stat-value { color: var(--rs-warning); }
-  }
-
-  &.success {
-    &::before { background: var(--rs-success); }
-    .stat-value { color: var(--rs-success); }
-  }
-
-  &.info {
-    &::before { background: var(--rs-accent); }
-    .stat-value { color: var(--rs-accent); }
-  }
-}
-
-// 老 v2 命名（4 处在用）
-.v2-stat-label {
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-label);
-  font-weight: 700;
-  letter-spacing: var(--rs-ls-label);
-  text-transform: uppercase;
-  color: var(--rs-text-tertiary);
-}
-
-.v2-stat-value {
-  font-family: var(--rs-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--rs-fs-metric);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--rs-text-primary);
-}
-
-.v2-stat-sub {
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-meta);
-  color: var(--rs-text-tertiary);
-}
-
-// ── 紧凑条目（主机、凭据、代理节点一类）──
-.v2-host-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--rs-space-8);
-  padding: var(--rs-space-8) var(--rs-space-12);
-  margin-bottom: var(--rs-space-4);
-  background: var(--rs-bg-card);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-1);
-  transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
-
-  &:hover {
-    border-color: var(--rs-border-strong);
-  }
-}
-
-// ── 分区导航：页内 tab / 步骤条 / 时间线 ──
-// 原 main.scss 里有一份、steel-intel.scss 里又嵌了一份，两份打架。
-// 现在只此一份。项目详情页的 10 个 tab 会在第 2 批改成左侧分组导航，
-// 这里的样式继续服务其他页面的 el-tabs。
-
-.el-tabs__item {
-  color: var(--rs-text-tertiary);
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-label);
-  font-weight: 700;
-  letter-spacing: var(--rs-ls-label);
-  text-transform: uppercase;
-  transition: color var(--rs-dur-fast) var(--rs-ease-in);
-
-  &:hover {
-    color: var(--rs-text-secondary);
-  }
-
-  &.is-active {
-    color: var(--rs-accent);
-  }
-}
-
-.el-tabs__nav-wrap::after {
-  background: var(--rs-border-subtle);
-  height: 1px;
-}
-
-.el-tabs__active-bar {
-  background: var(--rs-accent);
-  height: 2px;
-}
-
-// 步骤条
-.el-step__title {
-  color: var(--rs-text-tertiary);
-  font-size: var(--rs-fs-body);
-
-  &.is-process {
-    color: var(--rs-accent);
-    font-weight: 600;
-  }
-
-  &.is-finish {
-    color: var(--rs-success);
-  }
-}
-
-.el-step__head.is-process {
-  color: var(--rs-accent);
-  border-color: var(--rs-accent);
-}
-
-.el-step__head.is-wait {
-  color: var(--rs-text-placeholder);
-  border-color: var(--rs-border-subtle);
-}
-
-// 时间线（攻击链、作战记录、会话活动都用它）
-.el-timeline-item__node {
-  background: var(--rs-accent);
-}
-
-.el-timeline-item__tail {
-  border-left-color: var(--rs-border-subtle);
-}
-
-.el-timeline-item__timestamp {
-  color: var(--rs-text-tertiary);
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-meta);
-}
-
-// ── 动作按钮块（Dashboard 快捷操作）──
-.v2-quick-action {
-  display: flex;
-  align-items: center;
-  gap: var(--rs-space-6);
-  padding: var(--rs-space-6) var(--rs-space-12);
-  background: var(--rs-bg-card);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-1);
-  cursor: pointer;
-  color: var(--rs-text-secondary);
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-label);
-  font-weight: 700;
-  letter-spacing: var(--rs-ls-label);
-  text-transform: uppercase;
-  transition: border-color var(--rs-dur-fast) var(--rs-ease-in),
-    color var(--rs-dur-fast) var(--rs-ease-in),
-    background-color var(--rs-dur-fast) var(--rs-ease-in);
-
-  &:hover {
-    border-color: var(--rs-accent);
-    color: var(--rs-accent);
-    background: var(--rs-accent-dim);
-  }
-}
-
-
-// ── 区块标题（推荐用法）──
-// 全大写 + 字距只留给真正的「标签」（面板角标、字段标签）。
-// 常规区块用句首大写 + 600 字重，可读性明显好过 CAPS。
-.rs-section {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--rs-space-12);
-  margin-bottom: var(--rs-space-12);
-}
-
-.rs-section__title {
-  font-family: var(--rs-font-sans);
-  font-size: var(--rs-fs-h3);
-  font-weight: 600;
-  line-height: var(--rs-lh-tight);
-  color: var(--rs-text-primary);
-  letter-spacing: 0;
-}
-
-.rs-section__hint {
-  font-size: var(--rs-fs-meta);
-  color: var(--rs-text-tertiary);
-}
-
-// 页面标题区：一大一小两行，取代原来「挤在顶栏面包屑里」
+// ── 页头：标题 + 一句话目的 + 主/次动作 ──
 .rs-page-head {
   display: flex;
   align-items: flex-start;
@@ -389,18 +95,20 @@
 .rs-page-head__main { min-width: 0; }
 
 .rs-page-head__title {
+  margin: 0;
   font-size: var(--rs-fs-h2);
   font-weight: 600;
   line-height: var(--rs-lh-tight);
+  letter-spacing: -0.01em;
   color: var(--rs-text-primary);
 }
 
 .rs-page-head__desc {
-  margin-top: var(--rs-space-4);
+  margin: var(--rs-space-6) 0 0;
+  max-width: 72ch;
   font-size: var(--rs-fs-meta);
   line-height: var(--rs-lh-body);
   color: var(--rs-text-tertiary);
-  max-width: 68ch;
 }
 
 .rs-page-head__actions {
@@ -410,33 +118,54 @@
   flex-wrap: wrap;
 }
 
-// ═══════════════════════════════════════════════════════════════
-// 页面通用零件
-//
-// 31 个页面反复出现的同一批小结构，收进设计系统，页面里不再各写一份
-// scoped 样式 —— 否则「同一块东西在 A 页 14px、B 页 12px」的漂移又回来了。
-// ═══════════════════════════════════════════════════════════════
+// ── 区段标题：靠分隔线建立层级，不套框 ──
+.rs-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rs-space-12);
+  padding-bottom: var(--rs-space-8);
+  margin-bottom: var(--rs-space-12);
+  border-bottom: 1px solid var(--rs-border-subtle);
+}
 
-// ── 概览数字条：一屏顶部 3~5 个派生指标 ──
+.rs-section__title {
+  margin: 0;
+  font-size: var(--rs-fs-h3);
+  font-weight: 600;
+  line-height: var(--rs-lh-tight);
+  color: var(--rs-text-primary);
+}
+
+.rs-section__hint {
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-tertiary);
+}
+
+// ── 指标卡：没有彩色边条，强调靠数字本身 ──
+.stat-grid,
 .rs-mini-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--rs-space-12);
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: var(--rs-space-8);
   margin-bottom: var(--rs-space-16);
 }
 
+.stat-card,
 .rs-mini {
   display: flex;
   flex-direction: column;
   gap: var(--rs-space-2);
   padding: var(--rs-space-12) var(--rs-space-16);
+  min-width: 0;
   background: var(--rs-bg-card);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);
   box-shadow: var(--rs-card-shadow);
-  min-width: 0;
 }
 
+.stat-label,
 .rs-mini__label {
   font-size: var(--rs-fs-meta);
   color: var(--rs-text-tertiary);
@@ -445,21 +174,85 @@
   text-overflow: ellipsis;
 }
 
+.stat-value,
 .rs-mini__value {
   font-family: var(--rs-font-mono);
   font-variant-numeric: tabular-nums;
   font-size: var(--rs-fs-metric);
-  font-weight: 700;
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   color: var(--rs-text-primary);
 }
 
-.rs-mini__value--accent { color: var(--rs-accent); }
-.rs-mini__value--danger { color: var(--rs-danger); }
-.rs-mini__value--warning { color: var(--rs-warning); }
-.rs-mini__value--success { color: var(--rs-success); }
+.rs-mini__value--accent,
+.stat-card.info .stat-value { color: var(--rs-accent); }
+.rs-mini__value--danger,
+.stat-card.critical .stat-value { color: var(--rs-danger); }
+.rs-mini__value--warning,
+.stat-card.warning .stat-value { color: var(--rs-warning); }
+.rs-mini__value--success,
+.stat-card.success .stat-value { color: var(--rs-success); }
 
-// ── 表格单元格两行结构：主值 + 次要说明 ──
+.v2-stat-label {
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+}
+
+.v2-stat-value {
+  font-family: var(--rs-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rs-fs-metric);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--rs-text-primary);
+}
+
+.v2-stat-sub {
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+}
+
+// ── 紧凑条目 ──
+.v2-host-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-8);
+  padding: var(--rs-space-8) var(--rs-space-12);
+  margin-bottom: var(--rs-space-4);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover { border-color: var(--rs-border-strong); }
+}
+
+.v2-quick-action {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-6);
+  padding: var(--rs-space-6) var(--rs-space-12);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  cursor: pointer;
+  color: var(--rs-text-secondary);
+  font-size: var(--rs-fs-body);
+  transition: border-color var(--rs-dur-fast) var(--rs-ease-in),
+    color var(--rs-dur-fast) var(--rs-ease-in),
+    background-color var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover {
+    border-color: var(--rs-accent);
+    color: var(--rs-accent);
+    background: var(--rs-accent-dim);
+  }
+}
+
+// ── 表格单元格两行结构 ──
 .rs-cell-stack {
   display: flex;
   flex-direction: column;
@@ -484,10 +277,10 @@
   white-space: nowrap;
 }
 
-// ── 详情里的键值格 ──
+// ── 键值格 ──
 .rs-fact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: var(--rs-space-8);
 }
 
@@ -496,9 +289,9 @@
   flex-direction: column;
   gap: var(--rs-space-2);
   padding: var(--rs-space-8) var(--rs-space-12);
-  background: var(--rs-bg-card);
+  background: var(--rs-bg-panel);
   border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-1);
+  border-radius: var(--rs-r-2);
   min-width: 0;
 }
 
@@ -513,11 +306,11 @@
   overflow-wrap: anywhere;
 }
 
-// ── 工具栏：搜索 + 筛选 + 右侧说明 ──
+// ── 工具栏 ──
 .rs-toolbar {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-12);
+  gap: var(--rs-space-8);
   margin-bottom: var(--rs-space-12);
   flex-wrap: wrap;
 }
@@ -529,13 +322,13 @@
   color: var(--rs-text-tertiary);
 }
 
-// ── 代码/日志块 ──
+// ── 代码 / 日志块 ──
 .rs-code {
   margin: 0;
   padding: var(--rs-space-12);
   background: var(--rs-bg-inset);
   border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-1);
+  border-radius: var(--rs-r-2);
   font-family: var(--rs-font-mono);
   font-size: var(--rs-fs-meta);
   line-height: var(--rs-lh-body);
@@ -546,14 +339,14 @@
   user-select: text;
 }
 
-// ── 内联提示条 ──
+// ── 内联提示 ──
 .rs-hint {
   padding: var(--rs-space-12);
-  border-radius: var(--rs-r-1);
+  border-radius: var(--rs-r-2);
   font-size: var(--rs-fs-meta);
   line-height: var(--rs-lh-body);
   color: var(--rs-text-secondary);
-  background: var(--rs-bg-card);
+  background: var(--rs-bg-panel);
   border: 1px solid var(--rs-border-subtle);
 }
 
@@ -567,7 +360,6 @@
   border-color: var(--rs-danger-glow);
 }
 
-// ── 表单内联说明 ──
 .rs-form-hint {
   margin-top: var(--rs-space-4);
   font-size: var(--rs-fs-meta);
@@ -575,16 +367,63 @@
   color: var(--rs-text-tertiary);
 }
 
-// ── 引擎/标签小方块 ──
+// ── 小标签 ──
 .rs-engine-tags { display: flex; flex-wrap: wrap; gap: var(--rs-space-4); }
 
 .rs-engine-tag {
   padding: 1px var(--rs-space-6);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-1);
-  background: var(--rs-bg-card);
+  background: var(--rs-bg-panel);
   font-family: var(--rs-font-mono);
   font-size: var(--rs-fs-label);
   color: var(--rs-text-secondary);
   white-space: nowrap;
+}
+
+// ── 页内 tab / 步骤条 / 时间线 ──
+.el-tabs__item {
+  height: 36px;
+  line-height: 36px;
+  padding: 0 var(--rs-space-16);
+  color: var(--rs-text-tertiary);
+  font-size: var(--rs-fs-body);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: color var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover { color: var(--rs-text-secondary); }
+  &.is-active { color: var(--rs-text-primary); font-weight: 600; }
+}
+
+.el-tabs__nav-wrap::after {
+  background: var(--rs-border-subtle);
+  height: 1px;
+}
+
+.el-tabs__active-bar {
+  background: var(--rs-accent);
+  height: 2px;
+  border-radius: var(--rs-r-pill);
+}
+
+.el-step__title {
+  font-size: var(--rs-fs-body);
+  color: var(--rs-text-tertiary);
+
+  &.is-process { color: var(--rs-accent); font-weight: 600; }
+  &.is-finish { color: var(--rs-success); }
+}
+
+.el-step__head.is-process { color: var(--rs-accent); border-color: var(--rs-accent); }
+.el-step__head.is-wait { color: var(--rs-text-placeholder); border-color: var(--rs-border-subtle); }
+
+.el-timeline-item__node { background: var(--rs-accent); }
+.el-timeline-item__tail { border-left-color: var(--rs-border-subtle); }
+
+.el-timeline-item__timestamp {
+  color: var(--rs-text-tertiary);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
 }

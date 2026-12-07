@@ -39,12 +39,12 @@
     letter-spacing: 0;
     color: var(--rs-text-secondary);
     white-space: nowrap;
-    padding: var(--rs-space-8) var(--rs-space-12);
+    padding: var(--rs-space-6) var(--rs-space-10);
   }
 
   td.el-table__cell {
-    padding: var(--rs-space-8) var(--rs-space-12);
-    line-height: var(--rs-lh-tight);
+    padding: var(--rs-space-6) var(--rs-space-10);
+    line-height: 1.45;
     color: var(--rs-text-primary);
     vertical-align: middle;
   }
@@ -123,7 +123,7 @@
   border-collapse: collapse;
 
   th {
-    padding: var(--rs-space-8) var(--rs-space-12);
+    padding: var(--rs-space-6) var(--rs-space-10);
     text-align: left;
     font-family: var(--rs-font-sans);
     font-size: var(--rs-fs-meta);
@@ -133,7 +133,7 @@
   }
 
   td {
-    padding: var(--rs-space-8) var(--rs-space-12);
+    padding: var(--rs-space-6) var(--rs-space-10);
     font-family: var(--rs-font-mono);
     font-size: var(--rs-fs-meta);
     color: var(--rs-text-secondary);

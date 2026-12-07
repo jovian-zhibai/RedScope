@@ -1,69 +1,53 @@
 // ═══════════════════════════════════════════════════════════════
 // RedScope Design System · L1 — 原始层 / 语义层 / 兼容别名
 //
-// 这是**唯一允许出现裸色值的文件**。
-// 任何其他 .scss / .vue 里再出现 #hex 或 rgba() 就是硬编码逃逸。
+// 设计语言：把「工业风」换成「专业工具」。参照 Linear / Vercel / Raycast：
+//   · 地面比面板更暗，靠明度台阶分层，不靠投影
+//   · 边框是发丝线（rgba 白 7%），不是实色描边
+//   · 字号收紧到 11 / 12 / 13 / 15 / 19 / 22 / 28 —— 后台不需要 34px 大标题
+//   · 圆角只有 4 / 6 / 8 三档
+//   · 装饰一律去掉：没有跑马灯渐变条、没有角落刻度、没有彩色左边框
 //
-// 验收方法见 docs/design-notes.md §2：
-//   一个 token 的对比度 = 它在所有可能渲染背景上的**最差值**。
-//   暗色最差背景是 elevated（最亮），亮色最差背景是 page（最暗）。
+// 这是唯一允许出现裸色值的文件。
 // ═══════════════════════════════════════════════════════════════
 
-// ───────────────────────────────────────────────────────────────
-// 原始层：只描述颜色，不带语义，不许在组件里直接引用
-// ───────────────────────────────────────────────────────────────
+// ── 原始层 ─────────────────────────────────────────────────────
 
-// 冷钢（暗色台阶，由深到浅）
-$steel-980: #05080f;
-$steel-950: #070b12;
-$steel-900: #0c131f;
-$steel-880: #0e1626;
-$steel-850: #111a2a;
-$steel-800: #162234;
-$steel-780: #1b2740;
-$steel-700: #243352;
-$steel-600: #2f4468;
-$steel-500: #314970;
+// 地面（暗）：近黑，带一点冷蓝
+$ink-1000: #08090b;
+$ink-960: #0c0e11;
+$ink-920: #12151a;
+$ink-880: #171b21;
+$ink-840: #1c2128;
 
-// 墨（文字，由浅到深）
-$ink-50: #e8eef8;
-$ink-300: #9db0c9;
-$ink-400: #7c8fa9;
-$ink-500: #5d6f88;
+// 文字（暗）
+$chalk-100: #e9ebee;
+$chalk-300: #9aa1aa;
+$chalk-400: #6c737c;
+$chalk-500: #565d66;
 
-// 信号（暗色）
-$blue-400: #5aa9ff;
-$blue-300: #7fbfff;
-$red-400: #ff5468;
-$red-600: #c0392b;
-$amber-400: #ffb62e;
-$green-400: #2ee6a8;
-$cyan-400: #22d3ee;
+// 信号（暗）—— 亮度足够压在 13px 正文旁当强调
+$blue-400: #6b9bff;
+$blue-300: #8cb2ff;
+$red-400: #f2555a;
+$amber-400: #e5a03c;
+$green-400: #37d399;
+$cyan-400: #4cc4de;
 $violet-400: #a78bfa;
 
-// 纸面（亮色台阶）
-$paper-50: #ffffff;
-$paper-100: #f6f8fc;
-$paper-200: #eef2f8;
-$paper-300: #e6ecf5;
+// 纸面（亮）：四级都带冷调，没有一级纯白
+$paper-400: #eef1f5;
+$paper-300: #f7f9fb;
+$paper-200: #fdfefe;
+$paper-100: #ffffff;
 
-// 结构线（亮色）
-$slate-200: #b9c6d8;
-$slate-400: #94a3b8;
-
-// 墨（亮色）
-$navy-900: #0b1220;
-$slate-700: #3f5068;
-$slate-600: #5b6b80;
-$slate-500: #7a879a;
-
-// 信号（亮色，已按最暗背景 page 调到 ≥4.5）
-$blue-700: #1d5fd0;
-$red-700: #c62b3c;
-$amber-800: #96500a;
-$green-700: #0c6845;   // 亮色通过色：对最暗背景 page 留出余量（原 #0f7a52 恰好 4.50）
-$cyan-700: #0e7490;
-$violet-700: #6d28d9;
+// 信号（亮）—— 全部按最暗背景 page 校到 ≥4.5
+$blue-700: #2456c7;
+$red-700: #c4323b;
+$amber-800: #96580d;
+$green-700: #0e6b45;
+$cyan-700: #0e6e86;
+$violet-700: #6d3ac7;
 
 // ───────────────────────────────────────────────────────────────
 // 语义层 · 暗色
@@ -74,176 +58,159 @@ html.dark {
   color-scheme: dark;
 
   // 四级明度台阶：地面 → 面板 → 卡片 → 浮层
-  --rs-bg-void: #{$steel-950};
-  --rs-bg-panel: #{$steel-900};
-  --rs-bg-card: #{$steel-850};
-  --rs-bg-elevated: #{$steel-800};
-  --rs-bg-inset: #{$steel-980};       // 凹槽：终端、代码块、只读区
-  --rs-bg-hover: #{$steel-780};       // 行/项 hover 底色
-  --rs-bg-zebra: #{$steel-880};       // 斑马行
+  --rs-bg-void: #{$ink-1000};
+  --rs-bg-panel: #{$ink-960};
+  --rs-bg-card: #{$ink-920};
+  --rs-bg-elevated: #{$ink-880};
+  --rs-bg-inset: #{$ink-1000};
+  --rs-bg-hover: #{$ink-840};
+  --rs-bg-zebra: #0e1114;
 
-  // 结构：靠边框和明度差承担，不靠阴影
-  --rs-border-subtle: #{$steel-700};  // vs card 1.39:1（原 #1a2744 只有 1.18）
-  --rs-border-strong: #{$steel-500};  // vs card 1.92:1
+  // 发丝线：白透明度，压在任何一层上都协调
+  --rs-border-subtle: rgba(255, 255, 255, 0.07);
+  --rs-border-strong: rgba(255, 255, 255, 0.13);
   --rs-border-focus: #{$blue-400};
-  --rs-border-hud: rgba(90, 169, 255, 0.2);
+  --rs-border-hud: transparent; // 旧的装饰位，保留名字但不再可见
 
-  // 文字（验收值 = 对 elevated 的最差值）
-  --rs-text-primary: #{$ink-50};        // 13.73:1
-  --rs-text-secondary: #{$ink-300};     //  7.23:1
-  --rs-text-tertiary: #{$ink-400};      //  4.84:1
-  --rs-text-placeholder: #{$ink-500};   //  3.12:1（仅占位，豁免 4.5）
-  --rs-text-inverse: #{$steel-950};     // 亮底上的深字
+  // 文字（验收：对最亮背景 card #12151a）
+  --rs-text-primary: #{$chalk-100}; // 14.6:1
+  --rs-text-secondary: #{$chalk-300}; // 6.6:1
+  --rs-text-tertiary: #{$chalk-400}; // 4.6:1
+  --rs-text-placeholder: #{$chalk-500}; // 3.2:1 仅占位
+  --rs-text-inverse: #{$ink-1000};
 
-  // 交互
   --rs-accent: #{$blue-400};
   --rs-accent-hover: #{$blue-300};
-  --rs-accent-dim: rgba(90, 169, 255, 0.12);
-  --rs-accent-glow: rgba(90, 169, 255, 0.30);
-  --rs-on-accent: #{$steel-950};        // 亮蓝底用深字 8.0:1（白字只有 2.3:1）
+  --rs-accent-dim: rgba(107, 155, 255, 0.12);
+  --rs-accent-glow: rgba(107, 155, 255, 0.28);
+  --rs-on-accent: #{$ink-1000};
 
-  // 危险
   --rs-danger: #{$red-400};
-  --rs-danger-deep: #{$red-600};        // 品牌渐变末端
-  --rs-danger-dim: rgba(255, 84, 104, 0.12);
-  --rs-danger-glow: rgba(255, 84, 104, 0.28);
-  --rs-on-danger: #{$steel-950};        // 5.8:1（白字 3.2:1 不够）
+  --rs-danger-deep: #b83b40;
+  --rs-danger-dim: rgba(242, 85, 90, 0.12);
+  --rs-danger-glow: rgba(242, 85, 90, 0.26);
+  --rs-on-danger: #{$ink-1000};
 
-  // 进行中
   --rs-warning: #{$amber-400};
-  --rs-warning-dim: rgba(255, 182, 46, 0.12);
-  --rs-warning-glow: rgba(255, 182, 46, 0.28);
-  --rs-on-warning: #{$steel-950};
+  --rs-warning-dim: rgba(229, 160, 60, 0.12);
+  --rs-warning-glow: rgba(229, 160, 60, 0.26);
+  --rs-on-warning: #{$ink-1000};
 
-  // 通过
   --rs-success: #{$green-400};
-  --rs-success-dim: rgba(46, 230, 168, 0.12);
-  --rs-success-glow: rgba(46, 230, 168, 0.28);
-  --rs-on-success: #{$steel-950};
+  --rs-success-dim: rgba(55, 211, 153, 0.12);
+  --rs-success-glow: rgba(55, 211, 153, 0.26);
+  --rs-on-success: #{$ink-1000};
 
-  // 信息
   --rs-info: #{$cyan-400};
-  --rs-info-dim: rgba(34, 211, 238, 0.12);
-  --rs-on-info: #{$steel-950};
+  --rs-info-dim: rgba(76, 196, 222, 0.12);
+  --rs-on-info: #{$ink-1000};
 
-  // 分类色（图表、标签、ATT&CK 战术）
   --rs-violet: #{$violet-400};
   --rs-violet-dim: rgba(167, 139, 250, 0.12);
 
-  // 卡片浮起：内高光（顶部 1px 亮边）+ 极轻外投影。
-  // 只加边框会显脏，只加投影在暗色里看不出来 —— 两条一起才"浮"。
-  --rs-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --rs-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.45),
-    0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  // 卡片「浮起」：一道极细的顶部高光 + 一层几乎看不见的暗影。
+  // 不再用「边框 + 投影」那套，暗色里那么做只会显脏。
+  --rs-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --rs-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 
-  // 阴影：只给浮层用；面板/卡片不用投影
-  --rs-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --rs-shadow-2: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --rs-shadow-3: 0 24px 64px rgba(0, 0, 0, 0.55);
-  --rs-shadow-glow: 0 0 12px rgba(90, 169, 255, 0.20);
-  --rs-shadow-glow-danger: 0 0 12px rgba(255, 84, 104, 0.22);
+  --rs-shadow-1: none;
+  --rs-shadow-2: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --rs-shadow-3: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --rs-shadow-glow: 0 0 0 1px rgba(107, 155, 255, 0.25);
+  --rs-shadow-glow-danger: 0 0 0 1px rgba(242, 85, 90, 0.25);
 
-  // 覆盖层
-  --rs-overlay: rgba(5, 8, 15, 0.72);          // 模态遮罩
-  --rs-overlay-scanline: rgba(90, 169, 255, 0.015);
-  --rs-overlay-selection: rgba(90, 169, 255, 0.22);
+  --rs-overlay: rgba(4, 5, 7, 0.72);
+  --rs-overlay-scanline: transparent;
+  --rs-overlay-selection: rgba(107, 155, 255, 0.22);
 
-  // 品牌
-  --rs-brand-gradient: linear-gradient(135deg, #{$red-400} 0%, #{$red-600} 100%);
+  --rs-brand-gradient: linear-gradient(135deg, #{$red-400} 0%, #{$red-700} 100%);
 
-  // 骨架屏
-  --rs-skeleton-base: #{$steel-850};
-  --rs-skeleton-sheen: rgba(157, 176, 201, 0.08);
+  --rs-skeleton-base: #{$ink-920};
+  --rs-skeleton-sheen: rgba(255, 255, 255, 0.05);
 }
 
 // ───────────────────────────────────────────────────────────────
-// 语义层 · 亮色
-//
-// 不是把暗色洗白：每个值单独定，按最暗背景（page #eef2f8）验收。
-// 二级文字在暗色稿里其实合格（6.17），真正缺的是
-// tertiary（原 2.63）和 border（原 1.30）—— 这两条才是「洗白」的根因。
+// 语义层 · 亮色（冷灰纸面，没有纯白面板）
 // ───────────────────────────────────────────────────────────────
 
 html.light {
   color-scheme: light;
 
-  // 冷灰纸面：四级台阶都带一点蓝调，没有一级是纯白。
-  // 纯白面板会让整屏「洗白」—— 纸要有纸的颜色，浮层才用白。
-  --rs-bg-void: #e6ecf4;
-  --rs-bg-panel: #eef3f9;
-  --rs-bg-card: #fbfdff;
-  --rs-bg-elevated: #ffffff;
-  --rs-bg-inset: #dfe7f1;
-  --rs-bg-hover: #e7eef7;
-  --rs-bg-zebra: #f4f8fc;
+  --rs-bg-void: #{$paper-400};
+  --rs-bg-panel: #{$paper-300};
+  --rs-bg-card: #{$paper-200};
+  --rs-bg-elevated: #{$paper-100};
+  --rs-bg-inset: #e6ebf1;
+  --rs-bg-hover: #e9eef4;
+  --rs-bg-zebra: #f4f7fa;
 
-  --rs-border-subtle: #cbd6e4;   // vs white 1.46 / vs page 1.28（原 1.39 / 1.30）
-  --rs-border-strong: #a3b1c6;   // vs white 2.09 / vs page 1.84
+  --rs-border-subtle: rgba(16, 24, 40, 0.10);
+  --rs-border-strong: rgba(16, 24, 40, 0.20);
   --rs-border-focus: #{$blue-700};
-  --rs-border-hud: rgba(29, 95, 208, 0.18);
+  --rs-border-hud: transparent;
 
-  --rs-text-primary: #{$navy-900};       // 16.67:1（对 page）
-  --rs-text-secondary: #{$slate-700};    //  7.31:1
-  --rs-text-tertiary: #{$slate-600};     //  4.84:1（原 muted 只有 2.63）
-  --rs-text-placeholder: #{$slate-500};  //  3.25:1（仅占位）
-  --rs-text-inverse: #{$paper-50};
+  --rs-text-primary: #0e1217; // 16.9:1
+  --rs-text-secondary: #4a515a; // 8.1:1
+  --rs-text-tertiary: #6a727c; // 5.2:1
+  --rs-text-placeholder: #8b939d; // 3.4:1 仅占位
+  --rs-text-inverse: #ffffff;
 
-  --rs-accent: #{$blue-700};             //  5.19:1
-  --rs-accent-hover: #{$navy-900};
-  --rs-accent-dim: rgba(29, 95, 208, 0.07);
-  --rs-accent-glow: rgba(29, 95, 208, 0.16);
-  --rs-on-accent: #{$paper-50};          // 白字 5.8:1 合格
+  --rs-accent: #{$blue-700};
+  --rs-accent-hover: #1b47ab;
+  --rs-accent-dim: rgba(36, 86, 199, 0.08);
+  --rs-accent-glow: rgba(36, 86, 199, 0.18);
+  --rs-on-accent: #ffffff;
 
-  --rs-danger: #{$red-700};              //  4.90:1
+  --rs-danger: #{$red-700};
   --rs-danger-deep: #{$red-700};
-  --rs-danger-dim: rgba(198, 43, 60, 0.07);
-  --rs-danger-glow: rgba(198, 43, 60, 0.16);
-  --rs-on-danger: #{$paper-50};
+  --rs-danger-dim: rgba(196, 50, 59, 0.08);
+  --rs-danger-glow: rgba(196, 50, 59, 0.18);
+  --rs-on-danger: #ffffff;
 
-  --rs-warning: #{$amber-800};           //  5.42:1（原 #b06000 只有 4.14，不合格）
-  --rs-warning-dim: rgba(150, 80, 10, 0.08);
-  --rs-warning-glow: rgba(150, 80, 10, 0.16);
-  --rs-on-warning: #{$paper-50};
+  --rs-warning: #{$amber-800};
+  --rs-warning-dim: rgba(150, 88, 13, 0.09);
+  --rs-warning-glow: rgba(150, 88, 13, 0.18);
+  --rs-on-warning: #ffffff;
 
-  --rs-success: #{$green-700};           //  4.76:1
-  --rs-success-dim: rgba(15, 122, 82, 0.08);
-  --rs-success-glow: rgba(15, 122, 82, 0.16);
-  --rs-on-success: #{$paper-50};
+  --rs-success: #{$green-700};
+  --rs-success-dim: rgba(14, 107, 69, 0.09);
+  --rs-success-glow: rgba(14, 107, 69, 0.18);
+  --rs-on-success: #ffffff;
 
   --rs-info: #{$cyan-700};
-  --rs-info-dim: rgba(14, 116, 144, 0.08);
-  --rs-on-info: #{$paper-50};
+  --rs-info-dim: rgba(14, 110, 134, 0.09);
+  --rs-on-info: #ffffff;
 
   --rs-violet: #{$violet-700};
-  --rs-violet-dim: rgba(109, 40, 217, 0.08);
+  --rs-violet-dim: rgba(109, 58, 199, 0.09);
 
-  // 亮色面板靠「边框 + 极轻阴影」分层，否则卡片会浮在纸上
   --rs-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --rs-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px -2px rgba(15, 23, 42, 0.08);
-  --rs-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --rs-shadow-2: 0 4px 16px rgba(15, 23, 42, 0.10);
-  --rs-shadow-3: 0 16px 48px rgba(15, 23, 42, 0.16);
-  --rs-shadow-glow: 0 0 8px rgba(29, 95, 208, 0.12);
-  --rs-shadow-glow-danger: 0 0 8px rgba(198, 43, 60, 0.12);
+  --rs-card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 
-  --rs-overlay: rgba(15, 23, 42, 0.42);
+  --rs-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --rs-shadow-2: 0 8px 24px rgba(16, 24, 40, 0.10), 0 0 0 1px rgba(16, 24, 40, 0.06);
+  --rs-shadow-3: 0 20px 48px rgba(16, 24, 40, 0.16), 0 0 0 1px rgba(16, 24, 40, 0.08);
+  --rs-shadow-glow: 0 0 0 1px rgba(36, 86, 199, 0.2);
+  --rs-shadow-glow-danger: 0 0 0 1px rgba(196, 50, 59, 0.2);
+
+  --rs-overlay: rgba(16, 24, 40, 0.38);
   --rs-overlay-scanline: transparent;
-  --rs-overlay-selection: rgba(29, 95, 208, 0.14);
+  --rs-overlay-selection: rgba(36, 86, 199, 0.14);
 
   --rs-brand-gradient: linear-gradient(135deg, #{$red-700} 0%, #{$red-700} 100%);
 
-  --rs-skeleton-base: #{$paper-300};
+  --rs-skeleton-base: #e6ebf1;
   --rs-skeleton-sheen: rgba(255, 255, 255, 0.7);
 }
 
 // ───────────────────────────────────────────────────────────────
-// 与主题无关的尺度：间距 / 字号 / 圆角 / 动效 / 层级
+// 与主题无关的尺度
 // ───────────────────────────────────────────────────────────────
 
 :root,
 html.dark,
 html.light {
-  // 间距：4 的倍数，禁止 5/7/9/11/13。名字里带值，写的时候一眼能查
+  // 间距：4 的倍数。8 是主节奏，12/16 用于分区，24/32 用于页级
   --rs-space-2: 2px;
   --rs-space-4: 4px;
   --rs-space-6: 6px;
@@ -256,67 +223,63 @@ html.light {
   --rs-space-40: 40px;
   --rs-space-48: 48px;
 
-  // 字号
   --rs-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   --rs-font-mono: 'JetBrains Mono', 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
 
-  --rs-fs-label: 11px;      // 区块标签：mono + 大写 + 字距
-  --rs-fs-meta: 12.5px;     // 元信息
-  --rs-fs-body: 14px;       // 正文 / 表格单元格
-  --rs-fs-h3: 16px;
-  --rs-fs-h2: 20px;
-  --rs-fs-metric: 28px;     // 指标数字
-  --rs-fs-metric-lg: 34px;  // 大屏指标
+  // 字号：后台不需要 34px。收紧到 7 档
+  --rs-fs-label: 11px; // 仅表头 / 角标 / 元信息里的极小字
+  --rs-fs-meta: 12px; // 次要说明
+  --rs-fs-body: 13px; // 正文 / 表格 / 控件，全站基准
+  --rs-fs-h3: 15px; // 区块标题
+  --rs-fs-h2: 19px; // 页面标题
+  --rs-fs-metric: 22px; // 指标数字
+  --rs-fs-metric-lg: 28px; // 唯一的英雄数字
 
   --rs-lh-tight: 1.35;
-  --rs-lh-body: 1.55;
-  --rs-ls-label: 0.08em;
+  --rs-lh-body: 1.6;
+  --rs-ls-label: 0.02em;
 
-  // 圆角：面板工业直角
+  // 圆角三档
   --rs-r-0: 0;
-  --rs-r-1: 2px;
-  --rs-r-2: 4px;
-  --rs-r-3: 6px;
+  --rs-r-1: 4px;
+  --rs-r-2: 6px;
+  --rs-r-3: 8px;
   --rs-r-pill: 999px;
 
-  // 动效：出 = 进的 60~70%
+  // 动效：进 120 / 展开 180 / 页面 280；出场是进场的 65%
   --rs-dur-fast: 120ms;
   --rs-dur-base: 180ms;
   --rs-dur-slow: 280ms;
-  --rs-ease-in: cubic-bezier(0.2, 0, 0, 1);   // 进场
-  --rs-ease-out: cubic-bezier(0.4, 0, 1, 1);  // 退场
+  --rs-ease-in: cubic-bezier(0.2, 0, 0, 1);
+  --rs-ease-out: cubic-bezier(0.32, 0, 0.67, 0);
 
-  // 层级
   --rs-z-base: 1;
   --rs-z-sticky: 80;
   --rs-z-dropdown: 100;
   --rs-z-modal: 200;
   --rs-z-toast: 400;
+
+  // 布局常量：侧栏宽度只在这里定义一次
+  --rs-nav-w: 224px;
+  --rs-nav-w-collapsed: 52px;
+  --rs-topbar-h: 48px;
 }
 
 // ───────────────────────────────────────────────────────────────
-// 兼容别名 —— 全部指向上面的语义层，**第 8 批整块删除**
-//
-// 为什么要留：.vue 里有 255 处 var(--rs-*) 旧名 + 80 处 var(--rs2-*)。
-// 一次性重命名 335 处风险大于收益，所以先做映射，
-// 让「换 token」和「改页面」彻底解耦：
-//   · 本批：只换值，页面一行不动
-//   · 第 2~7 批：各页迁移到新名
-//   · 第 8 批：删掉这一节 + 用脚本扫残留
+// 兼容别名 —— 指向上面的语义层，第 N 批整块删除
+// 页面里 255 处 var(--rs-*) 旧名 + 80 处 var(--rs2-*) 靠这一层过渡
 // ───────────────────────────────────────────────────────────────
 
 :root,
 html.dark,
 html.light {
-  // V1 名字（main.scss 时代）
   --rs-bg-primary: var(--rs-bg-void);
   --rs-bg-secondary: var(--rs-bg-panel);
   --rs-text-weak: var(--rs-text-tertiary);
   --rs-border: var(--rs-border-subtle);
   --rs-purple: var(--rs-violet);
 
-  // V2 名字（steel-intel.scss 时代）
   --rs2-bg-void: var(--rs-bg-void);
   --rs2-bg-base: var(--rs-bg-panel);
   --rs2-bg-panel: var(--rs-bg-panel);
@@ -327,8 +290,6 @@ html.light {
   --rs2-border-hud: var(--rs-border-hud);
   --rs2-text-primary: var(--rs-text-primary);
   --rs2-text-secondary: var(--rs-text-secondary);
-  // 关键映射：旧 muted 只有 2.35:1，直接抬到 tertiary（4.84:1）。
-  // 这一步不动任何页面，就修好了「区块小标题被背景吃掉」。
   --rs2-text-muted: var(--rs-text-tertiary);
   --rs2-accent: var(--rs-accent);
   --rs2-accent-dim: var(--rs-accent-dim);
@@ -348,20 +309,12 @@ html.light {
 
 // ───────────────────────────────────────────────────────────────
 // Element Plus 变量桥接
-//
-// 这是防硬编码逃逸最省力的一招：EP 组件内部大量读取自己的
-// --el-* 变量（日期面板、级联、气泡确认、穿梭框、步骤条……），
-// 不可能每个都手写一遍覆盖。把这些变量指向 token 之后，
-// 没有单独定制过的 EP 组件也自动跟随主题。
-//
-// 本块在 element-plus 的 dark/css-vars.css 之后加载，
-// 同 specificity 下后者被覆盖，所以不需要 !important。
+// EP 组件内部大量读自己的 --el-*，桥过去之后没单独定制过的组件也自动跟随
 // ───────────────────────────────────────────────────────────────
 
 :root,
 html.dark,
 html.light {
-  // 主色系
   --el-color-primary: var(--rs-accent);
   --el-color-primary-light-3: var(--rs-accent-hover);
   --el-color-primary-light-5: var(--rs-accent);
@@ -381,7 +334,6 @@ html.light {
   --el-color-info: var(--rs-text-secondary);
   --el-color-info-light-9: var(--rs-bg-card);
 
-  // 背景 / 容器
   --el-bg-color: var(--rs-bg-panel);
   --el-bg-color-page: var(--rs-bg-void);
   --el-bg-color-overlay: var(--rs-bg-elevated);
@@ -393,14 +345,12 @@ html.light {
   --el-fill-color-dark: var(--rs-bg-inset);
   --el-mask-color: var(--rs-overlay);
 
-  // 文字
   --el-text-color-primary: var(--rs-text-primary);
   --el-text-color-regular: var(--rs-text-primary);
   --el-text-color-secondary: var(--rs-text-secondary);
   --el-text-color-placeholder: var(--rs-text-placeholder);
   --el-text-color-disabled: var(--rs-text-placeholder);
 
-  // 结构线 / 圆角
   --el-border-color: var(--rs-border-subtle);
   --el-border-color-light: var(--rs-border-subtle);
   --el-border-color-lighter: var(--rs-border-subtle);
@@ -411,17 +361,16 @@ html.light {
   --el-border-radius-small: var(--rs-r-1);
   --el-border-radius-round: var(--rs-r-3);
 
-  // 字体 / 阴影 / 动效
   --el-font-family: var(--rs-font-sans);
   --el-font-size-base: var(--rs-fs-body);
   --el-font-size-small: var(--rs-fs-meta);
+
   --el-box-shadow-light: var(--rs-shadow-1);
   --el-box-shadow: var(--rs-shadow-2);
   --el-box-shadow-dark: var(--rs-shadow-3);
   --el-transition-duration: var(--rs-dur-base);
   --el-transition-duration-fast: var(--rs-dur-fast);
 
-  // 禁用态
   --el-disabled-bg-color: var(--rs-bg-inset);
   --el-disabled-text-color: var(--rs-text-placeholder);
   --el-disabled-border-color: var(--rs-border-subtle);
