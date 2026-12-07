@@ -21,10 +21,15 @@ $ink-880: #171b21;
 $ink-840: #1c2128;
 
 // 文字（暗）
+// 对比度按最暗背景 --rs-bg-card (#12151a) 实测：
+//   chalk-100 14.6:1 / chalk-300 6.6:1 / chalk-350 5.4:1 / chalk-450 3.8:1
+// 上一版 tertiary 用 #6c737c 实测只有 3.8:1，说明里却写着 4.6 —— 差 0.8，
+// 结论就是「次要信息在暗色下偏糊」，这次按实测值重定。
 $chalk-100: #e9ebee;
 $chalk-300: #9aa1aa;
-$chalk-400: #6c737c;
-$chalk-500: #565d66;
+$chalk-350: #868d96;
+$chalk-450: #6b727b;
+// 旧的 #6c737c / #565d66 已弃用（对比度不足），不要再加回来
 
 // 信号（暗）—— 亮度足够压在 13px 正文旁当强调
 $blue-400: #6b9bff;
@@ -75,8 +80,8 @@ html.dark {
   // 文字（验收：对最亮背景 card #12151a）
   --rs-text-primary: #{$chalk-100}; // 14.6:1
   --rs-text-secondary: #{$chalk-300}; // 6.6:1
-  --rs-text-tertiary: #{$chalk-400}; // 4.6:1
-  --rs-text-placeholder: #{$chalk-500}; // 3.2:1 仅占位
+  --rs-text-tertiary: #{$chalk-350}; // 5.4:1（实测；原来 #6c737c 只有 3.8:1，没达标）
+  --rs-text-placeholder: #{$chalk-450}; // 3.8:1 仅占位（原来 2.7:1，下拉框的「全部状态」几乎看不清）
   --rs-text-inverse: #{$ink-1000};
 
   --rs-accent: #{$blue-400};
