@@ -670,7 +670,7 @@ onMounted(loadAll)
   flex-wrap: wrap;
   gap: var(--rs-space-12);
   padding: var(--rs-space-8) var(--rs-space-12);
-  margin-bottom: var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
   background: var(--rs-bg-panel);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);

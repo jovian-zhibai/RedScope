@@ -26,6 +26,12 @@
       class="rs-mb-12"
     />
 
+    <!-- 还没推导：以前这里是一片空白，只有右上角一个按钮 -->
+    <div v-if="!chain" class="ac-empty">
+      <p class="ac-empty-title">还没有本次推导</p>
+      <p class="ac-empty-hint">点「推导攻击链」按当前资产与漏洞算一次；历史记录在下方，可以直接点开看文本结论。</p>
+    </div>
+
     <!-- 空状态：明确说清为什么没有链路，不编内容 -->
     <div v-if="chain && chain.nodes.length === 0" class="ac-empty">
       <p class="ac-empty-title">没有可推导的攻击链</p>
@@ -90,10 +96,26 @@
     <!-- 历史 -->
     <div v-if="history.length" class="ac-history">
       <div class="ac-text-head"><span>历史推导记录</span></div>
-      <div v-for="h in history" :key="h.id" class="ac-history-item">
+      <button
+        v-for="h in history"
+        :key="h.id"
+        type="button"
+        class="ac-history-item"
+        :class="{ 'is-open': selectedHistory && selectedHistory.id === h.id }"
+        @click="toggleHistory(h)"
+      >
         <span class="ac-h-name">{{ h.chain_name }}</span>
         <span class="ac-h-sev" :class="'sev-' + h.combined_severity">{{ h.combined_severity }}</span>
         <span class="ac-h-time">{{ (h.created_at || '').replace('T', ' ').slice(0, 16) }}</span>
+      </button>
+
+      <!-- 点开的是文本结论：列表接口只存 description，没有存图结构 -->
+      <div v-if="selectedHistory" class="ac-history-detail">
+        <div class="ac-text-head">
+          <span>{{ selectedHistory.chain_name }}</span>
+          <el-button size="small" text type="primary" @click="selectedHistory = null">收起</el-button>
+        </div>
+        <pre class="rs-code">{{ selectedHistory.description || '这条记录没有文本结论' }}</pre>
       </div>
     </div>
   </div>
@@ -112,6 +134,9 @@ const error = ref('')
 const chain = ref(null)
 const textOutput = ref('')
 const history = ref([])
+const selectedHistory = ref(null)
+// 列表接口只返回描述，图结构没有落库，所以历史只展开文本，不假装能重画图
+const toggleHistory = (h) => { selectedHistory.value = selectedHistory.value?.id === h.id ? null : h }
 
 const NODE_W = 150
 const NODE_H = 68
@@ -269,7 +294,26 @@ onMounted(async () => {
 .ac-pre { margin: 0; padding: 12px; font-size: 12px; line-height: 1.8; white-space: pre-wrap; font-family: var(--rs2-mono, ui-monospace, monospace); }
 
 .ac-history { margin-top: 16px; }
-.ac-history-item { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rs-border, var(--rs-border-subtle)); font-size: 12px; }
+.ac-history-item {
+  display: flex;
+  gap: var(--rs-space-12);
+  align-items: center;
+  width: 100%;
+  padding: var(--rs-space-6) var(--rs-space-4);
+  border: 0;
+  border-bottom: 1px solid var(--rs-border-subtle);
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  font-size: var(--rs-fs-meta);
+  color: inherit;
+  cursor: pointer;
+}
+
+.ac-history-item:hover { background: var(--rs-bg-hover); }
+.ac-history-item.is-open { background: var(--rs-accent-dim); }
+
+.ac-history-detail { margin-top: var(--rs-space-8); }
 .ac-h-name { flex: 1; }
 .ac-h-sev { padding: 1px 6px; border-radius: 3px; font-size: 11px; }
 .sev-critical { background: var(--rs-danger-dim); color: var(--rs-danger); }

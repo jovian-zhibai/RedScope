@@ -203,7 +203,7 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--rs-space-8);
-  margin-bottom: var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
 }
 
 .rs-chip {
@@ -245,11 +245,6 @@ onMounted(load)
 .rs-chip.is-accent .rs-chip__value { color: var(--rs-accent); }
 .rs-chip.is-success .rs-chip__value { color: var(--rs-success); }
 
-.rs-colpick {
-  display: flex;
-  flex-direction: column;
-  gap: var(--rs-space-4);
-}
 
 /* 行级严重度色条 */
 :deep(.el-table__row.rs-row--critical > td.el-table__cell:first-child) {

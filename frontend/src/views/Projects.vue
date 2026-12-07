@@ -135,7 +135,7 @@
       :total="filtered.length"
       @current-change="currentPage = $event"
       layout="prev, pager, next, total"
-      class="rs-mt-12 pager-end"
+      class="rs-mt-16 pager-end"
     />
 
     <el-dialog v-model="showCreate" :title="editingId ? '编辑项目' : '新建项目'" width="560px" class="rs-dialog--md">
@@ -508,7 +508,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: var(--rs-space-12);
-  margin-bottom: var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
   flex-wrap: wrap;
 }
 

@@ -38,6 +38,20 @@
         <el-option value="fixed" label="已修复" />
       </el-select>
       <span class="rs-toolbar__spacer" />
+      <!-- 列显隐：这张表在 1280 下要横向滚，得让人自己取舍 -->
+      <el-popover placement="bottom-end" :width="200" trigger="click">
+        <template #reference>
+          <el-button size="small">列显示</el-button>
+        </template>
+        <div class="rs-colpick">
+          <el-checkbox
+            v-for="c in optionalColumns"
+            :key="c.key"
+            :model-value="!hidden[c.key]"
+            @change="toggleColumn(c.key)"
+          >{{ c.label }}</el-checkbox>
+        </div>
+      </el-popover>
       <span class="rs-toolbar__hint">共 {{ totalFindings }} 条</span>
     </div>
 
@@ -66,8 +80,8 @@
       <el-table-column prop="severity" label="等级" width="90">
         <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
       </el-table-column>
-      <el-table-column prop="vuln_type" label="类型" width="120" />
-      <el-table-column prop="confidence" label="置信度" width="90">
+      <el-table-column v-if="!hidden.type" prop="vuln_type" label="类型" width="120" />
+      <el-table-column v-if="!hidden.confidence" prop="confidence" label="置信度" width="90">
         <template #default="{ row }">
           <el-tooltip v-if="row.confidence" :content="row.confidence_reason || '无判定依据'" placement="top">
             <el-tag :type="row.confidence === 'high' ? 'success' : row.confidence === 'medium' ? 'warning' : 'info'" size="small">
@@ -77,10 +91,10 @@
           <span v-else class="rs-cell-sub">—</span>
         </template>
       </el-table-column>
-      <el-table-column prop="cvss_score" label="CVSS" width="70">
+      <el-table-column v-if="!hidden.cvss" prop="cvss_score" label="CVSS" width="70">
         <template #default="{ row }">{{ row.cvss_score || '-' }}</template>
       </el-table-column>
-      <el-table-column prop="combined_risk_score" label="综合风险" width="90">
+      <el-table-column v-if="!hidden.risk" prop="combined_risk_score" label="综合风险" width="90">
         <template #default="{ row }">
           <span v-if="row.combined_risk_score" class="rs-num" :class="riskClass(row.combined_risk_score)">
             {{ row.combined_risk_score }}
@@ -88,7 +102,7 @@
           <span v-else class="rs-cell-sub">—</span>
         </template>
       </el-table-column>
-      <el-table-column prop="found_by" label="来源" width="100" />
+      <el-table-column v-if="!hidden.foundBy" prop="found_by" label="来源" width="100" />
       <el-table-column prop="fix_status" label="修复状态" width="100">
         <template #default="{ row }">
           <el-tag :type="row.fix_status === 'fixed' ? 'success' : row.fix_status === 'fixing' ? 'warning' : 'danger'" size="small">
@@ -96,7 +110,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="is_verified" label="已验证" width="90">
+      <el-table-column v-if="!hidden.verified" prop="is_verified" label="已验证" width="90">
         <template #default="{ row }">
           <span class="rs-status" :class="row.is_verified ? 'done' : 'pending'">
             {{ row.is_verified ? '已复测' : '未验证' }}
@@ -112,7 +126,7 @@
     </el-table>
 
     <!-- Finding Detail Drawer -->
-    <el-pagination v-if="totalFindings > pageSize" :current-page="currentPage" :page-size="pageSize" :total="totalFindings" @current-change="(p) => { currentPage = p; load() }" layout="prev, pager, next, total" class="rs-mt-12 fv-pager" />
+    <el-pagination v-if="totalFindings > pageSize" :current-page="currentPage" :page-size="pageSize" :total="totalFindings" @current-change="(p) => { currentPage = p; load() }" layout="prev, pager, next, total" class="rs-mt-16 fv-pager" />
 
     <el-drawer v-model="showDetail" :title="detailFinding?.title" size="600px">
       <div v-if="detailFinding">
@@ -348,6 +362,18 @@ const showDetail = ref(false)
 const detailFinding = ref(null)
 const selectedIds = ref([])
 const filterSev = ref('')
+
+// 列显隐：默认全显示，按需关掉
+const optionalColumns = [
+  { key: 'type', label: '类型' },
+  { key: 'confidence', label: '置信度' },
+  { key: 'cvss', label: 'CVSS' },
+  { key: 'risk', label: '综合风险' },
+  { key: 'foundBy', label: '来源' },
+  { key: 'verified', label: '已验证' },
+]
+const hidden = ref({})
+const toggleColumn = (key) => { hidden.value = { ...hidden.value, [key]: !hidden.value[key] } }
 // 统计条的选中项与筛选器双向绑定：点统计条等于改下拉，改下拉也会点亮统计条
 /** 综合风险分档：颜色只表达分档，数值本身仍然写出来 */
 const riskClass = (score) => (score >= 8 ? 'is-danger' : score >= 5 ? 'is-warning' : 'is-success')

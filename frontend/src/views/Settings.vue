@@ -10,7 +10,8 @@
       <el-tab-pane label="系统配置" name="system">
         <div v-if="!isAdmin" class="rs-center-note">仅管理员可查看系统配置</div>
         <div v-else>
-          <div class="card rs-mt-12">
+          <div class="settings-grid">
+          <div class="card">
             <h3 class="rs-h3 rs-mb-16">AI / LLM 配置</h3>
             <el-form :model="sysConfig" label-width="140px">
               <el-form-item label="API Key"><el-input v-model="sysConfig.llm_api_key" placeholder="sk-..." type="password" show-password /></el-form-item>
@@ -54,6 +55,7 @@
               <el-form-item label="环境"><el-tag>{{ sysConfig.environment }}</el-tag></el-form-item>
             </el-form>
             <div class="rs-note">安全类配置（SECRET_KEY、数据库密码、Redis密码）只能在 .env 文件中修改</div>
+          </div>
           </div>
 
           <div class="rs-mt-16">

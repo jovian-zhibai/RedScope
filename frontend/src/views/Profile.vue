@@ -5,7 +5,8 @@
         <h2 class="rs-page-head__title">个人设置</h2>
       </div>
     </div>
-    <div class="card rs-mb-16">
+    <div class="profile-grid">
+    <div class="card">
       <h3 class="rs-h3 rs-mb-16">基本信息</h3>
       <el-form :model="profile" label-width="80px">
         <el-form-item label="用户名"><el-input :model-value="profile.username" disabled /></el-form-item>
@@ -26,6 +27,7 @@
           <el-button type="warning" @click="changePassword" :loading="changingPwd">修改密码</el-button>
         </el-form-item>
       </el-form>
+    </div>
     </div>
   </div>
 </template>
@@ -65,3 +67,17 @@ const changePassword = async () => {
   finally { changingPwd.value = false }
 }
 </script>
+
+<style scoped>
+.profile-page { width: 100%; }
+
+/* 两块两列：宽屏下不要一块 1400px 宽、输入框拉成面条 */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: var(--rs-space-12);
+  align-items: start;
+}
+
+.profile-grid .card { margin-bottom: 0; }
+</style>

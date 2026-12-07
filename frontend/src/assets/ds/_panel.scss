@@ -28,7 +28,7 @@
 
 .card {
   padding: var(--rs-space-16);
-  margin-bottom: var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
   transition: border-color var(--rs-dur-fast) var(--rs-ease-in);
 }
 
@@ -319,7 +319,9 @@
   display: flex;
   align-items: center;
   gap: var(--rs-space-8);
-  margin-bottom: var(--rs-space-12);
+  /* 页面节奏只有两档：页头之后 20，内容块之间 16。
+     以前工具栏是 12、区段是 20，同一屏里三种间距，页面之间就「长短不一」。 */
+  margin-bottom: var(--rs-space-16);
   flex-wrap: wrap;
 }
 
@@ -592,7 +594,7 @@ $rs-widths: (96, 120, 130, 140, 160, 180, 200, 220, 240, 280, 300, 320);
   display: flex;
   flex-direction: column;
   min-width: 0;
-  margin-bottom: var(--rs-space-20);
+  margin-bottom: var(--rs-space-16);
 }
 
 .rs-center-note {
@@ -600,4 +602,23 @@ $rs-widths: (96, 120, 130, 140, 160, 180, 200, 220, 240, 280, 300, 320);
   text-align: center;
   font-size: var(--rs-fs-body);
   color: var(--rs-text-tertiary);
+}
+
+// ── 页面骨架：所有页面同一套宽度与节奏 ──
+// 之前每个页面自己定 max-width（960 / 1100 / 1200 / 900），宽的宽窄的窄，
+// 翻页时内容框会跳。现在统一 100%，要收窄靠页面内部的分栏，不靠压整页。
+.rs-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-16);
+  width: 100%;
+}
+
+.rs-page > .rs-page-head { margin-bottom: 0; }
+
+// 列显隐弹层：四个列表页共用一份，别再各写一遍
+.rs-colpick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-4);
 }

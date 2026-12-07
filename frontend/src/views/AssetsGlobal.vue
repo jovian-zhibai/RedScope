@@ -197,7 +197,7 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--rs-space-8);
-  margin-bottom: var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
 }
 
 .rs-chip {
@@ -234,7 +234,6 @@ onMounted(load)
 .rs-chip.is-danger .rs-chip__value { color: var(--rs-danger); }
 .rs-chip.is-warning .rs-chip__value { color: var(--rs-warning); }
 
-.rs-colpick { display: flex; flex-direction: column; gap: var(--rs-space-4); }
 
 @media (max-width: 1280px) {
   .rs-statbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -200,7 +200,7 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--rs-space-8);
-  margin-bottom: var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
 }
 
 .rs-chip {
@@ -241,7 +241,6 @@ onMounted(load)
 .rs-progress-cell { display: flex; flex-direction: column; gap: var(--rs-space-4); }
 .rs-progress-cell .rs-bar { height: 4px; }
 
-.rs-colpick { display: flex; flex-direction: column; gap: var(--rs-space-4); }
 
 @media (max-width: 1280px) {
   .rs-statbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -531,7 +531,7 @@
           <div class="rs-section">
             <div>
               <h3 class="rs-section__title">ATT&CK 覆盖热力图</h3>
-              <p class="rs-section__hint">把已发现的漏洞映射到战术，看攻击面覆盖是否成链。</p>
+              <p class="rs-section__hint">把作战记录里的动作映射到战术，看攻击面覆盖是否成链（数据来自「作战管理 → 攻击时间线」）。</p>
             </div>
             <div class="rs-btn-row">
               <el-button size="small" @click="loadHeatmap">刷新</el-button>
@@ -554,8 +554,8 @@
           <RsState
             v-else
             state="empty"
-            title="还没有加载热力图"
-            description="热力图会把本项目的漏洞按 ATT&CK 战术归类。先点「刷新」，缺映射的可以用「自动补全」。"
+            title="还没有可统计的动作"
+            description="热力图统计的是作战时间线里的动作，不是漏洞。先在「作战管理」里记下动作，或点「自动补全」按动作名匹配战术。"
             action-text="加载热力图"
             inline
             @action="loadHeatmap"

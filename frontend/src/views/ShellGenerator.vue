@@ -13,7 +13,7 @@
       show-icon
       title="仅限已获书面授权的测试环境"
       description="在未授权的系统上使用反弹 Shell 可能构成犯罪。生成前请确认你手上的授权范围。"
-      class="rs-mb-20"
+      class="rs-mb-16"
     />
 
     <div class="card form-card">
@@ -71,7 +71,7 @@
       </div>
     </div>
 
-    <div class="card form-card rs-mt-16">
+    <div class="card form-card">
       <div class="result-head rs-mb-12">
         <span>监听命令（在你自己的机器上跑）</span>
         <el-select v-model="listenerKind" size="small" class="rs-w-220">
@@ -172,7 +172,10 @@ onMounted(() => { loadOptions(); loadListener() })
 </script>
 
 <style scoped>
-.shell-gen { max-width: 960px; }
+/* el-alert 的 .el-alert.is-light 比单个工具类更具体，margin 会被它吃掉 */
+.shell-gen :deep(.el-alert) { margin-bottom: var(--rs-space-16); }
+
+.shell-gen { width: 100%; }
 .page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .page-head .hint { color: var(--rs-text-secondary); font-size: 13px; }
 .form-card { padding: 20px; }

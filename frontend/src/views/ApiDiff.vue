@@ -226,7 +226,7 @@ function showBody(row) {
 .ad-url { flex: 1; min-width: 220px; }
 .ad-flex { flex: 1; }
 
-.api-diff { max-width: 1100px; }
+.api-diff { width: 100%; }
 .page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }
 .id-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }

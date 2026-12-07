@@ -133,7 +133,7 @@
       :total="totalAssets"
       @current-change="(p) => { currentPage = p; load() }"
       layout="prev, pager, next, total"
-      class="rs-mt-12 pager-end"
+      class="rs-mt-16 pager-end"
     />
 
     <el-drawer v-model="showDetail" :title="detailAsset?.host || '资产详情'" size="500px">
