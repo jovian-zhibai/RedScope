@@ -1,5 +1,5 @@
 <template>
-  <div style="max-width: 900px;">
+  <div class="settings-page">
     <div class="rs-page-head">
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">系统管理</h2>
@@ -8,10 +8,10 @@
     <el-tabs v-model="activeTab">
       <!-- 系统配置 (admin only) -->
       <el-tab-pane label="系统配置" name="system">
-        <div v-if="!isAdmin" style="padding: 40px; text-align: center; color: var(--rs-text-secondary);">仅管理员可查看系统配置</div>
+        <div v-if="!isAdmin" class="rs-center-note">仅管理员可查看系统配置</div>
         <div v-else>
-          <div class="card" style="margin-top: 12px;">
-            <h3 style="margin-bottom: 16px;">AI / LLM 配置</h3>
+          <div class="card rs-mt-12">
+            <h3 class="rs-h3 rs-mb-16">AI / LLM 配置</h3>
             <el-form :model="sysConfig" label-width="140px">
               <el-form-item label="API Key"><el-input v-model="sysConfig.llm_api_key" placeholder="sk-..." type="password" show-password /></el-form-item>
               <el-form-item label="API 地址"><el-input v-model="sysConfig.llm_base_url" placeholder="https://api.deepseek.com" /></el-form-item>
@@ -19,7 +19,7 @@
               <el-form-item label="NVD API Key"><el-input v-model="sysConfig.nvd_api_key" placeholder="NVD 漏洞情报抓取用" type="password" show-password /></el-form-item>
               <el-form-item>
                 <el-button @click="testLLM" :loading="testingLLM">测试连通性</el-button>
-                <el-tag v-if="llmTestResult" :type="llmTestResult.status === 'ok' ? 'success' : 'danger'" style="margin-left: 12px;">
+                <el-tag v-if="llmTestResult" :type="llmTestResult.status === 'ok' ? 'success' : 'danger'" class="rs-ml-8">
                   {{ llmTestResult.status === 'ok' ? '连接成功' : '失败: ' + llmTestResult.error }}
                 </el-tag>
               </el-form-item>
@@ -27,11 +27,11 @@
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 16px;">通知配置</h3>
+            <h3 class="rs-h3 rs-mb-16">通知配置</h3>
             <el-form :model="sysConfig" label-width="140px">
               <el-form-item label="Webhook URL"><el-input v-model="sysConfig.notify_webhook_url" /></el-form-item>
               <el-form-item label="通知渠道">
-                <el-select v-model="sysConfig.notify_channel" style="width: 100%;">
+                <el-select v-model="sysConfig.notify_channel" class="rs-w-full">
                   <el-option value="wecom" label="企业微信" /><el-option value="dingtalk" label="钉钉" />
                   <el-option value="feishu" label="飞书" /><el-option value="slack" label="Slack" />
                   <el-option value="telegram" label="Telegram" />
@@ -41,7 +41,7 @@
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 16px;">扫描配置</h3>
+            <h3 class="rs-h3 rs-mb-16">扫描配置</h3>
             <el-form :model="sysConfig" label-width="140px">
               <el-form-item label="最大并发扫描"><el-input-number v-model="sysConfig.max_concurrent_scans" :min="1" :max="50" /></el-form-item>
               <el-form-item label="单次最大目标数"><el-input-number v-model="sysConfig.max_targets_per_scan" :min="1" :max="10000" /></el-form-item>
@@ -49,14 +49,14 @@
           </div>
 
           <div class="card">
-            <h3 style="margin-bottom: 16px;">运行环境</h3>
+            <h3 class="rs-h3 rs-mb-16">运行环境</h3>
             <el-form label-width="140px">
               <el-form-item label="环境"><el-tag>{{ sysConfig.environment }}</el-tag></el-form-item>
             </el-form>
-            <div style="font-size: 12px; color: var(--rs-text-secondary);">安全类配置（SECRET_KEY、数据库密码、Redis密码）只能在 .env 文件中修改</div>
+            <div class="rs-note">安全类配置（SECRET_KEY、数据库密码、Redis密码）只能在 .env 文件中修改</div>
           </div>
 
-          <div style="margin-top: 16px;">
+          <div class="rs-mt-16">
             <el-button type="primary" size="large" @click="saveSystemConfig" :loading="savingSys">保存所有配置</el-button>
           </div>
         </div>
@@ -64,11 +64,11 @@
 
       <!-- 用户管理 -->
       <el-tab-pane label="用户管理" name="users" v-if="isAdmin">
-        <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+        <div class="rs-row rs-row--end rs-mb-12">
           <el-button type="primary" size="small" @click="showCreateUser = true">创建用户</el-button>
         </div>
         <div>
-          <el-table :data="users" style="width: 100%;">
+          <el-table :data="users" class="rs-w-full">
             <el-table-column prop="username" label="用户名" width="120" />
             <el-table-column prop="display_name" label="显示名" width="150" />
             <el-table-column prop="role" label="角色" width="120">
@@ -119,11 +119,11 @@
 
       <!-- 系统日志 -->
       <el-tab-pane label="审计日志" name="logs" v-if="isAdmin">
-        <div style="margin-top: 12px;">
-          <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+        <div class="rs-mt-12">
+          <div class="rs-row rs-row--end rs-mb-12">
             <el-button size="small" @click="loadLogs">刷新</el-button>
           </div>
-          <el-table :data="auditLogs" style="width: 100%;" size="small">
+          <el-table :data="auditLogs" class="rs-w-full" size="small">
             <el-table-column prop="action" label="操作" min-width="200" />
             <el-table-column prop="severity" label="级别" width="80">
               <template #default="{ row }">
@@ -133,13 +133,13 @@
             <el-table-column prop="user_id" label="用户ID" width="80" />
             <el-table-column prop="ip_address" label="IP" width="130" />
             <el-table-column prop="detail" label="详情" min-width="150">
-              <template #default="{ row }"><span style="font-size: 12px;">{{ row.detail }}</span></template>
+              <template #default="{ row }"><span class="rs-note">{{ row.detail }}</span></template>
             </el-table-column>
             <el-table-column prop="created_at" label="时间" width="160">
               <template #default="{ row }">{{ row.created_at?.replace('T', ' ').slice(0, 19) }}</template>
             </el-table-column>
             <template #empty>
-              <div style="padding:24px 0;color:var(--el-text-color-secondary,var(--rs-text-tertiary));font-size:13px">暂无日志</div>
+              <div class="rs-center-note">暂无日志</div>
             </template>
           </el-table>
         </div>
@@ -147,8 +147,8 @@
 
       <!-- 通知设置 -->
       <el-tab-pane label="通知测试" name="notifications">
-        <div class="card" style="margin-top: 12px;">
-          <h3 style="margin-bottom: 16px;">Webhook 通知测试</h3>
+        <div class="card rs-mt-12">
+          <h3 class="rs-h3 rs-mb-16">Webhook 通知测试</h3>
           <el-form :model="webhookForm" label-width="100px">
             <el-form-item label="通知渠道">
               <el-select v-model="webhookForm.channel">
@@ -161,7 +161,7 @@
             <el-form-item label="测试消息"><el-input v-model="webhookForm.message" /></el-form-item>
             <el-form-item>
               <el-button type="primary" @click="testWebhook" :loading="testing">发送测试</el-button>
-              <el-tag v-if="testResult" :type="testResult.status === 'sent' ? 'success' : 'danger'" style="margin-left: 12px;">
+              <el-tag v-if="testResult" :type="testResult.status === 'sent' ? 'success' : 'danger'" class="rs-ml-8">
                 {{ testResult.status === 'sent' ? '发送成功' : '发送失败' }}
               </el-tag>
             </el-form-item>

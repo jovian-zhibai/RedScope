@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="rs-page-head" style="align-items: flex-start;">
+    <div class="rs-page-head">
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">漏洞情报库</h2>
       </div>
@@ -10,16 +10,16 @@
         <el-button size="small" @click="fetchCNVD" :loading="fetchingCNVD">抓取 CNVD</el-button>
       </div>
     </div>
-    <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-      <el-input v-model="keyword" placeholder="搜索漏洞..." style="width: 300px;" @keyup.enter="search" />
+    <div class="rs-row rs-mb-16">
+      <el-input v-model="keyword" placeholder="搜索漏洞..." class="rs-w-320" @keyup.enter="search" />
       <el-select v-model="severity" placeholder="等级" clearable style="width: 120px;" @change="search">
         <el-option value="critical" label="严重" /><el-option value="high" label="高危" /><el-option value="medium" label="中危" />
       </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
     </div>
-    <el-table v-loading="loading" :data="pagedItems" style="width: 100%;">
+    <el-table v-loading="loading" :data="pagedItems" class="rs-w-full">
       <template #empty>
-        <div v-if="loading" style="height:160px" />
+        <div v-if="loading" class="h-160" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"
@@ -54,7 +54,7 @@
         </template>
       </el-table-column>
     </el-table>
-    <el-pagination v-if="items.length > pageSize" :current-page="currentPage" :page-size="pageSize" :total="items.length" @current-change="currentPage = $event" layout="prev, pager, next, total" style="margin-top: 12px; justify-content: flex-end;" />
+    <el-pagination v-if="items.length > pageSize" :current-page="currentPage" :page-size="pageSize" :total="items.length" @current-change="currentPage = $event" layout="prev, pager, next, total" class="rs-mt-12 pager-end" />
 
     <!-- Add Vuln Dialog -->
     <el-dialog v-model="showAdd" title="手动添加漏洞情报" width="560px">
@@ -99,13 +99,13 @@
           <span class="rs-mono kd__cve">{{ detailItem.cve_id || '无 CVE' }}</span>
           <span v-if="detailItem.cnvd_id" class="rs-mono kd__cve">{{ detailItem.cnvd_id }}</span>
         </div>
-        <div class="rs-fact-grid" style="margin: 12px 0;">
+        <div class="rs-fact-grid rs-mt-12 rs-mb-12">
           <div class="rs-fact"><span class="rs-fact__label">影响厂商</span><span class="rs-fact__value">{{ detailItem.affected_vendor || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">影响软件</span><span class="rs-fact__value">{{ detailItem.affected_software || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">影响版本</span><span class="rs-fact__value">{{ detailItem.affected_versions || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">漏洞类型</span><span class="rs-fact__value">{{ detailItem.vuln_type || '—' }}</span></div>
         </div>
-        <h3 class="rs-section__title" style="margin-bottom: 8px;">描述</h3>
+        <h3 class="rs-section__title rs-mb-8">描述</h3>
         <pre class="rs-code">{{ detailItem.description || '暂无描述' }}</pre>
       </div>
     </el-drawer>

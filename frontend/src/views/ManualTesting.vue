@@ -8,19 +8,19 @@
     <el-tabs v-model="activeTab">
       <!-- Checklists -->
       <el-tab-pane label="测试清单" name="checklists">
-        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+        <div class="rs-row rs-mb-16">
           <el-button type="primary" size="small" @click="initBuiltin" :loading="initing">初始化内置清单</el-button>
-          <el-select v-model="selectedChecklist" placeholder="选择清单" size="small" style="width: 220px;" @change="loadChecklistDetail">
+          <el-select v-model="selectedChecklist" placeholder="选择清单" size="small" class="rs-w-240" @change="loadChecklistDetail">
             <el-option v-for="c in checklists" :key="c.id" :value="c.id" :label="`${c.name} (${c.item_count}项)`" />
           </el-select>
         </div>
 
         <div v-if="checklistItems.length">
-          <div style="margin-bottom: 12px; color: var(--rs-text-secondary); font-size: 13px;">
+          <div class="rs-note rs-mb-12">
             已完成 {{ checkedCount }} / {{ checklistItems.length }} 项
-            <el-progress :percentage="Math.round(checkedCount / checklistItems.length * 100)" :stroke-width="6" style="margin-top: 4px;" />
+            <el-progress :percentage="Math.round(checkedCount / checklistItems.length * 100)" :stroke-width="6" class="rs-mt-4" />
           </div>
-          <el-table :data="checklistItems" style="width: 100%;" row-key="index">
+          <el-table :data="checklistItems" class="rs-w-full" row-key="index">
             <el-table-column label="状态" width="80">
               <template #default="{ row }">
                 <el-tag v-if="row.result === 'vuln'" type="danger" size="small">有漏洞</el-tag>
@@ -33,7 +33,7 @@
             <el-table-column prop="category" label="分类" width="100" />
             <el-table-column prop="method" label="测试方法" min-width="300">
               <template #default="{ row }">
-                <span style="font-size: 12px; color: var(--rs-text-secondary);">{{ row.method }}</span>
+                <span class="rs-note">{{ row.method }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="severity" label="等级" width="80">
@@ -56,13 +56,13 @@
 
       <!-- Payloads -->
       <el-tab-pane label="Payload 武器库" name="payloads">
-        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-          <el-select v-model="payloadCategory" placeholder="按分类筛选" size="small" clearable style="width: 160px;" @change="loadPayloads">
+        <div class="rs-row rs-mb-16">
+          <el-select v-model="payloadCategory" placeholder="按分类筛选" size="small" clearable class="rs-w-160" @change="loadPayloads">
             <el-option v-for="c in ['sqli','xss','rce','lfi','ssrf','xxe','auth','file_upload']" :key="c" :value="c" :label="c.toUpperCase()" />
           </el-select>
           <el-button type="primary" size="small" @click="showPayloadForm = true"><el-icon><Plus /></el-icon> 添加 Payload</el-button>
         </div>
-        <el-table :data="payloads" style="width: 100%;">
+        <el-table :data="payloads" class="rs-w-full">
           <el-table-column prop="name" label="名称" min-width="180" />
           <el-table-column prop="category" label="分类" width="100">
             <template #default="{ row }"><el-tag size="small">{{ row.category }}</el-tag></template>
@@ -102,23 +102,23 @@
 
       <!-- Notes -->
       <el-tab-pane label="测试笔记" name="notes">
-        <div style="margin-bottom: 16px;">
+        <div class="rs-mb-16">
           <el-input v-model="newNote" type="textarea" :rows="3" placeholder="记录测试过程、发现、思路..." />
-          <el-button type="primary" size="small" style="margin-top: 8px;" @click="createNote" :disabled="!newNote.trim()">添加笔记</el-button>
+          <el-button type="primary" size="small" class="rs-mt-8" @click="createNote" :disabled="!newNote.trim()">添加笔记</el-button>
         </div>
-        <div v-for="n in notes" :key="n.id" class="card" style="padding: 12px; margin-bottom: 8px;">
-          <div style="white-space: pre-wrap; font-size: 13px;">{{ n.content }}</div>
-          <div style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 8px;">{{ n.created_at }}</div>
+        <div v-for="n in notes" :key="n.id" class="card rs-mb-8">
+          <div class="rs-pre-wrap">{{ n.content }}</div>
+          <div class="rs-note rs-note--sm rs-mt-8">{{ n.created_at }}</div>
         </div>
         <RsState v-if="!notes.length" state="empty" title="还没有测试笔记" description="记下测试过程中的观察和判断，报告里的复现步骤可以直接从这里取。" inline />
       </el-tab-pane>
 
       <!-- Task Assignments -->
       <el-tab-pane label="任务分工" name="assignments">
-        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+        <div class="rs-row rs-mb-16">
           <el-button type="primary" size="small" @click="showAssignForm = true"><el-icon><Plus /></el-icon> 分配任务</el-button>
         </div>
-        <el-table :data="assignments" style="width: 100%;">
+        <el-table :data="assignments" class="rs-w-full">
           <el-table-column prop="module_name" label="测试模块" min-width="180" />
           <el-table-column prop="assigned_to" label="负责人" width="120" />
           <el-table-column prop="status" label="状态" width="100">

@@ -77,7 +77,7 @@
           :eta-seconds="240"
           :started-at="verifyStart[lab.name]"
           note="会真的跑一轮扫描，结束后自动清理容器。"
-          style="margin-top: 12px;"
+          class="rs-mt-12"
         />
 
         <div v-if="results[lab.name]" class="lab-result">

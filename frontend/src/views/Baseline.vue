@@ -53,7 +53,7 @@
           </div>
           <span class="rs-status pending">手动模式</span>
         </div>
-        <el-table :data="manualChecks" style="width: 100%;">
+        <el-table :data="manualChecks" class="rs-w-full">
           <el-table-column prop="title" label="检查项" width="200" />
           <el-table-column label="执行命令" min-width="280">
             <template #default="{ row }"><code class="rs-inline-code">{{ row.command }}</code></template>
@@ -63,7 +63,7 @@
             <template #default="{ row }"><el-input v-model="row.actual_output" size="small" placeholder="粘贴命令输出" /></template>
           </el-table-column>
         </el-table>
-        <div class="rs-btn-row" style="margin-top: 12px;">
+        <div class="rs-btn-row rs-mt-12">
           <el-button type="primary" @click="submitEvaluation" :loading="evaluating">
             {{ evaluating ? '评估中…' : '提交评估' }}
           </el-button>
@@ -75,25 +75,13 @@
         <div class="rs-section">
           <h3 class="rs-section__title">检查结果 — {{ lastRunName }}</h3>
         </div>
-        <div class="rs-mini-strip">
-          <div class="rs-mini">
-            <span class="rs-mini__label">通过</span>
-            <span class="rs-mini__value rs-mini__value--success">{{ countStatus('pass') }}</span>
-          </div>
-          <div class="rs-mini">
-            <span class="rs-mini__label">不合规</span>
-            <span class="rs-mini__value rs-mini__value--danger">{{ countStatus('fail') }}</span>
-          </div>
-          <div class="rs-mini">
-            <span class="rs-mini__label">警告</span>
-            <span class="rs-mini__value rs-mini__value--warning">{{ countStatus('warn') }}</span>
-          </div>
-          <div class="rs-mini">
-            <span class="rs-mini__label">跳过</span>
-            <span class="rs-mini__value">{{ countStatus('skip') }}</span>
-          </div>
-        </div>
-        <el-table :data="scanResults" style="width: 100%;">
+        <RsFacets :items="[
+          { label: '通过', value: countStatus('pass'), tone: 'success' },
+          { label: '不合规', value: countStatus('fail'), tone: 'danger' },
+          { label: '警告', value: countStatus('warn'), tone: 'warning' },
+          { label: '跳过', value: countStatus('skip') },
+        ]" label="检查结果统计" />
+        <el-table :data="scanResults" class="rs-w-full">
           <el-table-column prop="title" label="检查项" min-width="240" />
           <el-table-column prop="category" label="分类" width="110" />
           <el-table-column label="结果" width="100">
@@ -124,8 +112,8 @@
           <el-button size="small" @click="loadOids">内置国密 OID 对照表</el-button>
         </div>
         <div class="rs-toolbar">
-          <el-input v-model="tlsTarget" placeholder="example.com 或 10.0.0.1" style="width: 280px;" @keyup.enter="runTlsProbe" />
-          <el-input-number v-model="tlsPort" :min="1" :max="65535" controls-position="right" style="width: 130px;" />
+          <el-input v-model="tlsTarget" placeholder="example.com 或 10.0.0.1" class="rs-w-280" @keyup.enter="runTlsProbe" />
+          <el-input-number v-model="tlsPort" :min="1" :max="65535" controls-position="right" class="rs-w-130" />
           <el-button type="primary" @click="runTlsProbe" :loading="tlsProbing">
             {{ tlsProbing ? '探测中…' : '开始探测' }}
           </el-button>
@@ -135,7 +123,7 @@
           v-if="tlsError"
           state="error"
           :error="tlsError"
-          title="探测失败"
+          error-title="探测失败"
           inline
           @retry="runTlsProbe"
         />
@@ -149,31 +137,30 @@
         />
 
         <template v-else>
-          <div class="rs-mini-strip" style="margin-top: 12px;">
-            <div class="rs-mini">
-              <span class="rs-mini__label">是否国密</span>
-              <span
-                class="rs-mini__value"
-                :class="isGuomi ? 'rs-mini__value--success' : 'rs-mini__value--warning'"
-                style="font-size: var(--rs-fs-h3)"
-              >{{ isGuomi ? '是' : '否' }}</span>
+          <!-- 证书信息是「标签 + 值」，不是计数，所以用事实网格而不是统计条 -->
+          <div class="rs-fact-grid rs-mt-12">
+            <div class="rs-fact">
+              <span class="rs-fact__label">是否国密</span>
+              <span class="rs-fact__value">
+                <span class="rs-status" :class="isGuomi ? 'done' : 'pending'">{{ isGuomi ? '是 · 国密通道' : '否 · 标准 TLS' }}</span>
+              </span>
             </div>
-            <div class="rs-mini">
-              <span class="rs-mini__label">证书主体</span>
-              <span class="rs-fact__value rs-mono" style="font-size: var(--rs-fs-meta)">{{ certField('subject') || '—' }}</span>
+            <div class="rs-fact">
+              <span class="rs-fact__label">证书主体</span>
+              <span class="rs-fact__value rs-mono">{{ certField('subject') || '—' }}</span>
             </div>
-            <div class="rs-mini">
-              <span class="rs-mini__label">到期时间</span>
-              <span class="rs-fact__value rs-mono" style="font-size: var(--rs-fs-meta)">{{ certField('not_after') || certField('expires') || '—' }}</span>
+            <div class="rs-fact">
+              <span class="rs-fact__label">到期时间</span>
+              <span class="rs-fact__value rs-mono">{{ certField('not_after') || certField('expires') || '—' }}</span>
             </div>
-            <div class="rs-mini">
-              <span class="rs-mini__label">签名算法</span>
-              <span class="rs-fact__value rs-mono" style="font-size: var(--rs-fs-meta)">{{ certField('signature_algorithm') || certField('sig_alg') || '—' }}</span>
+            <div class="rs-fact">
+              <span class="rs-fact__label">签名算法</span>
+              <span class="rs-fact__value rs-mono">{{ certField('signature_algorithm') || certField('sig_alg') || '—' }}</span>
             </div>
           </div>
 
           <!-- 后端返回结构可能随版本变化：认识的字段做摘要，剩下的一律列出来，不漏信息 -->
-          <div class="rs-section" style="margin-top: 8px;">
+          <div class="rs-section rs-mt-8">
             <h3 class="rs-section__title">完整返回</h3>
             <span class="rs-section__hint">原样展示探测结果，便于截图留证</span>
           </div>
@@ -187,7 +174,7 @@
           <h3 class="rs-section__title">国密算法 OID 对照表</h3>
           <span class="rs-section__hint">{{ oids.length }} 条</span>
         </div>
-        <el-table :data="oids" size="small" style="width: 100%;" max-height="320">
+        <el-table :data="oids" size="small" class="rs-w-full" max-height="320">
           <el-table-column label="OID" min-width="220">
             <template #default="{ row }"><span class="rs-mono">{{ row.oid || row.id || row.value }}</span></template>
           </el-table-column>
@@ -231,7 +218,7 @@
 
     <!-- 检查项详情 -->
     <el-dialog v-model="showDetail" :title="detailName" width="800px" class="rs-dialog--lg">
-      <el-table :data="detailItems" style="width: 100%;" max-height="60vh">
+      <el-table :data="detailItems" class="rs-w-full" max-height="60vh">
         <el-table-column prop="id" label="编号" width="110"><template #default="{ row }"><span class="rs-mono">{{ row.id }}</span></template></el-table-column>
         <el-table-column prop="category" label="分类" width="110" />
         <el-table-column prop="title" label="检查项" min-width="200" />
@@ -250,7 +237,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
-import { RsState } from '../components/ui'
+import { RsState, RsFacets } from '../components/ui'
 
 const baselines = ref([]); const showDetail = ref(false); const detailName = ref(''); const detailItems = ref([])
 const scanResults = ref([]); const lastRunName = ref('')

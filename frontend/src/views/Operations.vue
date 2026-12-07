@@ -11,7 +11,7 @@
 
     <el-tabs v-model="activeTab">
       <el-tab-pane label="代理隧道" name="proxy">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+        <div class="rs-flex-between rs-mb-12">
           <h3>代理节点</h3>
           <el-button size="small" type="primary" @click="showAddProxy = true"><el-icon><Plus /></el-icon> 添加节点</el-button>
         </div>
@@ -35,25 +35,25 @@
         </el-table>
 
         <!-- Tunnel Helper -->
-        <div style="margin-top: 16px;">
-          <h4 style="margin-bottom: 8px;">隧道搭建命令生成</h4>
-          <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-            <el-select v-model="tunnelTool" size="small" style="width: 120px;">
+        <div class="rs-mt-16">
+          <h4 class="ops-h4 rs-mb-8">隧道搭建命令生成</h4>
+          <div class="ops-row rs-mb-8">
+            <el-select v-model="tunnelTool" size="small" class="rs-w-120">
               <el-option value="frp" /><el-option value="chisel" /><el-option value="ssh" /><el-option value="suo5" />
             </el-select>
-            <el-input v-model="tunnelVps" size="small" placeholder="VPS IP" style="width: 140px;" />
-            <el-input-number v-model="tunnelVpsPort" size="small" :min="1" :max="65535" style="width: 120px;" />
+            <el-input v-model="tunnelVps" size="small" placeholder="VPS IP" class="rs-w-140" />
+            <el-input-number v-model="tunnelVpsPort" size="small" :min="1" :max="65535" class="rs-w-120" />
             <el-button size="small" type="primary" @click="getTunnelHelper">生成命令</el-button>
           </div>
-          <div v-if="tunnelCommands" style="background: var(--rs-bg-secondary); padding: 12px; border-radius: 6px;">
-            <div v-if="tunnelCommands.server"><strong style="font-size: 12px;">服务端:</strong><pre style="font-size: 12px; margin: 4px 0 8px; white-space: pre-wrap;">{{ tunnelCommands.server }}</pre></div>
-            <div v-if="tunnelCommands.client"><strong style="font-size: 12px;">客户端:</strong><pre style="font-size: 12px; margin: 4px 0; white-space: pre-wrap;">{{ tunnelCommands.client }}</pre></div>
+          <div v-if="tunnelCommands" class="ops-box">
+            <div v-if="tunnelCommands.server"><strong class="ops-label">服务端</strong><pre class="ops-pre">{{ tunnelCommands.server }}</pre></div>
+            <div v-if="tunnelCommands.client"><strong class="ops-label">客户端</strong><pre class="ops-pre ops-pre--tight">{{ tunnelCommands.client }}</pre></div>
           </div>
         </div>
       </el-tab-pane>
 
       <el-tab-pane label="凭据管理" name="credentials">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+        <div class="rs-flex-between rs-mb-12">
           <h3>凭据列表</h3>
           <el-button size="small" type="primary" @click="showAddCred = true"><el-icon><Plus /></el-icon> 添加凭据</el-button>
         </div>
@@ -80,7 +80,7 @@
       </el-tab-pane>
 
       <el-tab-pane label="已控主机" name="hosts">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+        <div class="rs-flex-between rs-mb-12">
           <h3>已控主机</h3>
           <el-button size="small" type="primary" @click="showAddHost = true"><el-icon><Plus /></el-icon> 添加主机</el-button>
         </div>
@@ -131,12 +131,12 @@
         <el-timeline>
           <el-timeline-item v-for="t in timeline" :key="t.id" :timestamp="t.timestamp" placement="top"
             :type="t.result === 'success' ? 'success' : 'danger'">
-            <div class="card" style="padding: 12px;">
-              <div style="display: flex; justify-content: space-between;">
+            <div class="card">
+              <div class="rs-flex-between">
                 <div><strong>{{ t.action }}</strong></div>
                 <el-tag size="small" v-if="t.attck_id">{{ t.attck_id }}</el-tag>
               </div>
-              <div style="font-size: 12px; color: var(--rs-text-secondary); margin-top: 4px;">
+              <div class="rs-note rs-mt-4">
                 {{ t.phase }} · {{ t.target_host || '' }} · {{ t.auto_generated ? '自动记录' : '手动记录' }}
               </div>
             </div>
@@ -158,7 +158,7 @@
               <el-input v-model="timelineForm.action" placeholder="如：利用 CVE-xxx 拿下 Web 服务器 shell" />
             </el-form-item>
             <el-form-item label="阶段">
-              <el-select v-model="timelineForm.phase" style="width: 100%">
+              <el-select v-model="timelineForm.phase" class="rs-w-full">
                 <el-option value="reconnaissance" label="侦察" />
                 <el-option value="initial_access" label="初始访问" />
                 <el-option value="privilege_escalation" label="提权" />
@@ -181,20 +181,20 @@
       </el-tab-pane>
 
       <el-tab-pane label="战后清理" name="cleanup">
-        <h3 style="margin-bottom: 12px;">清理检查清单 ({{ cleanupStats.cleaned }}/{{ cleanupStats.total }})</h3>
-        <el-progress :percentage="cleanupStats.progress" :stroke-width="8" style="margin-bottom: 16px;" />
-        <div v-for="item in cleanupItems" :key="item.id" style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rs-border);">
+        <h3 class="ops-h3 rs-mb-12">清理检查清单 ({{ cleanupStats.cleaned }}/{{ cleanupStats.total }})</h3>
+        <el-progress :percentage="cleanupStats.progress" :stroke-width="8" class="rs-mb-16" />
+        <div v-for="item in cleanupItems" :key="item.id" class="ops-cleanup">
           <el-checkbox :model-value="item.is_cleaned" @change="markCleaned(item.id)" />
-          <span :style="{ textDecoration: item.is_cleaned ? 'line-through' : 'none', color: item.is_cleaned ? 'var(--rs-text-secondary)' : 'var(--rs-text-primary)' }">
+          <span class="ops-cleanup__text" :class="{ 'is-done': item.is_cleaned }">
             {{ item.description }}
           </span>
           <el-tag size="small">{{ item.item_type }}</el-tag>
-          <span v-if="item.file_path" style="font-size: 12px; color: var(--rs-text-secondary);">{{ item.file_path }}</span>
+          <span v-if="item.file_path" class="rs-note">{{ item.file_path }}</span>
         </div>
       </el-tab-pane>
 
       <el-tab-pane label="战果" name="loots">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 12px;">
+        <div class="rs-flex-between rs-mb-12">
           <h3>战果记录</h3>
           <el-button size="small" type="primary" @click="showAddLoot = true"><el-icon><Plus /></el-icon> 记录战果</el-button>
         </div>
@@ -259,20 +259,20 @@
           :type="reuseResult.reuse_count > 0 ? 'warning' : 'success'"
           :closable="false"
           show-icon
-          style="margin-bottom: 14px">
+          class="rs-mb-12">
           <template #title>{{ reuseResult.advice }}</template>
         </el-alert>
         <div v-if="reuseResult.reuse_count > 0">
-          <div style="font-size: 13px; margin-bottom: 8px;">
+          <div class="ops-note rs-mb-8">
             同样用这个口令的还有 <strong>{{ reuseResult.reuse_count }}</strong> 台主机：
           </div>
-          <el-table :data="reuseResult.matches" size="small" style="width:100%">
+          <el-table :data="reuseResult.matches" size="small" class="rs-w-full">
             <el-table-column prop="username" label="用户名" width="140" />
             <el-table-column prop="host" label="主机" min-width="160" />
             <el-table-column prop="cred_type" label="类型" width="100" />
           </el-table>
         </div>
-        <div v-else style="font-size: 13px; color: var(--rs-text-secondary);">
+        <div v-else class="rs-note">
           这个口令只在这一处出现，没有横向复用的线索。
         </div>
       </div>

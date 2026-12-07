@@ -204,7 +204,7 @@
     <el-dialog v-model="showQuickScan" title="快速扫描" width="560px" class="rs-dialog--md">
       <el-form :model="scanForm" label-width="100px">
         <el-form-item label="选择项目" required>
-          <el-select v-model="scanForm.project_id" placeholder="选择项目" style="width: 100%;">
+          <el-select v-model="scanForm.project_id" placeholder="选择项目" class="rs-w-full">
             <el-option v-for="proj in recentProjects" :key="proj.id" :value="proj.id" :label="proj.name" />
           </el-select>
         </el-form-item>

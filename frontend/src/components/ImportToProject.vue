@@ -6,7 +6,7 @@
       <div v-if="!projects.length" class="sub" style="margin-bottom: 12px">
         还没有项目，先去「项目」页建一个。
       </div>
-      <el-select v-model="pid" placeholder="选择项目" style="width: 100%" @change="loadSources">
+      <el-select v-model="pid" placeholder="选择项目" class="rs-w-full" @change="loadSources">
         <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
       </el-select>
       <div class="sub" style="margin-top: 10px">

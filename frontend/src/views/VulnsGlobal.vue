@@ -53,12 +53,12 @@
     <el-table
       v-loading="loading"
       :data="findings"
-      style="width: 100%;"
+      class="rs-w-full"
       :row-class-name="rowClass"
       @row-click="goToFinding"
     >
       <template #empty>
-        <div v-if="loading" style="height: 160px" />
+        <div v-if="loading" class="h-160" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"

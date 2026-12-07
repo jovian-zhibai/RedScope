@@ -13,9 +13,9 @@
       </div>
     </div>
 
-    <el-alert v-if="error" type="error" :closable="false" :title="error" show-icon style="margin-bottom: 12px;" />
+    <el-alert v-if="error" type="error" :closable="false" :title="error" show-icon class="rs-mb-12" />
 
-    <el-table :data="templates" :key="tableKey" row-key="id" v-loading="loading" style="width: 100%;">
+    <el-table :data="templates" :key="tableKey" row-key="id" v-loading="loading" class="rs-w-full">
       <el-table-column prop="name" label="模板名称" min-width="200">
         <template #default="{ row }">
           {{ row.name }}
@@ -76,7 +76,7 @@
           <el-input v-model="form.cover_config.confidential_text" placeholder="机密文件 - 仅限授权人员查阅" />
         </el-form-item>
         <el-form-item label="主色调">
-          <el-input v-model="form.style_config.primary_color" placeholder="F85149" style="width: 160px;" />
+          <el-input v-model="form.style_config.primary_color" placeholder="F85149" class="rs-w-160" />
           <span class="rt-hint">六位十六进制，不用 #</span>
         </el-form-item>
 

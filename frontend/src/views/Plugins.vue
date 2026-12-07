@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div class="rs-page-head" style="align-items: flex-start;">
+    <div class="rs-page-head">
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">工具管理</h2>
       </div>
@@ -15,9 +15,9 @@
         <el-button type="primary" size="small" @click="reloadPlugins"><el-icon><Refresh /></el-icon> 重新加载</el-button>
       </div>
     </div>
-    <el-table v-loading="loading" :data="filteredPlugins" style="width: 100%;">
+    <el-table v-loading="loading" :data="filteredPlugins" class="rs-w-full">
       <template #empty>
-        <div v-if="loading" style="height:160px" />
+        <div v-if="loading" class="h-160" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"

@@ -3,135 +3,173 @@
     <div class="rs-page-head">
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">小程序 / APP 静态分析</h2>
-        <p class="rs-page-head__desc">上传 APK 或 wxapkg，提取 API 域名、硬编码密钥、权限与加固特征</p>
+        <p class="rs-page-head__desc">
+          上传 APK 或 wxapkg，提取 API 域名、硬编码密钥、权限与加固特征。
+          纯本地解析，不调用 jadx、不上传外网。
+        </p>
+      </div>
+      <div class="rs-page-head__actions">
+        <el-button @click="showRules = true">检测规则</el-button>
       </div>
     </div>
 
-    <el-alert type="info" :closable="false" show-icon
-      title="纯本地解析，不上传外网"
-      description="不调用 jadx：直接读 DEX/AXML 字符串池做特征匹配。能拿到域名、密钥、权限、SDK；拿不到方法体。抓包与动态验证需真机 + pinning 绕过。"
-      style="margin-bottom: 20px" />
-
-    <div class="card" style="padding: 20px">
-      <input type="file" accept=".apk,.wxapkg" ref="fileInput" style="display:none" @change="onFile" />
-      <div class="drop" @click="$refs.fileInput.click()" @dragover.prevent @drop.prevent="onDrop">
-        <div class="drop-main">{{ file ? file.name : '点击选择或拖入文件' }}</div>
-        <div class="drop-sub">
-          {{ file ? (file.size / 1024 / 1024).toFixed(2) + ' MB' : '支持 .apk / .wxapkg，最大 200MB' }}
+    <div class="rs-tool-grid">
+      <!-- 左侧：上传常驻 -->
+      <section class="rs-tool-pane">
+        <div class="rs-tool-pane__head">
+          <h3 class="rs-tool-pane__title">安装包</h3>
+          <p class="rs-tool-pane__hint">
+            支持 .apk / .wxapkg，最大 200MB。能拿到域名、密钥、权限、SDK；
+            拿不到方法体 —— 抓包与动态验证需要真机加 pinning 绕过。
+          </p>
         </div>
-      </div>
-      <div style="margin-top: 14px">
+
+        <input ref="fileInput" type="file" accept=".apk,.wxapkg" class="ms-file" @change="onFile" />
+        <button
+          type="button"
+          class="ms-drop"
+          @click="$refs.fileInput.click()"
+          @dragover.prevent
+          @drop.prevent="onDrop"
+        >
+          <span class="ms-drop__main">{{ file ? file.name : '点击选择或拖入文件' }}</span>
+          <span class="ms-drop__sub">
+            {{ file ? (file.size / 1024 / 1024).toFixed(2) + ' MB' : '支持 .apk / .wxapkg' }}
+          </span>
+        </button>
+
         <el-button type="primary" :loading="running" :disabled="!file" @click="scan">
           {{ running ? '分析中…' : '开始分析' }}
         </el-button>
-        <el-button @click="showRules = true">检测规则</el-button>
-      </div>
-      <!-- 静态分析最长要 120 秒：必须说清在做什么、大概还要多久 -->
-      <RsProgress
-        v-if="running"
-        phase="解包并静态分析"
-        :percent="null"
-        :eta-seconds="120"
-        :started-at="startedAt"
-        note="会解包、扫密钥与配置、比对检测规则。包越大越久，最长 120 秒。"
-        style="margin-top: 14px"
-      />
-    </div>
 
-    <div v-if="result" style="margin-top: 16px">
-      <div class="card verdict" style="padding: 18px 20px">
-        <div class="v-head">
-          <b>{{ result.headline }}</b>
-          <el-tag :type="result.risk_count ? 'danger' : 'success'" size="small">
-            {{ result.risk_count }} 项风险
-          </el-tag>
-          <el-tag size="small" effect="plain">{{ result.type === 'apk' ? 'APK' : '小程序包' }}</el-tag>
-          <ImportToProject source="mobile_scan" :payload="result" style="margin-left: auto" />
-        </div>
-        <ul class="v-list">
-          <li v-for="(r, i) in result.risks" :key="i">{{ r }}</li>
-        </ul>
-      </div>
+        <!-- 静态分析最长要 120 秒：必须说清在做什么、大概还要多久 -->
+        <RsProgress
+          v-if="running"
+          phase="解包并静态分析"
+          :percent="null"
+          :eta-seconds="120"
+          :started-at="startedAt"
+          note="会解包、扫密钥与配置、比对检测规则。包越大越久，最长 120 秒。"
+        />
 
-      <div class="card grid" style="padding: 16px 20px; margin-top: 12px">
-        <div class="kv"><span>文件</span><b>{{ result.filename }}</b></div>
-        <div class="kv"><span>大小</span><b>{{ (result.package_size / 1024).toFixed(0) }} KB</b></div>
-        <div v-if="result.type === 'apk'" class="kv"><span>DEX</span><b>{{ result.dex_count }} 个</b></div>
-        <div v-if="result.type === 'apk'" class="kv"><span>Native</span><b>{{ result.native_libs.length }} 个</b></div>
-        <div v-if="result.type === 'wxapkg'" class="kv"><span>包内文件</span><b>{{ result.file_count }} 个</b></div>
-        <div v-if="result.appids && result.appids.length" class="kv"><span>AppID</span><b>{{ result.appids.join(', ') }}</b></div>
-      </div>
+        <p v-if="scanError" class="rs-tool-pane__error" role="alert">{{ scanError }}</p>
+      </section>
 
-      <div v-if="result.secrets && result.secrets.length" class="card" style="padding: 16px 20px; margin-top: 12px">
-        <h4>硬编码密钥（{{ result.secrets.length }}）</h4>
-        <el-table :data="result.secrets" size="small" style="width: 100%">
-          <el-table-column label="级别" width="90">
-            <template #default="{ row }">
-              <el-tag :type="row.level === 'critical' ? 'danger' : 'warning'" size="small" effect="dark">{{ row.level }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="type" label="类型" width="160" />
-          <el-table-column label="命中内容">
-            <template #default="{ row }"><code class="mono">{{ row.match }}</code></template>
-          </el-table-column>
-        </el-table>
-      </div>
+      <!-- 右侧：结论 -->
+      <section class="rs-tool-pane rs-tool-pane--result">
+        <RsState
+          v-if="!result && !scanError"
+          state="empty"
+          title="还没有分析结果"
+          description="选一个安装包点「开始分析」。会给出风险摘要、硬编码密钥、业务域名、权限和加固特征 —— 这些都是写报告要用的取证材料。"
+          inline
+          bare
+        />
 
-      <div v-if="result.domains && result.domains.length" class="card" style="padding: 16px 20px; margin-top: 12px">
-        <h4>API / 业务域名（{{ result.domains.length }}）</h4>
-        <div class="chips">
-          <el-tag v-for="d in result.domains" :key="d.domain" size="small" style="margin: 3px 6px 3px 0">
-            {{ d.domain }}<span class="cnt"> ×{{ d.hits }}</span>
-          </el-tag>
-        </div>
-        <div v-if="result.ips && result.ips.length" style="margin-top: 10px">
-          <span class="sub">内置 IP：</span>
-          <code v-for="ip in result.ips" :key="ip" class="mono ip">{{ ip }}</code>
-        </div>
-        <div v-if="result.urls && result.urls.length" style="margin-top: 12px">
-          <h4 style="margin-bottom: 6px">完整 URL</h4>
-          <div v-for="u in result.urls" :key="u" class="url">{{ u }}</div>
-        </div>
-      </div>
+        <template v-else-if="result">
+          <div class="ms-verdict">
+            <div class="ms-verdict__head">
+              <strong>{{ result.headline }}</strong>
+              <span class="rs-status" :class="result.risk_count ? 'failed' : 'done'">{{ result.risk_count }} 项风险</span>
+              <span class="rs-cell-sub">{{ result.type === 'apk' ? 'APK' : '小程序包' }}</span>
+              <ImportToProject source="mobile_scan" :payload="result" class="ms-verdict__import" />
+            </div>
+            <ul class="ms-verdict__list">
+              <li v-for="(r, i) in result.risks" :key="i">{{ r }}</li>
+            </ul>
+          </div>
 
-      <div v-if="result.type === 'apk'" class="card" style="padding: 16px 20px; margin-top: 12px">
-        <h4>权限（{{ result.permissions.length }}，其中危险 {{ result.dangerous_permissions.length }}）</h4>
-        <div class="chips">
-          <el-tag v-for="p in result.permissions" :key="p" size="small"
-            :type="result.dangerous_permissions.includes(p) ? 'danger' : 'info'"
-            style="margin: 3px 6px 3px 0">{{ p.replace('android.permission.', '') }}</el-tag>
-        </div>
-      </div>
+          <div class="ms-grid">
+            <div class="ms-kv"><span>文件</span><b>{{ result.filename }}</b></div>
+            <div class="ms-kv"><span>大小</span><b>{{ (result.package_size / 1024).toFixed(0) }} KB</b></div>
+            <div v-if="result.type === 'apk'" class="ms-kv"><span>DEX</span><b>{{ result.dex_count }} 个</b></div>
+            <div v-if="result.type === 'apk'" class="ms-kv"><span>Native</span><b>{{ result.native_libs.length }} 个</b></div>
+            <div v-if="result.type === 'wxapkg'" class="ms-kv"><span>包内文件</span><b>{{ result.file_count }} 个</b></div>
+            <div v-if="result.appids && result.appids.length" class="ms-kv"><span>AppID</span><b>{{ result.appids.join(', ') }}</b></div>
+          </div>
 
-      <div class="card" style="padding: 16px 20px; margin-top: 12px">
-        <h4>其他特征</h4>
-        <div class="kv"><span>第三方 SDK</span><b>{{ (result.sdks || []).join('、') || '未识别' }}</b></div>
-        <div v-if="result.type === 'apk'" class="kv"><span>加固</span><b>{{ (result.packers || []).join('、') || '未见加固特征' }}</b></div>
-        <div v-if="result.type === 'apk'" class="kv"><span>证书 pinning</span><b>{{ (result.ssl_pinning_hints || []).join('、') || '未见' }}</b></div>
-        <div v-if="result.type === 'wxapkg'" class="kv"><span>文件类型</span><b>{{ Object.entries(result.file_types || {}).map(([k,v]) => k + ' ' + v).join('、') }}</b></div>
-      </div>
+          <section v-if="result.secrets && result.secrets.length" class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">硬编码密钥（{{ result.secrets.length }}）</h3>
+              <span class="rs-section__hint">能直接用的凭据，报告里要打码</span>
+            </div>
+            <el-table :data="result.secrets" size="small" class="rs-w-full">
+              <el-table-column label="级别" width="90">
+                <template #default="{ row }"><span class="rs-sev" :class="row.level">{{ row.level }}</span></template>
+              </el-table-column>
+              <el-table-column prop="type" label="类型" width="170" />
+              <el-table-column label="命中内容">
+                <template #default="{ row }"><code class="rs-mono rs-cell-sub">{{ row.match }}</code></template>
+              </el-table-column>
+            </el-table>
+          </section>
 
-      <div class="card" style="padding: 12px 20px; margin-top: 12px">
-        <span class="sub">{{ result.note }}</span>
-      </div>
+          <section v-if="result.domains && result.domains.length" class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">API / 业务域名（{{ result.domains.length }}）</h3>
+            </div>
+            <div class="ms-chips">
+              <span v-for="d in result.domains" :key="d.domain" class="ms-chip">
+                {{ d.domain }}<span class="ms-chip__n">×{{ d.hits }}</span>
+              </span>
+            </div>
+            <div v-if="result.ips && result.ips.length" class="rs-mt-8">
+              <span class="rs-cell-sub">内置 IP：</span>
+              <code v-for="ip in result.ips" :key="ip" class="rs-mono rs-cell-sub ms-ip">{{ ip }}</code>
+            </div>
+            <div v-if="result.urls && result.urls.length" class="rs-mt-12">
+              <h4 class="ms-h4">完整 URL</h4>
+              <div v-for="u in result.urls" :key="u" class="ms-url">{{ u }}</div>
+            </div>
+          </section>
+
+          <section v-if="result.type === 'apk'" class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">权限（{{ result.permissions.length }}）</h3>
+              <span class="rs-section__hint">危险 {{ result.dangerous_permissions.length }}</span>
+            </div>
+            <div class="ms-chips">
+              <span
+                v-for="p in result.permissions"
+                :key="p"
+                class="ms-chip"
+                :class="{ 'is-danger': result.dangerous_permissions.includes(p) }"
+              >{{ p.replace('android.permission.', '') }}</span>
+            </div>
+          </section>
+
+          <section class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">其他特征</h3>
+            </div>
+            <div class="ms-grid">
+              <div class="ms-kv"><span>第三方 SDK</span><b>{{ (result.sdks || []).join('、') || '未识别' }}</b></div>
+              <div v-if="result.type === 'apk'" class="ms-kv"><span>加固</span><b>{{ (result.packers || []).join('、') || '未见加固特征' }}</b></div>
+              <div v-if="result.type === 'apk'" class="ms-kv"><span>证书 pinning</span><b>{{ (result.ssl_pinning_hints || []).join('、') || '未见' }}</b></div>
+              <div v-if="result.type === 'wxapkg'" class="ms-kv">
+                <span>文件类型</span><b>{{ Object.entries(result.file_types || {}).map(([k, v]) => k + ' ' + v).join('、') }}</b>
+              </div>
+            </div>
+            <p v-if="result.note" class="rs-hint">{{ result.note }}</p>
+          </section>
+        </template>
+      </section>
     </div>
 
     <el-drawer v-model="showRules" title="检测规则" size="470px">
-      <h4>密钥特征（{{ (rules.secret_patterns || []).length }}）</h4>
-      <el-table :data="rules.secret_patterns || []" size="small" style="width: 100%">
+      <h4 class="ms-h4">密钥特征（{{ (rules.secret_patterns || []).length }}）</h4>
+      <el-table :data="rules.secret_patterns || []" size="small" class="rs-w-full">
         <el-table-column label="级别" width="80">
-          <template #default="{ row }">
-            <el-tag :type="row.level === 'critical' ? 'danger' : 'warning'" size="small">{{ row.level }}</el-tag>
-          </template>
+          <template #default="{ row }"><span class="rs-sev" :class="row.level">{{ row.level }}</span></template>
         </el-table-column>
         <el-table-column prop="type" label="类型" />
       </el-table>
-      <h4 style="margin-top: 18px">识别加固</h4>
-      <div class="chips">
-        <el-tag v-for="p in rules.packers || []" :key="p" size="small" style="margin: 3px">{{ p }}</el-tag>
+      <h4 class="ms-h4 rs-mt-16">识别加固</h4>
+      <div class="ms-chips">
+        <span v-for="p in rules.packers || []" :key="p" class="ms-chip">{{ p }}</span>
       </div>
-      <h4 style="margin-top: 18px">SDK 签名库</h4>
-      <div class="sub">{{ rules.sdk_signatures }} 条</div>
+      <h4 class="ms-h4 rs-mt-16">SDK 签名库</h4>
+      <p class="rs-hint">{{ rules.sdk_signatures }} 条</p>
     </el-drawer>
   </div>
 </template>
@@ -141,12 +179,13 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import ImportToProject from '../components/ImportToProject.vue'
-import { RsProgress } from '../components/ui'
+import { RsProgress, RsState } from '../components/ui'
 
 const file = ref(null)
 const running = ref(false)
 const startedAt = ref(null)
 const result = ref(null)
+const scanError = ref('')
 const showRules = ref(false)
 const rules = ref({})
 
@@ -166,6 +205,7 @@ async function scan() {
   running.value = true
   startedAt.value = Date.now()
   result.value = null
+  scanError.value = ''
   try {
     const fd = new FormData()
     fd.append('file', file.value)
@@ -174,7 +214,7 @@ async function scan() {
       timeout: 120000,
     })
   } catch (e) {
-    ElMessage.error(e.response?.data?.detail || '分析失败')
+    scanError.value = e.response?.data?.detail || e.friendlyMessage || '分析失败'
   } finally {
     running.value = false
     startedAt.value = null
@@ -187,23 +227,114 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.mobile-scan { max-width: 1100px; }
-.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-.page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }
-.drop { border: 1px dashed var(--rs-border, var(--rs-border-subtle)); border-radius: 8px; padding: 34px 20px; text-align: center; cursor: pointer; transition: border-color .2s; }
-.drop:hover { border-color: var(--rs-accent); }
-.drop-main { font-size: 15px; margin-bottom: 6px; }
-.drop-sub { font-size: 12px; color: var(--rs-text-secondary); }
-.verdict { padding: 12px 14px; border-radius: var(--rs-r-2); background: var(--rs-bg-panel); border: 1px solid var(--rs-border-subtle); }
-.v-head { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 10px; }
-.v-list { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: var(--rs-text-secondary); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.kv { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
-.kv span { color: var(--rs-text-secondary); font-size: 12px; }
-.chips { line-height: 2; }
-.cnt { color: var(--rs-text-secondary); font-size: 11px; }
-.mono { font-family: ui-monospace, monospace; font-size: 12px; }
-.ip { margin-right: 8px; }
-.url { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); word-break: break-all; line-height: 1.8; }
-h4 { margin: 0 0 8px; font-size: 14px; }
+.ms-file { display: none; }
+
+.rs-tool-pane__error {
+  margin: 0;
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-danger);
+}
+
+.ms-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--rs-space-4);
+  width: 100%;
+  padding: var(--rs-space-32) var(--rs-space-16);
+  background: var(--rs-bg-inset);
+  border: 1px dashed var(--rs-border-strong);
+  border-radius: var(--rs-r-3);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color var(--rs-dur-fast) var(--rs-ease-in),
+    background-color var(--rs-dur-fast) var(--rs-ease-in);
+}
+
+.ms-drop:hover,
+.ms-drop:focus-visible {
+  outline: none;
+  border-color: var(--rs-accent);
+  background: var(--rs-accent-dim);
+}
+
+.ms-drop__main { font-size: var(--rs-fs-body); font-weight: 500; color: var(--rs-text-primary); }
+.ms-drop__sub { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
+
+.ms-verdict {
+  padding: var(--rs-space-12);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  background: var(--rs-bg-panel);
+}
+
+.ms-verdict__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
+}
+
+.ms-verdict__import { margin-left: auto; }
+
+.ms-verdict__list {
+  margin: var(--rs-space-8) 0 0;
+  padding-left: var(--rs-space-20);
+  font-size: var(--rs-fs-body);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+}
+
+.ms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--rs-space-12);
+}
+
+.ms-kv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ms-kv span { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
+.ms-kv b { font-size: var(--rs-fs-body); font-weight: 500; word-break: break-word; }
+
+.ms-chips { display: flex; flex-wrap: wrap; gap: var(--rs-space-6); }
+
+.ms-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-space-4);
+  padding: 2px var(--rs-space-8);
+  background: var(--rs-bg-panel);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-pill);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-secondary);
+}
+
+.ms-chip.is-danger {
+  border-color: var(--rs-danger);
+  color: var(--rs-danger);
+}
+
+.ms-chip__n { color: var(--rs-text-placeholder); font-size: var(--rs-fs-label); }
+
+.ms-h4 {
+  margin: var(--rs-space-8) 0 var(--rs-space-8);
+  font-size: var(--rs-fs-body);
+  font-weight: 600;
+}
+
+.ms-ip { margin-right: var(--rs-space-8); }
+
+.ms-url {
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-secondary);
+  word-break: break-all;
+  line-height: 1.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-drop { transition: none; }
+}
 </style>

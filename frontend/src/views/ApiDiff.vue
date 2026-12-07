@@ -9,17 +9,17 @@
         </p>
       </div>
       <div class="rs-page-head__actions">
-        <el-button @click="openRules">检查规则清单<el-badge v-if="rules.length" :value="rules.length" style="margin-left: 6px" /></el-button>
+        <el-button @click="openRules">检查规则清单<el-badge v-if="rules.length" :value="rules.length" class="rs-ml-8" /></el-button>
       </div>
     </div>
 
-    <div class="card" style="padding: 20px">
+    <div class="card">
       <el-form label-width="90px">
         <el-form-item label="请求">
-          <el-select v-model="method" style="width: 110px; margin-right: 8px">
+          <el-select v-model="method" class="ad-method">
             <el-option v-for="m in ['GET','POST','PUT','DELETE','PATCH']" :key="m" :label="m" :value="m" />
           </el-select>
-          <el-input v-model="url" placeholder="http://target/api/users/1001" style="width: calc(100% - 130px)" />
+          <el-input v-model="url" placeholder="http://target/api/users/1001" class="ad-url" />
         </el-form-item>
         <el-form-item label="公共 Header">
           <el-input v-model="commonHeaders" type="textarea" :rows="2"
@@ -36,45 +36,45 @@
       </div>
 
       <div v-for="(idn, i) in identities" :key="i" class="id-row">
-        <el-input v-model="idn.label" placeholder="身份名" style="width: 150px" />
+        <el-input v-model="idn.label" placeholder="身份名" class="rs-w-160" />
         <el-input v-model="idn.headers" type="textarea" :rows="1"
-          placeholder='{"Authorization":"Bearer xxx"}' style="flex: 1" />
+          placeholder='{"Authorization":"Bearer xxx"}' class="ad-flex" />
         <el-button size="small" text type="danger" :disabled="identities.length <= 2" @click="identities.splice(i, 1)">删</el-button>
       </div>
 
-      <div style="margin-top: 16px">
+      <div class="rs-mt-16">
         <el-button type="primary" :loading="running" @click="run">开始对比</el-button>
         <span class="sub">平台会代发请求，云元数据与 127.0.0.1 被禁止</span>
       </div>
     </div>
 
-    <div v-if="result" style="margin-top: 16px">
-      <div v-if="result.error" class="card" style="padding: 16px">
+    <div v-if="result" class="rs-mt-16">
+      <div v-if="result.error" class="card">
         <el-alert type="warning" :title="result.error" :closable="false" show-icon />
       </div>
 
       <template v-else>
-        <div class="card verdict" :class="'v-' + result.verdict" style="padding: 18px 20px">
+        <div class="card verdict" :class="'v-' + result.verdict">
           <div class="v-head">
             <b>{{ verdictLabel(result.verdict) }}</b>
             <el-tag size="small" :type="confType(result.confidence)">置信度 {{ result.confidence }}</el-tag>
           </div>
           <div class="v-explain">{{ result.explain }}</div>
           <div class="v-url">{{ result.method }} {{ result.url }}</div>
-          <div style="margin-top: 12px"><ImportToProject source="api_diff" :payload="result" /></div>
+          <div class="rs-mt-12"><ImportToProject source="api_diff" :payload="result" /></div>
         </div>
 
-        <div v-if="Object.keys(result.shared_ids || {}).length" class="card" style="padding: 16px 20px; margin-top: 12px">
+        <div v-if="Object.keys(result.shared_ids || {}).length" class="card rs-mt-12">
           <h4>跨身份出现的 ID</h4>
-          <div class="sub" style="margin-bottom: 8px">同一个 ID 被多个身份的响应同时返回，通常是越权的第一信号。</div>
+          <div class="sub rs-mb-8">同一个 ID 被多个身份的响应同时返回，通常是越权的第一信号。</div>
           <div v-for="(who, id) in result.shared_ids" :key="id" class="shared">
             <code>{{ id }}</code> → {{ who.join('、') }}
           </div>
         </div>
 
-        <div class="card" style="padding: 16px 20px; margin-top: 12px">
+        <div class="card rs-mt-12">
           <h4>逐身份结果</h4>
-          <el-table :data="result.results" size="small" style="width: 100%">
+          <el-table :data="result.results" size="small" class="rs-w-full">
             <el-table-column prop="label" label="身份" width="140" />
             <el-table-column label="状态码" width="90">
               <template #default="{ row }">
@@ -100,7 +100,7 @@
           </el-table>
         </div>
 
-        <div class="card" style="padding: 14px 20px; margin-top: 12px">
+        <div class="card rs-mt-12">
           <span class="sub">{{ result.note }}</span>
         </div>
       </template>
@@ -111,11 +111,11 @@
     </el-dialog>
     <!-- 规则清单：内置检测规则，用户看得到「到底检了什么」 -->
     <el-drawer v-model="rulesVisible" title="越权检测规则清单" size="620px">
-      <p class="rs-form-hint" style="margin-bottom: 12px">
+      <p class="rs-form-hint rs-mb-12">
         平台按这些规则比较多个身份的响应差异。规则是内置的，不能增删。
       </p>
       <RsState v-if="!rules.length" state="empty" title="没有取到规则清单" description="后端未返回规则，或当前版本未提供。" inline />
-      <el-table v-else :data="rules" size="small" style="width: 100%">
+      <el-table v-else :data="rules" size="small" class="rs-w-full">
         <el-table-column label="规则" min-width="160">
           <template #default="{ row }"><span class="rs-mono">{{ row.id || row.name }}</span></template>
         </el-table-column>
@@ -222,6 +222,10 @@ function showBody(row) {
 </script>
 
 <style scoped>
+.ad-method { width: 110px; margin-right: var(--rs-space-8); }
+.ad-url { flex: 1; min-width: 220px; }
+.ad-flex { flex: 1; }
+
 .api-diff { max-width: 1100px; }
 .page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }

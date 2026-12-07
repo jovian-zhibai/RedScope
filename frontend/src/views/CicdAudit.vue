@@ -7,53 +7,71 @@
       </div>
     </div>
 
-    <el-alert
-      type="info" :closable="false" show-icon
-      title="纯静态分析"
-      description="只读文本，不访问网络、不执行工作流。把 .github/workflows 下任意 yml 的内容贴进来即可。"
-      style="margin-bottom: 20px"
-    />
-
-    <div class="card" style="padding: 20px">
-      <el-form label-width="90px">
-        <el-form-item label="文件名">
-          <el-input v-model="fileName" placeholder=".github/workflows/ci.yml" style="width: 320px" />
-        </el-form-item>
-        <el-form-item label="工作流内容">
-          <el-input v-model="yamlText" type="textarea" :rows="14" placeholder="粘贴 YAML 原文" />
-        </el-form-item>
-        <el-form-item>
+    <div class="rs-tool-grid">
+      <!-- 左侧：输入常驻 -->
+      <section class="rs-tool-pane">
+        <div class="rs-tool-pane__head">
+          <h3 class="rs-tool-pane__title">工作流 YAML</h3>
+          <p class="rs-tool-pane__hint">只读文本、不访问网络、不执行工作流。把 .github/workflows 下任意 yml 贴进来即可。</p>
+        </div>
+        <el-form label-position="top">
+          <el-form-item label="文件名">
+            <el-input v-model="fileName" placeholder=".github/workflows/ci.yml" class="rs-mono" />
+          </el-form-item>
+          <el-form-item label="工作流内容">
+            <el-input v-model="yamlText" type="textarea" :rows="16" class="rs-textarea--code" placeholder="粘贴 YAML 原文" />
+          </el-form-item>
+        </el-form>
+        <div class="rs-tool-pane__actions">
           <el-button type="primary" :loading="running" @click="audit">开始审计</el-button>
           <el-button @click="loadSample">填个示例</el-button>
-          <el-button @click="showRules = true">规则清单</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
-
-    <div v-if="result" class="card" style="padding: 20px; margin-top: 16px">
-      <div class="summary">
-        <span>发现 <b>{{ result.total }}</b> 个问题</span>
-        <ImportToProject source="cicd" :payload="result" style="margin-left: 12px" />
-        <el-tag v-if="result.by_level.critical" type="danger" effect="dark">严重 {{ result.by_level.critical }}</el-tag>
-        <el-tag v-if="result.by_level.high" type="warning">高危 {{ result.by_level.high }}</el-tag>
-        <el-tag v-if="result.by_level.medium" type="info">中危 {{ result.by_level.medium }}</el-tag>
-      </div>
-
-      <div v-if="!result.total" class="ok">没发现明显问题。这个工作流看起来还算干净。</div>
-
-      <div v-for="(f, i) in result.items" :key="i" class="finding">
-        <div class="f-head">
-          <el-tag :type="levelType(f.level)" size="small" effect="dark">{{ f.level }}</el-tag>
-          <code class="rule">{{ f.rule }}</code>
+          <el-button text @click="showRules = true">规则清单</el-button>
         </div>
-        <div class="f-detail">{{ f.detail }}</div>
-        <pre v-if="f.evidence" class="f-ev">{{ f.evidence }}</pre>
-        <div v-if="f.fix" class="f-fix">修法：{{ f.fix }}</div>
-      </div>
+      </section>
+
+      <!-- 右侧：结论 -->
+      <section class="rs-tool-pane rs-tool-pane--result">
+        <RsState
+          v-if="!result"
+          state="empty"
+          title="还没有审计结果"
+          description="贴一段工作流 YAML，点「开始审计」。检出的是 pull_request_target 检出 PR 代码、第三方 action 未锁 SHA、表达式直接注入 run 这几类。"
+          inline
+          bare
+        />
+
+        <template v-else>
+          <div class="rs-tool-summary">
+            <div class="rs-tool-summary__count">
+              <span class="rs-tool-summary__value" :class="{ 'is-zero': !result.total }">{{ result.total }}</span>
+              <span class="rs-tool-summary__label">个问题</span>
+            </div>
+            <div class="rs-tool-summary__levels">
+              <span v-if="result.by_level.critical" class="rs-sev critical">严重 {{ result.by_level.critical }}</span>
+              <span v-if="result.by_level.high" class="rs-sev high">高危 {{ result.by_level.high }}</span>
+              <span v-if="result.by_level.medium" class="rs-sev medium">中危 {{ result.by_level.medium }}</span>
+              <span v-if="result.by_level.low" class="rs-sev low">低危 {{ result.by_level.low }}</span>
+            </div>
+            <ImportToProject source="cicd" :payload="result" />
+          </div>
+
+          <p v-if="!result.total" class="rs-hint">没发现明显问题。这个工作流看起来还算干净。</p>
+
+          <article v-for="(f, i) in result.items" :key="i" class="rs-finding">
+            <header class="rs-finding__head">
+              <span class="rs-sev" :class="f.level">{{ f.level }}</span>
+              <code class="rs-finding__rule">{{ f.rule }}</code>
+            </header>
+            <p class="rs-finding__detail">{{ f.detail }}</p>
+            <pre v-if="f.evidence" class="rs-code rs-finding__ev">{{ f.evidence }}</pre>
+            <p v-if="f.fix" class="rs-finding__fix">修法：{{ f.fix }}</p>
+          </article>
+        </template>
+      </section>
     </div>
 
     <el-drawer v-model="showRules" title="检测规则" size="480px">
-      <el-table :data="rules" style="width: 100%">
+      <el-table :data="rules" class="rs-w-full">
         <el-table-column label="级别" width="80">
           <template #default="{ row }">
             <el-tag :type="levelType(row.level)" size="small">{{ row.level }}</el-tag>
@@ -71,6 +89,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import ImportToProject from '../components/ImportToProject.vue'
+import { RsState } from '../components/ui'
 
 const fileName = ref('.github/workflows/ci.yml')
 const yamlText = ref('')
@@ -121,15 +140,60 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.cicd { max-width: 1000px; }
-.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-.page-head .hint { color: var(--rs-text-secondary); font-size: 13px; }
-.summary { display: flex; align-items: center; gap: 12px; font-size: 14px; margin-bottom: 12px; }
-.ok { color: var(--rs-text-secondary); font-size: 13px; padding: 12px 0; }
-.finding { border: 1px solid var(--rs-border-subtle); border-radius: var(--rs-r-2); padding: 10px 14px; margin-bottom: 8px; }
-.f-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.rule { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); }
-.f-detail { font-size: 13px; line-height: 1.7; }
-.f-ev { background: var(--rs-bg-sunken, var(--rs-bg-inset)); border-radius: 4px; padding: 8px 10px; font-size: 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; margin: 8px 0 0; }
-.f-fix { font-size: 12px; color: var(--rs-text-secondary); margin-top: 6px; }
+.rs-tool-pane__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
+}
+
+.rs-tool-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rs-space-12);
+  padding-bottom: var(--rs-space-12);
+  border-bottom: 1px solid var(--rs-border-subtle);
+}
+
+.rs-tool-summary__count { display: flex; align-items: baseline; gap: var(--rs-space-4); }
+
+.rs-tool-summary__value {
+  font-family: var(--rs-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rs-fs-metric);
+  font-weight: 700;
+  color: var(--rs-danger);
+}
+
+.rs-tool-summary__value.is-zero { color: var(--rs-success); }
+
+.rs-tool-summary__label { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
+
+.rs-tool-summary__levels { display: flex; flex-wrap: wrap; gap: var(--rs-space-6); }
+
+.rs-finding {
+  padding: var(--rs-space-12);
+  background: var(--rs-bg-panel);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+}
+
+.rs-finding__head {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-8);
+  margin-bottom: var(--rs-space-6);
+}
+
+.rs-finding__rule {
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-secondary);
+}
+
+.rs-finding__detail { margin: 0; font-size: var(--rs-fs-body); line-height: var(--rs-lh-body); }
+
+.rs-finding__ev { margin: var(--rs-space-8) 0 0; white-space: pre-wrap; }
+
+.rs-finding__fix { margin: var(--rs-space-6) 0 0; font-size: var(--rs-fs-meta); color: var(--rs-text-secondary); }
 </style>

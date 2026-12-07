@@ -3,128 +3,169 @@
     <div class="rs-page-head">
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">日志分析</h2>
-        <p class="rs-page-head__desc">上传访问日志，按规则找攻击痕迹——纯离线，不联网</p>
+        <p class="rs-page-head__desc">
+          上传 access.log，按规则找注入、WebShell、扫描、爆破的痕迹。纯离线处理，不联网。
+        </p>
+      </div>
+      <div class="rs-page-head__actions">
+        <el-button @click="showRules = true">规则清单</el-button>
       </div>
     </div>
 
-    <div class="card" style="padding: 20px">
-      <el-form label-width="90px">
-        <el-form-item label="日志文件">
-          <input type="file" accept=".log,.txt,.json,.csv" @change="onFile" style="display: none" ref="fileInput" />
+    <div class="rs-tool-grid">
+      <!-- 左侧：输入常驻 -->
+      <section class="rs-tool-pane">
+        <div class="rs-tool-pane__head">
+          <h3 class="rs-tool-pane__title">日志数据</h3>
+          <p class="rs-tool-pane__hint">支持 nginx / apache 默认格式、JSON 行、CSV。文件大时优先选文件，粘贴会卡编辑器。</p>
+        </div>
+
+        <input ref="fileInput" type="file" accept=".log,.txt,.json,.csv" class="log-file" @change="onFile" />
+        <div class="rs-tool-pane__actions">
           <el-button @click="$refs.fileInput.click()">选择文件</el-button>
-          <span v-if="fileName" class="sub">{{ fileName }}（{{ (content.length / 1024 / 1024).toFixed(2) }} MB）</span>
-          <span v-else class="sub">或直接在下面粘贴</span>
-        </el-form-item>
-        <el-form-item label="格式">
-          <el-radio-group v-model="format">
-            <el-radio-button value="auto">自动识别</el-radio-button>
-            <el-radio-button value="nginx">nginx / apache</el-radio-button>
-            <el-radio-button value="json">JSON 行</el-radio-button>
-            <el-radio-button value="csv">CSV</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="日志内容">
-          <el-input
-            v-model="content" type="textarea" :rows="8"
-            placeholder='粘贴日志，例如：&#10;1.2.3.4 - - [05/Dec/2026:10:00:00 +0800] "GET /index.php?id=1%20union%20select%201 HTTP/1.1" 200 512 "-" "sqlmap/1.7"'
-          />
-        </el-form-item>
-        <el-form-item>
+          <span v-if="fileName" class="rs-tool-pane__hint">
+            {{ fileName }}（{{ (content.length / 1024 / 1024).toFixed(2) }} MB）
+          </span>
+        </div>
+
+        <el-form label-position="top">
+          <el-form-item label="格式">
+            <el-radio-group v-model="format">
+              <el-radio-button value="auto">自动识别</el-radio-button>
+              <el-radio-button value="nginx">nginx</el-radio-button>
+              <el-radio-button value="json">JSON 行</el-radio-button>
+              <el-radio-button value="csv">CSV</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="日志内容">
+            <el-input
+              v-model="content"
+              type="textarea"
+              :rows="12"
+              class="rs-textarea--code"
+              placeholder='粘贴日志，例如：1.2.3.4 - - [05/Dec/2026:10:00:00 +0800] "GET /index.php?id=1 union select 1 HTTP/1.1" 200 512'
+            />
+          </el-form-item>
+        </el-form>
+
+        <div class="rs-tool-pane__actions">
           <el-button type="primary" :loading="running" @click="analyze">开始分析</el-button>
           <el-button @click="loadSample">填个示例</el-button>
-          <el-button @click="showRules = true">规则清单</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
+        </div>
+      </section>
 
-    <div v-if="result" style="margin-top: 16px">
-      <div v-if="result.error" class="card" style="padding: 16px">
-        <el-alert type="warning" :title="result.error" :closable="false" show-icon />
-      </div>
+      <!-- 右侧：结论 -->
+      <section class="rs-tool-pane rs-tool-pane--result">
+        <RsState
+          v-if="!result"
+          state="empty"
+          title="还没有分析结果"
+          description="贴一份日志，点「开始分析」。会按规则分组命中、按来源 IP 聚合，命中的原始行可以逐条看。"
+          inline
+          bare
+        />
 
-      <template v-else>
-        <div class="card stats">
-          <div class="stat"><b>{{ result.parsed }}</b><span>解析行数</span></div>
-          <div class="stat"><b>{{ result.total_hits }}</b><span>命中总数</span></div>
-          <div class="stat"><b>{{ result.by_ip.length }}</b><span>涉及 IP</span></div>
-          <div class="stat"><b>{{ result.format }}</b><span>识别格式</span></div>
-          <div class="stat" v-if="result.levels.critical"><b class="lv-critical">{{ result.levels.critical }}</b><span>严重</span></div>
-          <div class="stat" v-if="result.levels.high"><b class="lv-high">{{ result.levels.high }}</b><span>高危</span></div>
+        <div v-else-if="result.error" class="rs-banner rs-banner--danger">
+          <span class="rs-banner__label">解析失败</span>
+          <span class="rs-banner__text">{{ result.error }}</span>
         </div>
 
-        <div class="card" style="padding: 16px 20px; margin-top: 12px">
-          <h4>规则命中分布</h4>
-          <div class="summary-tags">
-            <el-tag v-for="(n, k) in result.summary" :key="k" size="large" style="margin: 4px 6px 4px 0">
-              {{ ruleName(k) }} <b>{{ n }}</b>
-            </el-tag>
-          </div>
-        </div>
+        <template v-else>
+          <RsFacets :items="[
+            { label: '解析行数', value: result.parsed },
+            { label: '命中总数', value: result.total_hits, tone: 'danger' },
+            { label: '涉及 IP', value: result.by_ip.length, tone: 'accent' },
+            { label: '识别格式', value: result.format },
+            { label: '严重', value: result.levels.critical || 0, tone: 'danger' },
+            { label: '高危', value: result.levels.high || 0, tone: 'warning' },
+          ]" label="日志分析统计" />
 
-        <div class="card" style="padding: 16px 20px; margin-top: 12px">
-          <h4>按来源 IP 聚合</h4>
-          <el-table :data="result.by_ip" size="small" style="width: 100%">
-            <el-table-column label="级别" width="85">
-              <template #default="{ row }">
-                <el-tag :type="levelType(row.level)" size="small" effect="dark">{{ row.level }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="ip" label="IP" width="160" />
-            <el-table-column prop="count" label="命中" width="80" />
-            <el-table-column prop="total_req" label="总请求" width="90" />
-            <el-table-column label="触发的规则">
-              <template #default="{ row }">
-                <el-tag v-for="r in row.rules" :key="r" size="small" style="margin-right: 4px">{{ r }}</el-tag>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
+          <section class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">规则命中分布</h3>
+            </div>
+            <div class="log-tags">
+              <span v-for="(n, k) in result.summary" :key="k" class="log-tag">
+                {{ ruleName(k) }}<b>{{ n }}</b>
+              </span>
+            </div>
+          </section>
 
-        <div class="card" style="padding: 16px 20px; margin-top: 12px">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px">
-            <h4 style="margin: 0">命中明细（前 {{ result.returned }} 条）</h4>
-            <el-button size="small" @click="copyReport">复制为报告表格</el-button>
-            <ImportToProject source="log_analysis" :payload="result" style="margin-left: 8px" />
-          </div>
-          <el-table :data="result.hits" size="small" style="width: 100%" max-height="520">
-            <el-table-column label="级别" width="85">
-              <template #default="{ row }">
-                <el-tag :type="levelType(row.level)" size="small" effect="dark">{{ row.level }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="ts" label="时间" width="150" />
-            <el-table-column prop="ip" label="IP" width="130" />
-            <el-table-column prop="rule_name" label="规则" width="100" />
-            <el-table-column prop="path" label="路径" min-width="200" show-overflow-tooltip />
-            <el-table-column label="原始日志" width="90">
-              <template #default="{ row }">
-                <el-button size="small" text @click="showRaw(row.raw)">查看</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </template>
+          <section class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">按来源 IP 聚合</h3>
+              <span class="rs-section__hint">{{ result.by_ip.length }} 个来源</span>
+            </div>
+            <el-table :data="result.by_ip" size="small" class="rs-w-full">
+              <el-table-column label="级别" width="85">
+                <template #default="{ row }"><span class="rs-sev" :class="row.level">{{ row.level }}</span></template>
+              </el-table-column>
+              <el-table-column prop="ip" label="IP" width="160">
+                <template #default="{ row }"><span class="rs-mono">{{ row.ip }}</span></template>
+              </el-table-column>
+              <el-table-column prop="count" label="命中" width="80" align="right">
+                <template #default="{ row }"><span class="rs-num">{{ row.count }}</span></template>
+              </el-table-column>
+              <el-table-column prop="total_req" label="总请求" width="90" align="right">
+                <template #default="{ row }"><span class="rs-num">{{ row.total_req }}</span></template>
+              </el-table-column>
+              <el-table-column label="触发的规则">
+                <template #default="{ row }">
+                  <span v-for="r in row.rules" :key="r" class="log-tag log-tag--sm">{{ r }}</span>
+                </template>
+              </el-table-column>
+            </el-table>
+          </section>
+
+          <section class="rs-block">
+            <div class="rs-section">
+              <h3 class="rs-section__title">命中明细</h3>
+              <span class="rs-section__hint">前 {{ result.returned }} 条</span>
+              <div class="rs-section__actions">
+                <el-button size="small" @click="copyReport">复制为报告表格</el-button>
+                <ImportToProject source="log_analysis" :payload="result" />
+              </div>
+            </div>
+            <el-table :data="result.hits" size="small" class="rs-w-full" max-height="520">
+              <el-table-column label="级别" width="85">
+                <template #default="{ row }"><span class="rs-sev" :class="row.level">{{ row.level }}</span></template>
+              </el-table-column>
+              <el-table-column prop="ts" label="时间" width="160">
+                <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ row.ts }}</span></template>
+              </el-table-column>
+              <el-table-column prop="ip" label="IP" width="130">
+                <template #default="{ row }"><span class="rs-mono">{{ row.ip }}</span></template>
+              </el-table-column>
+              <el-table-column prop="rule_name" label="规则" width="100" />
+              <el-table-column prop="path" label="路径" min-width="200" show-overflow-tooltip />
+              <el-table-column label="原始日志" width="90" align="right">
+                <template #default="{ row }">
+                  <el-button size="small" text type="primary" @click="showRaw(row.raw)">查看</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </section>
+        </template>
+      </section>
     </div>
 
     <el-drawer v-model="showRules" title="检测规则" size="500px">
       <h4>模式规则</h4>
-      <el-table :data="rules.pattern_rules || []" size="small" style="width: 100%">
+      <el-table :data="rules.pattern_rules || []" size="small" class="rs-w-full">
         <el-table-column label="级别" width="80">
-          <template #default="{ row }">
-            <el-tag :type="levelType(row.level)" size="small">{{ row.level }}</el-tag>
-          </template>
+          <template #default="{ row }"><span class="rs-sev" :class="row.level">{{ row.level }}</span></template>
         </el-table-column>
         <el-table-column prop="name" label="规则" width="120" />
-        <el-table-column prop="pattern_count" label="模式数" width="80" />
+        <el-table-column prop="pattern_count" label="模式数" width="80" align="right" />
       </el-table>
-      <h4 style="margin-top: 20px">阈值规则</h4>
-      <ul class="rule-list">
-        <li v-for="(v, k) in rules.thresholds" :key="k"><code>{{ k }}</code> = {{ v }}</li>
+      <h4>阈值规则</h4>
+      <ul class="log-rule-list">
+        <li v-for="(v, k) in rules.thresholds" :key="k"><code class="rs-mono">{{ k }}</code> = {{ v }}</li>
       </ul>
     </el-drawer>
 
-    <el-dialog v-model="rawVisible" title="原始日志行" width="720px">
-      <pre class="raw-pre">{{ rawText }}</pre>
+    <el-dialog v-model="rawVisible" title="原始日志行" width="720px" class="rs-dialog--md">
+      <pre class="rs-code">{{ rawText }}</pre>
     </el-dialog>
   </div>
 </template>
@@ -134,6 +175,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import ImportToProject from '../components/ImportToProject.vue'
+import { RsState, RsFacets } from '../components/ui'
 
 const content = ref('')
 const fileName = ref('')
@@ -200,17 +242,37 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.log-analysis { max-width: 1200px; }
-.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
-.page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; margin-left: 8px; }
-.stats { display: flex; gap: 32px; padding: 16px 20px; }
-.stat { display: flex; flex-direction: column; }
-.stat b { font-size: 22px; font-family: ui-monospace, monospace; }
-.stat span { font-size: 12px; color: var(--rs-text-secondary); }
-.lv-critical { color: var(--rs-danger, var(--rs-danger)); }
-.lv-high { color: var(--rs-warning, var(--rs-warning)); }
-h4 { margin: 0 0 10px; font-size: 14px; }
-.summary-tags { line-height: 1.8; }
-.rule-list { font-size: 13px; line-height: 1.9; }
-.raw-pre { background: var(--rs-bg-inset); color: var(--rs-text-secondary); padding: 14px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow: auto; }
+.log-file { display: none; }
+
+.rs-tool-pane__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
+}
+
+.log-tags { display: flex; flex-wrap: wrap; gap: var(--rs-space-6); }
+
+.log-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-space-6);
+  padding: 2px var(--rs-space-8);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-pill);
+  background: var(--rs-bg-panel);
+  color: var(--rs-text-secondary);
+  font-size: var(--rs-fs-meta);
+}
+
+.log-tag b { color: var(--rs-text-primary); font-family: var(--rs-font-mono); }
+.log-tag--sm { border-radius: var(--rs-r-1); font-size: var(--rs-fs-label); }
+
+.log-rule-list {
+  margin: var(--rs-space-8) 0 0;
+  padding-left: var(--rs-space-20);
+  font-size: var(--rs-fs-meta);
+  line-height: 1.9;
+  color: var(--rs-text-secondary);
+}
 </style>

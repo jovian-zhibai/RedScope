@@ -10,31 +10,36 @@
         </p>
       </div>
       <div class="rs-page-head__actions">
-        <el-input v-model="searchText" placeholder="搜索主机 / IP" clearable style="width: 220px;" @input="onSearch">
+        <el-input v-model="searchText" placeholder="搜索主机 / IP" clearable class="rs-w-200" @input="onSearch">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
         <el-button type="primary" @click="showAdd = true">添加资产</el-button>
       </div>
     </div>
 
-    <div class="rs-mini-strip">
-      <div class="rs-mini">
-        <span class="rs-mini__label">资产总数</span>
-        <span class="rs-mini__value">{{ totalAssets }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">存活</span>
-        <span class="rs-mini__value rs-mini__value--success">{{ assetStats.alive || 0 }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">范围外 / 待确认</span>
-        <span class="rs-mini__value rs-mini__value--danger">{{ outOfScope }}</span>
-      </div>
+    <!-- 统计条：数字来自 /assets/stats（全量），不是当前这一页 —— 翻页不会让总量变。
+         范围过滤支持服务端参数 scope_status，所以放在工具栏里，筛选后分页总数才是对的。 -->
+    <RsFacets :items="facetItems" label="资产统计" />
+
+    <div class="rs-toolbar">
+      <el-select
+        v-model="scopeStatus"
+        placeholder="全部范围状态"
+        clearable
+        class="rs-w-160"
+        @change="currentPage = 1; load()"
+      >
+        <el-option value="in_scope" label="范围内" />
+        <el-option value="out_of_scope" label="范围外" />
+        <el-option value="pending_confirm" label="待确认" />
+      </el-select>
+      <span class="rs-toolbar__spacer" />
+      <span class="rs-toolbar__hint">范围外与待确认的资产不计入授权边界，报告里要单独说明</span>
     </div>
 
-    <el-table v-loading="loading" :data="assets" style="width: 100%;" @row-click="openDetail">
+    <el-table v-loading="loading" :data="assets" class="rs-w-full" @row-click="openDetail">
       <template #empty>
-        <div v-if="loading" style="height: 160px" />
+        <div v-if="loading" class="h-160" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"
@@ -83,7 +88,7 @@
           <el-select
             :model-value="row.importance || 'normal'"
             size="small"
-            style="width: 96px"
+            class="rs-w-96"
             @click.stop
             @change="(v) => updateImportance(row, v)"
           >
@@ -128,7 +133,7 @@
       :total="totalAssets"
       @current-change="(p) => { currentPage = p; load() }"
       layout="prev, pager, next, total"
-      style="margin-top: 12px; justify-content: flex-end;"
+      class="rs-mt-12 pager-end"
     />
 
     <el-drawer v-model="showDetail" :title="detailAsset?.host || '资产详情'" size="500px">
@@ -162,7 +167,7 @@
           </div>
         </div>
 
-        <div class="rs-section" style="margin-top: 20px;">
+        <div class="rs-section rs-mt-20">
           <h3 class="rs-section__title">快捷操作</h3>
         </div>
         <div class="rs-btn-row">
@@ -171,7 +176,7 @@
         </div>
 
         <div v-if="detailAsset.fingerprints">
-          <div class="rs-section" style="margin-top: 20px;">
+          <div class="rs-section rs-mt-20">
             <h3 class="rs-section__title">指纹信息</h3>
           </div>
           <pre class="rs-code">{{ JSON.stringify(detailAsset.fingerprints, null, 2) }}</pre>
@@ -210,7 +215,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
-import { RsState } from '../components/ui'
+import { RsState, RsFacets } from '../components/ui'
 
 const route = useRoute()
 const router = useRouter()
@@ -235,9 +240,14 @@ const currentPage = ref(1)
 const importanceLabel = { critical: '核心', normal: '一般', low: '低', deprecated: '废弃' }
 const scopeLabel = { in_scope: '范围内', out_of_scope: '范围外', pending_confirm: '待确认' }
 
-const outOfScope = computed(() =>
-  assets.value.filter((a) => a.scope_status && a.scope_status !== 'in_scope').length,
-)
+// 范围过滤走服务端参数，避免「当前页筛完，总数还是全量」的假筛选
+const scopeStatus = ref('')
+
+const facetItems = computed(() => [
+  { label: '资产总数', value: assetStats.value.total ?? totalAssets.value },
+  { label: '存活', value: assetStats.value.alive || 0, tone: 'success' },
+  { label: '已下线', value: assetStats.value.dead || 0, tone: 'danger', hint: '需要重新确认' },
+])
 
 let searchTimer = null
 const onSearch = () => {
@@ -251,6 +261,7 @@ const load = async () => {
   try {
     const params = { page: currentPage.value, page_size: pageSize.value }
     if (searchText.value) params.search = searchText.value
+    if (scopeStatus.value) params.scope_status = scopeStatus.value
     const [res, st] = await Promise.all([
       api.get(`/projects/${pid}/assets`, { params }),
       api.get(`/projects/${pid}/assets/stats`),
@@ -335,37 +346,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.rs-mini-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--rs-space-12);
-  margin-bottom: var(--rs-space-16);
-}
-
-.rs-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--rs-space-12) var(--rs-space-16);
-  background: var(--rs-bg-panel);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-card-shadow);
-}
-
-.rs-mini__label { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
-
-.rs-mini__value {
-  font-family: var(--rs-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--rs-fs-metric);
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.rs-mini__value--success { color: var(--rs-success); }
-.rs-mini__value--danger { color: var(--rs-danger); }
-
 .rs-cell-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .rs-cell-title { font-size: var(--rs-fs-body); font-weight: 500; color: var(--rs-text-primary); }
 .rs-cell-sub { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }

@@ -54,7 +54,7 @@
         class="rs-textarea--code"
         placeholder="每行一个目标（IP / 域名 / URL / CIDR）&#10;192.168.1.0/24&#10;http://testphp.vulnweb.com"
       />
-      <div class="rs-btn-row" style="margin-top: 12px;">
+      <div class="rs-btn-row rs-mt-12">
         <el-button type="primary" @click="quickStartScan" :loading="quickScanning" :disabled="!quickTargets.trim()">
           添加资产并开始扫描
         </el-button>
@@ -129,7 +129,7 @@
             <h3 class="rs-section__title">最近入库</h3>
             <span class="rs-section__hint">只显示最近 8 条，完整列表在「管理资产」</span>
           </div>
-          <el-table v-if="recentAssets.length" :data="recentAssets" size="small" style="width: 100%;">
+          <el-table v-if="recentAssets.length" :data="recentAssets" size="small" class="rs-w-full">
             <el-table-column label="主机" min-width="180">
               <template #default="{ row }"><span class="rs-mono">{{ row.host }}</span></template>
             </el-table-column>
@@ -268,14 +268,14 @@
               { label: '中危', value: findingStats.medium || 0, tone: 'accent' },
               { label: '低危', value: findingStats.low || 0, tone: 'success' },
             ]"
-            style="margin-bottom: 4px;"
+            class="rs-mb-4"
           />
 
-          <div class="rs-section" style="margin-top: 8px;">
+          <div class="rs-section rs-mt-8">
             <h3 class="rs-section__title">客户风险接受记录</h3>
             <span class="rs-section__hint">{{ riskAcceptances.length }} 条</span>
           </div>
-          <el-table v-if="riskAcceptances.length" row-key="id" :data="riskAcceptances" size="small" style="width: 100%;">
+          <el-table v-if="riskAcceptances.length" row-key="id" :data="riskAcceptances" size="small" class="rs-w-full">
             <el-table-column prop="finding_id" label="漏洞 ID" width="90"><template #default="{ row }"><span class="rs-mono">#{{ row.finding_id }}</span></template></el-table-column>
             <el-table-column prop="client_name" label="客户" width="140" />
             <el-table-column prop="accepted_by" label="接受人" width="120" />
@@ -329,11 +329,11 @@
             <div class="rs-btn-row">
               <el-button size="small" type="primary" @click="startSession" :loading="startingSession">开始新 Session</el-button>
               <el-button v-if="activeSessionId" size="small" type="warning" @click="endSession" :loading="endingSession">结束当前 Session</el-button>
-              <span v-if="activeSessionId" class="rs-status running" style="align-self: center;">工作中</span>
+              <span v-if="activeSessionId" class="rs-status running self-center">工作中</span>
             </div>
           </div>
 
-          <el-table v-if="sessions.length" row-key="id" :data="sessions" style="width: 100%;">
+          <el-table v-if="sessions.length" row-key="id" :data="sessions" class="rs-w-full">
             <el-table-column prop="title" label="标题" min-width="180" />
             <el-table-column label="状态" width="100">
               <template #default="{ row }">
@@ -370,7 +370,7 @@
               :show-file-list="false"
               accept=".png,.jpg,.jpeg,.gif,.bmp,.webp"
               drag
-              style="width: 100%;"
+              class="rs-w-full"
             >
               <div class="rs-drop">
                 拖拽截图到此处，或<em>点击选择文件</em>
@@ -396,7 +396,7 @@
               <h3 class="rs-section__title">终端录制 / Playbook</h3>
               <el-button size="small" @click="showRecordForm = true">保存录制</el-button>
             </div>
-            <el-table v-if="recordings.length" row-key="id" :data="recordings" style="width: 100%;" size="small">
+            <el-table v-if="recordings.length" row-key="id" :data="recordings" class="rs-w-full" size="small">
               <el-table-column prop="title" label="标题" min-width="180" />
               <el-table-column label="命令数" width="90" align="right"><template #default="{ row }"><span class="rs-num">{{ row.commands_count }}</span></template></el-table-column>
               <el-table-column label="时长" width="90" align="right"><template #default="{ row }"><span class="rs-num">{{ row.duration_seconds }}s</span></template></el-table-column>
@@ -417,7 +417,7 @@
               <p class="rs-section__hint">报告是最终交付物。生成 30–60 秒，期间可以离开本页，回来后状态会接上。</p>
             </div>
             <div class="rs-btn-row">
-              <el-select v-model="selectedTemplateId" size="small" placeholder="报告模板" clearable style="width: 180px;">
+              <el-select v-model="selectedTemplateId" size="small" placeholder="报告模板" clearable class="rs-w-180">
                 <el-option v-for="t in reportTemplates" :key="t.id" :label="t.name" :value="t.id" />
               </el-select>
               <el-button type="primary" size="small" @click="generateReport" :loading="generating">生成报告</el-button>
@@ -432,7 +432,7 @@
             :eta-seconds="60"
             :started-at="reportStartedAt"
             note="正在按模板章节渲染 Word。完成后列表里会出现「下载」。"
-            style="margin-bottom: 12px;"
+            class="rs-mb-12"
           />
 
           <div class="rs-ai-row">
@@ -454,7 +454,7 @@
             <p class="rs-ai-block__body">{{ attackChainText }}</p>
           </div>
 
-          <el-table v-if="reports.length" :data="reports" :key="reportsKey" row-key="id" style="width: 100%;">
+          <el-table v-if="reports.length" :data="reports" :key="reportsKey" row-key="id" class="rs-w-full">
             <el-table-column prop="title" label="报告名称" min-width="220" />
             <el-table-column prop="report_type" label="类型" width="110" />
             <el-table-column prop="format" label="格式" width="90"><template #default="{ row }"><span class="rs-mono">{{ row.format }}</span></template></el-table-column>
@@ -578,7 +578,7 @@
           <span class="rs-count">{{ pl.node_count }} 步</span>
         </div>
       </div>
-      <el-input v-model="pipelineTargets" type="textarea" :rows="4" class="rs-textarea--code" placeholder="每行一个目标" style="margin-top: 12px;" />
+      <el-input v-model="pipelineTargets" type="textarea" :rows="4" class="rs-textarea--code rs-mt-12" placeholder="每行一个目标" />
       <template #footer>
         <el-button @click="showPipeline = false">取消</el-button>
         <el-button type="primary" @click="runPipeline" :loading="runningPipeline">{{ runningPipeline ? '执行中…' : '执行' }}</el-button>
@@ -601,7 +601,7 @@
   </div>
 
   <!-- 项目本身加载失败：不能白屏 -->
-  <div v-else-if="loading" class="rs-state rs-state--loading" style="margin: 40px auto;">
+  <div v-else-if="loading" class="rs-state rs-state--loading pd-loading">
     <p class="rs-state__title">正在加载项目…</p>
   </div>
   <RsState v-else :state="'error'" :error="loadError" title="项目打不开" description="项目可能已被删除，或当前账号没有权限。" @retry="loadProject" />
@@ -609,12 +609,14 @@
 
 <script setup>
 import AttackChain from './AttackChain.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import api from '../stores/api'
 import ScopeManager from '../components/ScopeManager.vue'
-import NetworkTopology from '../components/NetworkTopology.vue'
+// 拓扑图要带 ECharts（~200KB gzip），只有切到「网络拓扑」这一栏才该下载。
+// 静态 import 会把它塞进项目详情首屏，10 个 tab 里 9 个用不上。
+const NetworkTopology = defineAsyncComponent(() => import('../components/NetworkTopology.vue'))
 import { useVersionPrefix } from '../composables/useVersionPrefix'
 import { RsState, RsProgress, RsDistBar } from '../components/ui'
 
@@ -1290,6 +1292,8 @@ const saveRecording = async () => {
 @media (max-width: 1180px) {
   .rs-ov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.pd-loading { margin: 40px auto; }
 
 .rs-block {
   padding: var(--rs-space-16);

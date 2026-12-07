@@ -179,7 +179,7 @@ onMounted(() => { loadOptions(); loadListener() })
 .note { color: var(--rs-text-secondary); font-size: 13px; margin-bottom: 12px; }
 .result { margin-top: 16px; }
 .result-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; color: var(--rs-text-secondary); }
-.code { background: var(--rs-bg-sunken, var(--rs-bg-inset)); border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 6px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; margin: 0; }
+.code { background: var(--rs-bg-inset); border: 1px solid var(--rs-border-subtle); border-radius: 6px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all; margin: 0; }
 .decode-hint { margin-top: 8px; font-size: 12px; color: var(--rs-text-secondary); }
 .tips { padding: 16px 20px; margin-top: 16px; }
 .tips h4 { margin: 0 0 8px; font-size: 14px; }

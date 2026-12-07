@@ -14,28 +14,11 @@
       </div>
     </div>
 
-    <div class="rs-mini-strip">
-      <div class="rs-mini">
-        <span class="rs-mini__label">总任务</span>
-        <span class="rs-mini__value">{{ tasks.length }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">运行中</span>
-        <span class="rs-mini__value rs-mini__value--warning">{{ runningCount }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">已完成</span>
-        <span class="rs-mini__value rs-mini__value--success">{{ completedCount }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">累计发现漏洞</span>
-        <span class="rs-mini__value rs-mini__value--danger">{{ totalVulns }}</span>
-      </div>
-    </div>
+    <RsFacets v-model="statusFacet" :items="facetItems" label="扫描任务统计与筛选" />
 
-    <el-table v-loading="loading" :data="tasks" style="width: 100%;" @row-click="openDetail">
+    <el-table v-loading="loading" :data="visibleTasks" class="rs-w-full" @row-click="openDetail">
       <template #empty>
-        <div v-if="loading" style="height: 160px" />
+        <div v-if="loading" class="scan-loading" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"
@@ -130,7 +113,7 @@
           :eta-seconds="240"
           :started-at="scanStartedAt(detailScan)"
           :note="`已扫描 ${detailScan.scanned_count || 0} / ${detailScan.total_targets || 0} 个目标。单次扫描一般 2–5 分钟，可以离开这一页。`"
-          style="margin-bottom: 16px;"
+          class="rs-mb-16"
         />
 
         <div class="rs-fact-grid">
@@ -154,7 +137,7 @@
           </div>
         </div>
 
-        <div class="rs-section" style="margin-top: 20px;">
+        <div class="rs-section rs-mt-20">
           <h3 class="rs-section__title">扫描引擎</h3>
         </div>
         <div class="rs-engine-tags">
@@ -162,14 +145,14 @@
           <span v-if="!detailScan.engines?.length" class="rs-cell-sub">按策略自动</span>
         </div>
 
-        <div class="rs-section" style="margin-top: 20px;">
+        <div class="rs-section rs-mt-20">
           <h3 class="rs-section__title">扫描目标</h3>
           <span class="rs-section__hint">{{ (detailScan.target_assets || []).length }} 个</span>
         </div>
         <pre v-if="detailScan.target_assets?.length" class="rs-code">{{ detailScan.target_assets.join('\n') }}</pre>
         <p v-else class="rs-cell-sub">无目标</p>
 
-        <div class="rs-section" style="margin-top: 20px;">
+        <div class="rs-section rs-mt-20">
           <h3 class="rs-section__title">时间</h3>
         </div>
         <div class="rs-time-rows">
@@ -178,7 +161,7 @@
         </div>
 
         <template v-if="detailScan.engine_runs?.length">
-          <div class="rs-section" style="margin-top: 20px;">
+          <div class="rs-section rs-mt-20">
             <h3 class="rs-section__title">引擎执行详情</h3>
           </div>
           <div class="rs-runs">
@@ -200,26 +183,26 @@
             </div>
           </div>
         </template>
-        <div v-else-if="detailScan.status === 'completed' || detailScan.status === 'failed'" class="rs-hint rs-hint--warning" style="margin-top: 20px;">
+        <div v-else-if="detailScan.status === 'completed' || detailScan.status === 'failed'" class="rs-hint rs-hint--warning rs-mt-20">
           没有引擎执行记录。常见原因：Celery Worker 未启动、插件未加载、scan-runner 服务未运行。
         </div>
 
-        <div v-if="detailScan.vulns_found > 0" style="margin-top: 20px;">
+        <div v-if="detailScan.vulns_found > 0" class="rs-mt-20">
           <el-button type="primary" size="small" @click="$router.push(p(`/projects/${pid}/findings`)); showDetail = false">
             查看发现的漏洞 →
           </el-button>
         </div>
-        <div v-else-if="detailScan.status === 'completed'" class="rs-hint rs-hint--warning" style="margin-top: 20px;">
+        <div v-else-if="detailScan.status === 'completed'" class="rs-hint rs-hint--warning rs-mt-20">
           <strong>扫描完成但没有发现漏洞。</strong>
           可能目标不可达、目标本身没有已知漏洞，或引擎配置有问题 —— 先看下面的引擎执行详情有没有报错。
         </div>
 
-        <div v-if="detailScan.status === 'running'" style="margin-top: 20px;">
+        <div v-if="detailScan.status === 'running'" class="rs-mt-20">
           <el-button type="danger" size="small" @click="stopScan(detailScan.id); showDetail = false">停止扫描</el-button>
         </div>
 
         <template v-if="scanLogs">
-          <div class="rs-section" style="margin-top: 20px;">
+          <div class="rs-section rs-mt-20">
             <h3 class="rs-section__title">扫描日志</h3>
           </div>
           <pre class="rs-code rs-code--log">{{ scanLogs }}</pre>
@@ -278,7 +261,7 @@ import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import { logSessionActivity } from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
-import { RsState, RsProgress } from '../components/ui'
+import { RsState, RsProgress, RsFacets } from '../components/ui'
 
 const route = useRoute()
 const { p } = useVersionPrefix()
@@ -307,7 +290,29 @@ const strategyHint = {
 
 const runningCount = computed(() => tasks.value.filter((t) => t.status === 'running' || t.status === 'pending').length)
 const completedCount = computed(() => tasks.value.filter((t) => t.status === 'completed').length)
+const failedCount = computed(() => tasks.value.filter((t) => t.status === 'failed' || t.status === 'stopped').length)
 const totalVulns = computed(() => tasks.value.reduce((a, t) => a + (t.vulns_found || 0), 0))
+
+// 统计条即筛选：点「失败 2」直接只看失败的，再点一次取消
+const statusFilter = ref('')
+const statusFacet = computed({
+  get: () => statusFilter.value,
+  set: (v) => { statusFilter.value = v },
+})
+const facetItems = computed(() => [
+  { label: '总任务', value: tasks.value.length },
+  { key: 'running', label: '运行中', value: runningCount.value, tone: 'warning' },
+  { key: 'completed', label: '已完成', value: completedCount.value, tone: 'success' },
+  { key: 'failed', label: '失败 / 已停止', value: failedCount.value, tone: 'danger' },
+  { label: '累计发现漏洞', value: totalVulns.value },
+])
+
+const visibleTasks = computed(() => {
+  if (!statusFilter.value) return tasks.value
+  if (statusFilter.value === 'running') return tasks.value.filter((t) => t.status === 'running' || t.status === 'pending')
+  if (statusFilter.value === 'completed') return tasks.value.filter((t) => t.status === 'completed')
+  return tasks.value.filter((t) => t.status === 'failed' || t.status === 'stopped')
+})
 
 /** 阶段名：让用户知道现在跑到哪一步，而不是只看到百分比 */
 function scanPhase(scan) {
@@ -447,37 +452,7 @@ onUnmounted(() => { if (pollTimer) clearInterval(pollTimer) })
 </script>
 
 <style scoped>
-.rs-mini-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--rs-space-12);
-  margin-bottom: var(--rs-space-16);
-}
-
-.rs-mini {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--rs-space-12) var(--rs-space-16);
-  background: var(--rs-bg-panel);
-  border: 1px solid var(--rs-border-subtle);
-  border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-card-shadow);
-}
-
-.rs-mini__label { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
-
-.rs-mini__value {
-  font-family: var(--rs-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: var(--rs-fs-metric);
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.rs-mini__value--warning { color: var(--rs-warning); }
-.rs-mini__value--success { color: var(--rs-success); }
-.rs-mini__value--danger { color: var(--rs-danger); }
+.scan-loading { height: 160px; }
 
 .rs-cell-stack { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .rs-cell-title { font-size: var(--rs-fs-body); font-weight: 500; color: var(--rs-text-primary); }

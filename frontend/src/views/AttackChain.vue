@@ -23,7 +23,7 @@
       :closable="false"
       :title="error"
       show-icon
-      style="margin-bottom: 12px;"
+      class="rs-mb-12"
     />
 
     <!-- 空状态：明确说清为什么没有链路，不编内容 -->
@@ -43,7 +43,7 @@
         <defs>
           <marker id="ac-arrow" markerWidth="9" markerHeight="9" refX="8" refY="3"
                   orient="auto" markerUnits="strokeWidth">
-            <path d="M0,0 L0,6 L8,3 z" fill="var(--rs2-border-strong, var(--rs-text-tertiary))" />
+            <path d="M0,0 L0,6 L8,3 z" fill="var(--rs-text-tertiary)" />
           </marker>
         </defs>
 
@@ -238,7 +238,7 @@ onMounted(async () => {
 
 .ac-canvas-wrap { overflow-x: auto; border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 6px; background: rgba(255,255,255,0.01); }
 .ac-canvas { display: block; }
-.ac-edge { fill: none; stroke: var(--rs2-border-strong, var(--rs-text-tertiary)); stroke-width: 1.4; opacity: 0.75; }
+.ac-edge { fill: none; stroke: var(--rs-text-tertiary); stroke-width: 1.4; opacity: 0.75; }
 .ac-edge-label { font-size: 10px; fill: var(--rs-text-secondary, var(--rs-text-secondary)); text-anchor: middle; }
 .ac-node { fill: rgba(255,255,255,0.03); stroke: var(--rs-border-subtle); stroke-width: 1; }
 .ac-node.k-entry { stroke: var(--rs-accent); }

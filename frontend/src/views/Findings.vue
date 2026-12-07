@@ -17,38 +17,23 @@
           批量标记待复测 ({{ selectedIds.length }})
         </el-button>
         <el-button size="small" @click="openRetestQueue">
-          复测队列<el-badge v-if="retestCount" :value="retestCount" style="margin-left:6px" />
+          复测队列<el-badge v-if="retestCount" :value="retestCount" class="rs-ml-8" />
         </el-button>
         <el-button size="small" @click="linkAssets" :loading="linking">关联资产</el-button>
         <el-button type="primary" size="small" @click="showAdd = true"><el-icon><Plus /></el-icon> 手动录入</el-button>
       </div>
     </div>
 
-    <div class="rs-mini-strip">
-      <div class="rs-mini">
-        <span class="rs-mini__label">严重</span>
-        <span class="rs-mini__value rs-mini__value--danger">{{ stats.critical || 0 }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">高危</span>
-        <span class="rs-mini__value rs-mini__value--warning">{{ stats.high || 0 }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">中危</span>
-        <span class="rs-mini__value rs-mini__value--accent">{{ stats.medium || 0 }}</span>
-      </div>
-      <div class="rs-mini">
-        <span class="rs-mini__label">修复率</span>
-        <span class="rs-mini__value rs-mini__value--success">{{ stats.fix_rate || 0 }}<span style="font-size: 0.55em; opacity: 0.7">%</span></span>
-      </div>
-    </div>
+    <!-- 统计条 = 筛选面：点「严重 12」直接把 severity 设成 critical，
+         不用再去下面的下拉里选一次。修复率没有可筛的值，只展示。 -->
+    <RsFacets v-model="severityFacet" :items="facetItems" label="漏洞统计与筛选" />
 
     <div class="rs-toolbar">
-      <el-select v-model="filterSev" placeholder="全部等级" clearable style="width: 130px;" @change="currentPage = 1; load()">
+      <el-select v-model="filterSev" placeholder="全部等级" clearable class="rs-w-130" @change="currentPage = 1; load()">
         <el-option value="critical" label="严重" /><el-option value="high" label="高危" />
         <el-option value="medium" label="中危" /><el-option value="low" label="低危" />
       </el-select>
-      <el-select v-model="filterStatus" placeholder="全部状态" clearable style="width: 140px;" @change="currentPage = 1; load()">
+      <el-select v-model="filterStatus" placeholder="全部状态" clearable class="rs-w-140" @change="currentPage = 1; load()">
         <el-option value="unfixed" label="未修复" /><el-option value="fixing" label="修复中" />
         <el-option value="fixed" label="已修复" />
       </el-select>
@@ -56,9 +41,9 @@
       <span class="rs-toolbar__hint">共 {{ totalFindings }} 条</span>
     </div>
 
-    <el-table v-loading="loading" :data="findings" style="width: 100%;" @selection-change="onSelect" @row-click="openDetail">
+    <el-table v-loading="loading" :data="findings" class="rs-w-full" @selection-change="onSelect" @row-click="openDetail">
       <template #empty>
-        <div v-if="loading" style="height: 160px" />
+        <div v-if="loading" class="fv-loading" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"
@@ -89,7 +74,7 @@
               {{ {high:'高', medium:'中', low:'低'}[row.confidence] || row.confidence }}
             </el-tag>
           </el-tooltip>
-          <span v-else style="color: var(--rs-text-3)">-</span>
+          <span v-else class="rs-cell-sub">—</span>
         </template>
       </el-table-column>
       <el-table-column prop="cvss_score" label="CVSS" width="70">
@@ -97,10 +82,10 @@
       </el-table-column>
       <el-table-column prop="combined_risk_score" label="综合风险" width="90">
         <template #default="{ row }">
-          <span v-if="row.combined_risk_score" :style="{ color: row.combined_risk_score >= 8 ? 'var(--rs-danger)' : row.combined_risk_score >= 5 ? 'var(--rs-warning)' : 'var(--rs-success)' }">
+          <span v-if="row.combined_risk_score" class="rs-num" :class="riskClass(row.combined_risk_score)">
             {{ row.combined_risk_score }}
           </span>
-          <span v-else style="color: var(--rs-text-secondary);">-</span>
+          <span v-else class="rs-cell-sub">—</span>
         </template>
       </el-table-column>
       <el-table-column prop="found_by" label="来源" width="100" />
@@ -127,57 +112,57 @@
     </el-table>
 
     <!-- Finding Detail Drawer -->
-    <el-pagination v-if="totalFindings > pageSize" :current-page="currentPage" :page-size="pageSize" :total="totalFindings" @current-change="(p) => { currentPage = p; load() }" layout="prev, pager, next, total" style="margin-top: 12px; justify-content: flex-end;" />
+    <el-pagination v-if="totalFindings > pageSize" :current-page="currentPage" :page-size="pageSize" :total="totalFindings" @current-change="(p) => { currentPage = p; load() }" layout="prev, pager, next, total" class="rs-mt-12 fv-pager" />
 
     <el-drawer v-model="showDetail" :title="detailFinding?.title" size="600px">
-      <div v-if="detailFinding" style="padding: 0 8px;">
-        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+      <div v-if="detailFinding">
+        <div class="fv-row rs-mb-16">
           <span class="severity-badge" :class="detailFinding.severity">{{ detailFinding.severity }}</span>
           <el-tag size="small">{{ detailFinding.vuln_type }}</el-tag>
           <el-tag v-if="detailFinding.cvss_score" size="small" type="warning">CVSS {{ detailFinding.cvss_score }}</el-tag>
         </div>
 
-        <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">漏洞描述</h4>
-        <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary);">{{ detailFinding.description || '无描述' }}</div>
+        <h4 class="fv-h4">漏洞描述</h4>
+        <div class="rs-pre-wrap">{{ detailFinding.description || '无描述' }}</div>
 
         <template v-if="detailFinding.confidence">
-          <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">置信度</h4>
-          <div style="display: flex; align-items: center; gap: 8px;">
+          <h4 class="fv-h4">置信度</h4>
+          <div class="fv-row">
             <el-tag :type="detailFinding.confidence === 'high' ? 'success' : detailFinding.confidence === 'medium' ? 'warning' : 'info'" size="small">
               {{ {high:'高置信度', medium:'中置信度', low:'低置信度'}[detailFinding.confidence] || detailFinding.confidence }}
             </el-tag>
-            <span v-if="detailFinding.confidence_reason" style="font-size: 12px; color: var(--rs-text-3);">
+            <span v-if="detailFinding.confidence_reason" class="fv-note">
               {{ detailFinding.confidence_reason }}
             </span>
           </div>
-          <div v-if="detailFinding.confidence === 'low'" style="margin-top: 8px; font-size: 12px; color: var(--rs-warning);">
+          <div v-if="detailFinding.confidence === 'low'" class="fv-note fv-note--warning rs-mt-8">
             ⚠ 此项为待验证线索，建议人工确认后再决定是否上报
           </div>
         </template>
 
         <template v-if="detailFinding.detail">
-          <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">问题说明</h4>
-          <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary); line-height: 1.7;">{{ detailFinding.detail }}</div>
+          <h4 class="fv-h4">问题说明</h4>
+          <div class="rs-pre-wrap">{{ detailFinding.detail }}</div>
         </template>
 
         <template v-if="detailFinding.solution">
-          <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">修复建议</h4>
-          <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary); line-height: 1.7;">{{ detailFinding.solution }}</div>
+          <h4 class="fv-h4">修复建议</h4>
+          <div class="rs-pre-wrap">{{ detailFinding.solution }}</div>
         </template>
 
-        <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">复现步骤</h4>
-        <div style="font-size: 13px; white-space: pre-wrap; color: var(--rs-text-secondary);">
+        <h4 class="fv-h4">复现步骤</h4>
+        <div class="rs-pre-wrap">
           <template v-if="detailFinding.curl_command">{{ detailFinding.curl_command }}</template>
           <template v-else-if="detailFinding.evidence">技术细节见该条目的 evidence 字段</template>
           <template v-else>无复现步骤</template>
         </div>
 
-        <div style="margin: 12px 0;">
+        <div class="fv-split">
           <el-button size="small" @click="aiGenerateDesc" :loading="aiGenerating">AI 生成描述/修复建议</el-button>
         </div>
 
-        <h4 style="margin: 16px 0 8px; color: var(--rs-text-primary);">修复状态</h4>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <h4 class="fv-h4">修复状态</h4>
+        <div class="fv-row fv-row--wrap">
           <el-button size="small" :type="detailFinding.fix_status === 'fixed' ? 'success' : ''" @click="updateStatus(detailFinding.id, 'fixed')">已修复</el-button>
           <el-button size="small" :type="detailFinding.fix_status === 'fixing' ? 'warning' : ''" @click="updateStatus(detailFinding.id, 'fixing')">修复中</el-button>
           <el-button size="small" :type="detailFinding.fix_status === 'unfixed' ? 'danger' : ''" @click="updateStatus(detailFinding.id, 'unfixed')">未修复</el-button>
@@ -186,13 +171,13 @@
         </div>
 
         <!-- Risk Acceptance -->
-        <div v-if="detailFinding.fix_status === 'accepted'" class="rs-hint rs-hint--warning" style="margin-top: 12px;">
-          <div style="font-size: 13px; color: var(--rs-warning);">客户已接受该风险</div>
+        <div v-if="detailFinding.fix_status === 'accepted'" class="rs-hint rs-hint--warning rs-mt-12">
+          <div class="fv-note fv-note--warning">客户已接受该风险</div>
         </div>
 
         <!-- Screenshots for this finding -->
-        <div style="margin-top: 16px;">
-          <h4 style="margin-bottom: 8px; color: var(--rs-text-primary);">截图证据</h4>
+        <div class="rs-mt-16">
+          <h4 class="fv-h4">截图证据</h4>
           <el-upload
             :action="`/api/v1/projects/${pid}/screenshots?finding_id=${detailFinding.id}`"
             :headers="uploadHeaders"
@@ -202,54 +187,54 @@
           >
             <el-button size="small">上传截图</el-button>
           </el-upload>
-          <div v-if="findingScreenshots.length" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;">
-            <img v-for="s in findingScreenshots" :key="s.id" :src="s.view_url" style="width: 120px; border-radius: 4px; cursor: pointer;" @click="previewImage(s.view_url)" />
+          <div v-if="findingScreenshots.length" class="fv-shots rs-mt-8">
+            <button v-for="s in findingScreenshots" :key="s.id" type="button" class="fv-shot" @click="previewImage(s.view_url)"><img :src="s.view_url" :alt="s.caption || '漏洞截图'" /></button>
           </div>
         </div>
 
-        <div style="margin-top: 16px; border: 1px solid var(--rs-border); border-radius: 6px; padding: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h4 style="margin: 0; color: var(--rs-text-primary);">整改复测</h4>
+        <div class="fv-box rs-mt-16">
+          <div class="rs-flex-between">
+            <h4 class="fv-h4 fv-h4--flat">整改复测</h4>
             <el-tag :type="detailFinding.retest_result === 'fixed' ? 'success' : detailFinding.retest_result === 'still' ? 'danger' : 'info'" size="small">
               {{ detailFinding.retest_result === 'fixed' ? '复测通过' : detailFinding.retest_result === 'still' ? '仍存在' : '未复测' }}
             </el-tag>
           </div>
-          <div v-if="detailFinding.retested_at" style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 6px;">
+          <div v-if="detailFinding.retested_at" class="fv-note fv-note--sm rs-mt-6">
             上次复测：{{ detailFinding.retested_at.slice(0, 19).replace('T', ' ') }}
           </div>
 
-          <div style="margin-top: 10px;">
+          <div class="rs-mt-8">
             <el-input v-model="retestForm.curl" type="textarea" :rows="2" placeholder="复测用的命令（可留空）" />
-            <el-input v-model="retestForm.response" type="textarea" :rows="2" placeholder="复测输出 / 关键证据（可留空）" style="margin-top: 6px" />
-            <el-input v-model="retestForm.note" placeholder="结论说明，比如：参数化查询已生效" style="margin-top: 6px" />
+            <el-input v-model="retestForm.response" type="textarea" :rows="2" placeholder="复测输出 / 关键证据（可留空）" class="rs-mt-6" />
+            <el-input v-model="retestForm.note" placeholder="结论说明，比如：参数化查询已生效" class="rs-mt-6" />
           </div>
-          <div style="margin-top: 10px;">
+          <div class="rs-mt-8">
             <el-button size="small" type="success" :loading="retesting" @click="doRetest('fixed')">复测通过（已修复）</el-button>
             <el-button size="small" type="danger" :loading="retesting" @click="doRetest('still')">仍然存在</el-button>
           </div>
         </div>
 
-        <div style="margin-top: 16px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <h4 style="margin: 0; color: var(--rs-text-primary);">取证记录</h4>
+        <div class="rs-mt-16">
+          <div class="rs-flex-between rs-mb-8">
+            <h4 class="fv-h4 fv-h4--flat">取证记录</h4>
             <el-button size="small" type="primary" plain @click="showEvidenceForm = !showEvidenceForm">
               {{ showEvidenceForm ? '收起' : '+ 添加' }}
             </el-button>
           </div>
 
-          <div v-if="showEvidenceForm" style="border: 1px solid var(--rs-border); border-radius: 6px; padding: 12px; margin-bottom: 12px;">
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin-bottom: 6px;">
+          <div v-if="showEvidenceForm" class="fv-box rs-mb-12">
+            <div class="fv-note fv-note--sm rs-mb-6">
               复现命令（在你自己的终端跑，平台不代为请求）
             </div>
             <el-input
               v-model="evidenceForm.curl" type="textarea" :rows="4"
               placeholder='curl -i -X POST http://target/api -H "Content-Type: application/json" -d @payload.json'
             />
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin: 10px 0 6px;">响应或关键输出</div>
+            <div class="fv-note fv-note--sm fv-field-label">响应或关键输出</div>
             <el-input v-model="evidenceForm.response" type="textarea" :rows="4" placeholder="粘贴状态码、响应体或命令输出" />
-            <div style="font-size: 11px; color: var(--rs-text-secondary); margin: 10px 0 6px;">说明</div>
+            <div class="fv-note fv-note--sm fv-field-label">说明</div>
             <el-input v-model="evidenceForm.note" placeholder="这条证据证明了什么" />
-            <div style="margin-top: 10px;">
+            <div class="rs-mt-8">
               <el-button size="small" type="primary" :loading="savingEvidence" @click="saveEvidence">保存</el-button>
             </div>
           </div>
@@ -267,12 +252,12 @@
               <pre v-if="it.response" class="ev-pre">{{ it.response }}</pre>
             </div>
           </div>
-          <div v-else style="font-size: 12px; color: var(--rs-text-secondary);">
+          <div v-else class="rs-note">
             还没有取证记录。报告里的"复现步骤"主要靠这里。
           </div>
 
           <!-- 兼容旧的单对象结构 -->
-          <div v-if="legacyEvidence" style="margin-top: 12px;">
+          <div v-if="legacyEvidence" class="rs-mt-12">
             <div class="ev-label">旧格式证据</div>
             <pre class="ev-pre">{{ JSON.stringify(legacyEvidence, null, 2) }}</pre>
           </div>
@@ -316,10 +301,10 @@
 
     <!-- 复测队列：待复测 + 复测未通过。渗透测试的核心闭环，原来只能一条条查 -->
     <el-dialog v-model="retestQueueVisible" title="复测队列" width="880px">
-      <div style="margin-bottom: 12px; font-size: 12px; color: var(--rs-text-secondary);">
+      <div class="rs-note rs-mb-12">
         待复测 {{ retestQueue.length }} 条。客户说修完了的，逐条验证后在这里写结论。
       </div>
-      <el-table :data="retestQueue" size="small" style="width: 100%" max-height="480">
+      <el-table :data="retestQueue" size="small" class="rs-w-full" max-height="480">
         <el-table-column prop="title" label="漏洞" min-width="240" />
         <el-table-column prop="severity" label="等级" width="80">
           <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
@@ -351,7 +336,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 import { logSessionActivity } from '../stores/api'
-import { RsState } from '../components/ui'
+import { RsState, RsFacets } from '../components/ui'
 
 const route = useRoute()
 const pid = route.params.id
@@ -363,6 +348,21 @@ const showDetail = ref(false)
 const detailFinding = ref(null)
 const selectedIds = ref([])
 const filterSev = ref('')
+// 统计条的选中项与筛选器双向绑定：点统计条等于改下拉，改下拉也会点亮统计条
+/** 综合风险分档：颜色只表达分档，数值本身仍然写出来 */
+const riskClass = (score) => (score >= 8 ? 'is-danger' : score >= 5 ? 'is-warning' : 'is-success')
+
+const severityFacet = computed({
+  get: () => filterSev.value || '',
+  set: (v) => { filterSev.value = v; currentPage.value = 1; load() },
+})
+const facetItems = computed(() => [
+  { label: '总计', value: totalFindings.value },
+  { key: 'critical', label: '严重', value: stats.value.critical || 0, tone: 'danger' },
+  { key: 'high', label: '高危', value: stats.value.high || 0, tone: 'warning' },
+  { key: 'medium', label: '中危', value: stats.value.medium || 0, tone: 'accent' },
+  { label: '修复率', value: stats.value.fix_rate || 0, unit: '%', tone: 'success', hint: '已修复 / 全部' },
+])
 const filterStatus = ref('')
 const form = ref({ title: '', vuln_type: 'sqli', severity: 'high', description: '', detail: '', solution: '' })
 const showRiskAccept = ref(false)

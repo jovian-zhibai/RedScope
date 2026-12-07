@@ -8,14 +8,14 @@
       <el-button size="small" type="primary" @click="showAdd = true" v-if="mode === 'combat'">添加规则</el-button>
     </div>
 
-    <div v-if="mode === 'range'" class="rs-hint" style="margin-bottom: 12px;">
+    <div v-if="mode === 'range'" class="rs-hint rs-mb-12">
       靶场模式：边界检查已关闭，只对公网 IP 做提醒。
     </div>
-    <div v-if="mode === 'research'" class="rs-hint" style="margin-bottom: 12px;">
+    <div v-if="mode === 'research'" class="rs-hint rs-mb-12">
       研究模式：无边界限制。
     </div>
 
-    <el-table :data="rules" style="width: 100%;" v-if="rules.length" v-loading="loading">
+    <el-table :data="rules" class="rs-w-full" v-if="rules.length" v-loading="loading">
       <el-table-column prop="rule_type" label="类型" width="80">
         <template #default="{ row }">
           <el-tag :type="row.rule_type === 'include' ? 'success' : 'danger'" size="small">
@@ -44,8 +44,8 @@
     <RsState v-else state="empty" title="当前模式不需要边界规则" description="靶场与研究模式不做边界拦截。" inline />
 
     <!-- Change Log -->
-    <div v-if="changelog.length" style="margin-top: 20px;">
-      <h3 class="rs-section__title" style="margin-bottom: 8px;">变更历史</h3>
+    <div v-if="changelog.length" class="rs-mt-20">
+      <h3 class="rs-section__title rs-mb-8">变更历史</h3>
       <el-timeline>
         <el-timeline-item v-for="log in changelog" :key="log.id" :timestamp="log.changed_at?.replace('T', ' ').slice(0, 19)" placement="top">
           <span style="font-size: 13px;">

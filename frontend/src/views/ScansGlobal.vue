@@ -43,9 +43,9 @@
       <span class="rs-toolbar__hint">共 {{ tasks.length }} 条</span>
     </div>
 
-    <el-table v-loading="loading" :data="rows" style="width: 100%;" @row-click="goToScan">
+    <el-table v-loading="loading" :data="rows" class="rs-w-full" @row-click="goToScan">
       <template #empty>
-        <div v-if="loading" style="height: 160px" />
+        <div v-if="loading" class="h-160" />
         <RsState
           v-else
           :state="loadError ? 'error' : 'empty'"
