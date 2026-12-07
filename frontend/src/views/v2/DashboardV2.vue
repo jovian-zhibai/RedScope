@@ -4,8 +4,7 @@
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">态势总览</h2>
         <p class="rs-page-head__desc">
-          项目的进度、漏洞的走势、引擎的负载。最后同步
-          <span class="rs-mono">{{ lastSync }}</span>。
+          先看「现在该处理什么」，再看趋势。最后同步 <span class="rs-mono">{{ lastSync }}</span>。
         </p>
       </div>
       <div class="rs-page-head__actions">
@@ -20,57 +19,68 @@
       <span class="rs-banner__text">{{ loadError }}</span>
     </div>
 
-    <!-- 「需要关注」条：3 秒测试真正靠的是异常清单，不是图表。
-         只在真有需要处理的事时出现，全是 0 就给一句安心话。 -->
-    <div class="dash-attn" :class="{ 'is-calm': !attention.length }">
-      <template v-if="attention.length">
-        <span class="dash-attn__title">需要关注</span>
-        <button
-          v-for="a in attention"
-          :key="a.key"
-          type="button"
-          class="dash-attn__item"
-          :class="`is-${a.tone}`"
-          @click="a.go && $router.push(a.go)"
+    <!-- ── 作战焦点：一句话说清「现在在打什么、还差什么」 ── -->
+    <section class="dash-focus" aria-label="作战焦点">
+      <div class="dash-focus__left">
+        <span class="dash-focus__eyebrow">作战焦点</span>
+        <el-select
+          v-model="focusProjectId"
+          placeholder="全部项目"
+          clearable
+          size="small"
+          class="dash-focus__select"
         >
-          <span class="dash-attn__label">{{ a.label }}</span>
-          <span class="dash-attn__count">{{ a.count }}</span>
-        </button>
-      </template>
-      <template v-else>
-        <span class="dash-attn__title">需要关注</span>
-        <span class="dash-attn__calm">当前没有到期授权、没有失败扫描、没有未处理的严重漏洞。</span>
-      </template>
-    </div>
+          <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
+        </el-select>
+        <span class="dash-focus__line">{{ focusLine }}</span>
+      </div>
 
-    <!-- 三栏：左 KPI 竖排（带迷你走势） / 中 趋势与分布 / 右 活动流 -->
+      <div class="dash-focus__right">
+        <template v-if="attention.length">
+          <button
+            v-for="a in attention"
+            :key="a.key"
+            type="button"
+            class="dash-chip"
+            :class="`is-${a.tone}`"
+            @click="$router.push(a.go)"
+          >
+            {{ a.label }}
+            <span class="dash-chip__n">{{ a.count }}</span>
+          </button>
+        </template>
+        <span v-else class="dash-focus__calm">没有到期授权、失败扫描或待处理的严重漏洞</span>
+      </div>
+    </section>
+
     <div class="dash-grid">
-      <!-- ── 左：KPI 竖排 ── -->
+      <!-- ── 左：主数字（一个英雄号 + 三个次级） ── -->
       <aside class="dash-rail" aria-label="关键指标">
-        <div class="dash-rail__head">
-          <span class="dash-rail__title">关键指标</span>
-          <span class="dash-rail__hint">vs 前 14 天</span>
-        </div>
-
-        <article v-for="k in kpis" :key="k.key" class="dash-kpi" :class="`is-${k.tone}`">
-          <header class="dash-kpi__head">
-            <span class="dash-kpi__label">{{ k.label }}</span>
-            <span v-if="k.delta !== null" class="dash-kpi__delta" :class="k.delta >= 0 ? 'is-up' : 'is-down'">
-              {{ k.delta >= 0 ? '+' : '' }}{{ k.delta }}%
-            </span>
-          </header>
-
-          <div class="dash-kpi__value">
-            {{ k.value }}<span v-if="k.unit" class="dash-kpi__unit">{{ k.unit }}</span>
+        <article class="dash-hero" :class="`is-${hero.tone}`">
+          <span class="dash-hero__label">{{ hero.label }}</span>
+          <div class="dash-hero__value">
+            {{ hero.value }}<span v-if="hero.unit" class="dash-hero__unit">{{ hero.unit }}</span>
           </div>
-
-          <!-- 迷你走势：只表达方向，不标刻度 -->
           <RsTrendChart
-            v-if="k.spark && k.spark.length > 1"
-            :series="[{ points: k.spark, tone: k.tone }]"
-            :height="34"
+            v-if="hero.spark && hero.spark.length > 1"
+            :series="[{ points: hero.spark, tone: hero.tone }]"
+            :height="40"
           />
-          <span v-else-if="k.note" class="dash-kpi__note">{{ k.note }}</span>
+          <span class="dash-hero__note">{{ hero.note }}</span>
+        </article>
+
+        <article v-for="k in secondaryKpis" :key="k.key" class="dash-kpi" :class="`is-${k.tone}`">
+          <span class="dash-kpi__label">{{ k.label }}</span>
+          <div class="dash-kpi__row">
+            <span class="dash-kpi__value">{{ k.value }}<span v-if="k.unit" class="dash-kpi__unit">{{ k.unit }}</span></span>
+            <RsTrendChart
+              v-if="k.spark && k.spark.length > 1"
+              :series="[{ points: k.spark, tone: k.tone }]"
+              :height="24"
+              class="dash-kpi__spark"
+            />
+          </div>
+          <span class="dash-kpi__note">{{ k.note }}</span>
         </article>
 
         <div class="dash-sys">
@@ -95,13 +105,15 @@
         </div>
       </aside>
 
-      <!-- ── 中：趋势 + 分布 + 最新漏洞 ── -->
+      <!-- ── 中：趋势满宽，下面并排「扫描健康度」与「严重度分布」 ── -->
       <main class="dash-main">
         <section class="dash-card">
           <div class="dash-card__head">
             <div>
-              <h3 class="dash-card__title">近 14 天新增漏洞</h3>
-              <p class="dash-card__sub">按发现日期统计 · 样本 {{ allFindings.length }} 条</p>
+              <h3 class="dash-card__title">近 {{ DAYS }} 天新增漏洞</h3>
+              <p class="dash-card__sub">
+                按发现日期统计 · {{ scopeNote }}
+              </p>
             </div>
             <span class="rs-status" :class="trend.delta >= 0 ? 'failed' : 'done'">
               {{ trend.delta >= 0 ? '较前一周 +' + trend.delta + '%' : '较前一周 ' + trend.delta + '%' }}
@@ -123,57 +135,68 @@
                 { label: '其中严重/高危', points: trend.criticalSeries, tone: 'danger' },
               ]"
               :labels="trend.labels"
-              :height="132"
+              :height="150"
             />
           </RsState>
         </section>
 
-        <section class="dash-card">
-          <div class="dash-card__head">
-            <h3 class="dash-card__title">严重度分布</h3>
-            <span class="dash-card__sub">全部 {{ allFindings.length }} 条</span>
-          </div>
-          <RsState v-if="!allFindings.length && !loading" state="empty" title="还没有漏洞数据" inline bare />
-          <RsDistBar v-else :items="sevItems" />
-        </section>
+        <div class="dash-pair">
+          <!-- 扫描健康度：回答「引擎到底跑起来了没有」 -->
+          <section class="dash-card">
+            <div class="dash-card__head">
+              <div>
+                <h3 class="dash-card__title">扫描健康度</h3>
+                <p class="dash-card__sub">{{ scanHealth.caption }}</p>
+              </div>
+              <el-button text size="small" @click="$router.push('/v2/scanning')">全部 →</el-button>
+            </div>
 
-        <section class="dash-card dash-card--grow">
-          <div class="dash-card__head">
-            <h3 class="dash-card__title">最新漏洞</h3>
-            <el-button text size="small" @click="$router.push('/v2/vulns')">全部 →</el-button>
-          </div>
-          <RsState
-            :state="findingsState"
-            :error="loadError"
-            empty-title="还没有扫出漏洞"
-            empty-description="先建项目 → 配授权范围 → 起一轮扫描，结果会自动汇到这里。"
-            action-text="去项目管理"
-            loading-title="正在读取最新漏洞…"
-            inline
-            bare
-            @retry="loadAll"
-            @action="$router.push('/v2/projects')"
-          >
-            <table class="dash-table">
-              <thead>
-                <tr><th>等级</th><th>漏洞</th><th>目标</th><th>发现时间</th></tr>
-              </thead>
-              <tbody>
-                <tr v-for="f in recentFindings.slice(0, 8)" :key="f.id" @click="goToFinding(f)">
-                  <td><span class="rs-sev" :class="f.severity">{{ sevLabel[f.severity] || f.severity }}</span></td>
-                  <td class="dash-table__primary">
-                    <span class="rs-ellipsis">{{ f.title }}</span>
-                  </td>
-                  <td class="rs-mono dash-table__meta">{{ f.host || '—' }}</td>
-                  <td class="rs-mono dash-table__meta">{{ dateOf(f) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </RsState>
-        </section>
+            <div class="dash-scan">
+              <div class="dash-scan__rate">
+                <span class="dash-scan__value" :class="scanHealth.rateClass">{{ scanHealth.rate }}<span class="dash-scan__unit">%</span></span>
+                <span class="dash-scan__label">完成率</span>
+              </div>
+              <div class="dash-scan__facts">
+                <span><b class="rs-text-success">{{ scanHealth.completed }}</b> 完成</span>
+                <span><b class="rs-text-danger">{{ scanHealth.failed }}</b> 失败/中止</span>
+                <span><b>{{ scanHealth.running }}</b> 运行中</span>
+              </div>
+            </div>
+
+            <div v-if="scanHealth.recent.length" class="dash-scan__strip" role="img" :aria-label="scanHealth.caption">
+              <button
+                v-for="s in scanHealth.recent"
+                :key="s.id"
+                type="button"
+                class="dash-scan__cell"
+                :class="`is-${scanHealth.statusTone(s.status)}`"
+                :title="`${s.task_name} · ${scanStatusLabel[s.status] || s.status} · ${dateOf(s)} · 发现 ${s.vulns_found || 0}`"
+                @click="openScan(s)"
+              />
+            </div>
+            <p v-else class="rs-hint">还没有扫描记录。先建项目 → 起一轮扫描，这里会显示每一轮的结果。</p>
+
+            <p v-if="scanHealth.lastFailure" class="dash-scan__fail">
+              最近一次失败：{{ scanHealth.lastFailure.task_name }}（{{ dateOf(scanHealth.lastFailure) }}）
+              <el-button text size="small" type="primary" @click="openScan(scanHealth.lastFailure)">看日志</el-button>
+            </p>
+          </section>
+
+          <!-- 严重度分布 -->
+          <section class="dash-card">
+            <div class="dash-card__head">
+              <div>
+                <h3 class="dash-card__title">严重度分布</h3>
+                <p class="dash-card__sub">{{ distributionCaption }}</p>
+              </div>
+            </div>
+            <RsState v-if="!scopedFindings.length && !loading" state="empty" title="还没有漏洞数据" inline bare />
+            <RsDistBar v-else :items="sevItems" />
+          </section>
+        </div>
       </main>
 
-      <!-- ── 右：活动流 ── -->
+      <!-- ── 右：活动流（扫描与漏洞合成一条时间线） ── -->
       <aside class="dash-feed" aria-label="活动流">
         <div class="dash-feed__head">
           <span class="dash-feed__title">活动流</span>
@@ -190,12 +213,14 @@
         />
         <ol v-else class="dash-feed__list">
           <li v-for="(it, i) in feed" :key="i" class="dash-feed__item" :class="`is-${it.tone}`">
-            <span class="dash-feed__dot" aria-hidden="true" />
-            <div class="dash-feed__body">
-              <span class="dash-feed__label">{{ it.label }}</span>
-              <span class="dash-feed__text rs-ellipsis">{{ it.text }}</span>
-            </div>
-            <span class="rs-mono dash-feed__time">{{ it.time }}</span>
+            <button type="button" class="dash-feed__btn" @click="it.go && it.go()">
+              <span class="dash-feed__dot" aria-hidden="true" />
+              <span class="dash-feed__body">
+                <span class="dash-feed__label">{{ it.label }}</span>
+                <span class="dash-feed__text rs-ellipsis">{{ it.text }}</span>
+              </span>
+              <span class="rs-mono dash-feed__time">{{ it.time }}</span>
+            </button>
           </li>
         </ol>
       </aside>
@@ -205,11 +230,17 @@
       <el-form :model="scanForm" label-width="100px">
         <el-form-item label="选择项目" required>
           <el-select v-model="scanForm.project_id" placeholder="选择项目" class="rs-w-full">
-            <el-option v-for="proj in recentProjects" :key="proj.id" :value="proj.id" :label="proj.name" />
+            <el-option v-for="proj in projectOptions" :key="proj.id" :value="proj.id" :label="proj.name" />
           </el-select>
         </el-form-item>
         <el-form-item label="扫描目标" required>
-          <el-input v-model="scanForm.targetsText" type="textarea" :rows="4" class="rs-textarea--code" placeholder="每行一个目标&#10;http://192.168.1.100:8080&#10;10.0.0.0/24&#10;example.com" />
+          <el-input
+            v-model="scanForm.targetsText"
+            type="textarea"
+            :rows="4"
+            class="rs-textarea--code"
+            placeholder="每行一个目标&#10;http://192.168.1.100:8080&#10;10.0.0.0/24&#10;example.com"
+          />
         </el-form-item>
         <el-form-item label="扫描策略">
           <el-radio-group v-model="scanForm.strategy">
@@ -230,43 +261,101 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../../stores/api'
 import { RsState, RsTrendChart, RsDistBar } from '../../components/ui'
 
 const router = useRouter()
-const stats = ref({ activeProjects: 0, totalFindings: 0, criticalHigh: 0, fixRate: 0, pluginCount: 0 })
+
+const DAYS = 14
+const scanStatusLabel = {
+  pending: '排队中',
+  running: '运行中',
+  completed: '已完成',
+  failed: '失败',
+  stopped: '已中止',
+}
+
+const stats = ref({ activeProjects: 0, totalFindings: 0, criticalHigh: 0, fixRate: 0 })
+const findingStats = ref({ total: 0, critical: 0, high: 0 })
 const recentProjects = ref([])
+const projectOptions = ref([])
 const activeScans = ref([])
 const recentFindings = ref([])
 const allFindings = ref([])
+const allScans = ref([])
 const health = ref({ database: 'ok', redis: 'ok' })
+const focusProjectId = ref(null)
+
 const showQuickScan = ref(false)
 const scanning = ref(false)
 const scanForm = ref({ project_id: null, targetsText: '', strategy: 'standard' })
 const lastSync = ref('—')
-
 const loading = ref(true)
 const loadError = ref('')
 
-const sevLabel = { critical: 'CRIT', high: 'HIGH', medium: 'MED', low: 'LOW', info: 'INFO' }
-const DAYS = 14
+/* ── 作用域：全部项目 / 单个项目 ─────────────────────────────
+   只做本地过滤，不加接口参数。标注口径比数字好看重要 ——
+   /global/findings 只返回最近 100 条，/global/scans 最近 50 条，
+   所以凡是基于样本算出来的数字，说明里都要写清样本量。 */
+const scopedFindings = computed(() =>
+  focusProjectId.value ? allFindings.value.filter((f) => f.project_id === focusProjectId.value) : allFindings.value,
+)
+const scopedScans = computed(() =>
+  focusProjectId.value ? allScans.value.filter((s) => s.project_id === focusProjectId.value) : allScans.value,
+)
+const scopedRecentFindings = computed(() =>
+  focusProjectId.value
+    ? recentFindings.value.filter((f) => f.project_id === focusProjectId.value)
+    : recentFindings.value,
+)
+const scopedActiveScans = computed(() =>
+  focusProjectId.value ? activeScans.value.filter((s) => s.project_id === focusProjectId.value) : activeScans.value,
+)
 
-const findingsState = computed(() => (loading.value ? 'loading' : loadError.value ? 'error' : recentFindings.value.length ? 'ready' : 'empty'))
-const trendState = computed(() => {
-  if (loading.value) return 'loading'
-  if (loadError.value) return 'error'
-  return trend.value.series.some((v) => v > 0) ? 'ready' : 'empty'
+const focusedProject = computed(() =>
+  focusProjectId.value ? projectOptions.value.find((p) => p.id === focusProjectId.value) : null,
+)
+
+const sampleLimited = computed(() => findingStats.value.total > allFindings.value.length)
+const scopeNote = computed(() =>
+  sampleLimited.value ? `按最近 ${allFindings.value.length} 条统计（共 ${findingStats.value.total} 条）` : `共 ${allFindings.value.length} 条`,
+)
+const distributionCaption = computed(() =>
+  focusProjectId.value
+    ? `该项目最近 ${scopedFindings.value.length} 条`
+    : sampleLimited.value
+      ? `最近 ${allFindings.value.length} 条（共 ${findingStats.value.total} 条）`
+      : `全部 ${allFindings.value.length} 条`,
+)
+
+/* ── 授权剩余天数：实战模式下这是合规红线 ── */
+const authDaysLeft = computed(() => {
+  const end = focusedProject.value?.auth_end_date
+  if (!end) return null
+  const t = new Date(`${end}T23:59:59`).getTime()
+  return Math.ceil((t - Date.now()) / 86400000)
 })
 
-function dateOf(f) {
-  const raw = f.created_at || f.found_at || f.discovered_at
-  return raw ? String(raw).replace('T', ' ').slice(5, 16) : '—'
-}
+const focusLine = computed(() => {
+  const p = focusedProject.value
+  if (!p) {
+    const proj = stats.value.activeProjects
+    const scans = activeScans.value.length
+    return `${proj} 个项目 · ${findingStats.value.total} 条漏洞 · ${scans ? scans + ' 轮扫描进行中' : '当前没有扫描在跑'}`
+  }
+  const parts = [p.client_name || '未填客户名', p.mode === 'combat' ? '实战' : p.mode === 'range' ? '靶场' : '研究']
+  if (p.auth_end_date) {
+    const d = authDaysLeft.value
+    parts.push(d === null ? '' : d < 0 ? `授权已过期 ${-d} 天` : `授权剩 ${d} 天`)
+  }
+  parts.push(`${p.asset_count ?? 0} 个资产`, `${p.finding_count ?? 0} 条漏洞`)
+  return parts.filter(Boolean).join(' · ')
+})
 
-/** 近 14 天逐日聚合：趋势图和小走势都从这里取，避免两套口径 */
+/* ── 主数字 ─────────────────────────────────────────────── */
 function dailySeries(items, pickValue) {
   const buckets = new Array(DAYS).fill(0)
   const labels = []
@@ -288,9 +377,82 @@ function dailySeries(items, pickValue) {
   return { series: buckets, labels }
 }
 
+const isCritHigh = (f) => f.severity === 'critical' || f.severity === 'high'
+const unfixedCritHigh = computed(() => scopedFindings.value.filter((f) => isCritHigh(f) && f.fix_status !== 'fixed'))
+
+const hero = computed(() => {
+  const spark = dailySeries(scopedFindings.value, (f) => (isCritHigh(f) ? 1 : 0)).series
+  const scoped = !!focusProjectId.value
+  const value = scoped
+    ? scopedFindings.value.filter(isCritHigh).length
+    : stats.value.criticalHigh
+  return {
+    label: scoped ? '该项目 严重 / 高危' : '严重 / 高危',
+    value,
+    unit: '条',
+    tone: 'danger',
+    spark,
+    note: `${unfixedCritHigh.value.length} 条未修复 · 其中 ${scopedFindings.value.filter((f) => isCritHigh(f) && f.fix_status === 'retest_pending').length} 条待复测`,
+  }
+})
+
+const scanHealth = computed(() => {
+  const items = scopedScans.value
+  const finished = items.filter((s) => s.status === 'completed' || s.status === 'failed' || s.status === 'stopped')
+  const completed = items.filter((s) => s.status === 'completed').length
+  const failed = items.filter((s) => s.status === 'failed' || s.status === 'stopped').length
+  const running = items.filter((s) => s.status === 'running' || s.status === 'pending').length
+  const rate = finished.length ? Math.round((completed / finished.length) * 100) : null
+  const lastFailure = items.find((s) => s.status === 'failed' || s.status === 'stopped') || null
+  return {
+    completed,
+    failed,
+    running,
+    rate: rate === null ? '—' : rate,
+    rateClass: rate === null ? '' : rate >= 80 ? 'is-good' : rate >= 50 ? 'is-mid' : 'is-bad',
+    recent: items.slice(0, 12),
+    lastFailure,
+    caption: focusProjectId.value
+      ? `该项目最近 ${items.length} 轮扫描`
+      : `最近 ${items.length} 轮扫描（全局最新 50 轮内）`,
+    statusTone: (s) =>
+      s === 'completed' ? 'ok' : s === 'failed' || s === 'stopped' ? 'bad' : s === 'running' || s === 'pending' ? 'run' : 'idle',
+  }
+})
+
+const secondaryKpis = computed(() => [
+  {
+    key: 'fix',
+    label: '修复率',
+    value: stats.value.fixRate,
+    unit: '%',
+    tone: 'success',
+    spark: null,
+    note: stats.value.totalFindings ? `${stats.value.totalFindings} 条漏洞中已修复的比例` : '暂无数据',
+  },
+  {
+    key: 'scan',
+    label: '扫描完成率',
+    value: scanHealth.value.rate,
+    unit: scanHealth.value.rate === '—' ? '' : '%',
+    tone: 'accent',
+    spark: null,
+    note: `${scanHealth.value.completed} 完成 / ${scanHealth.value.failed} 失败`,
+  },
+  {
+    key: 'recent',
+    label: `近 ${DAYS} 天新增`,
+    value: trend.value.series.reduce((a, b) => a + b, 0),
+    unit: '条',
+    tone: 'warning',
+    spark: trend.value.series,
+    note: trend.value.delta >= 0 ? `较前一周 +${trend.value.delta}%` : `较前一周 ${trend.value.delta}%`,
+  },
+])
+
 const trend = computed(() => {
-  const all = dailySeries(allFindings.value)
-  const crit = dailySeries(allFindings.value, (f) => (f.severity === 'critical' || f.severity === 'high' ? 1 : 0))
+  const all = dailySeries(scopedFindings.value)
+  const crit = dailySeries(scopedFindings.value, (f) => (isCritHigh(f) ? 1 : 0))
   const last7 = all.series.slice(-7).reduce((a, b) => a + b, 0)
   const prev7 = all.series.slice(0, 7).reduce((a, b) => a + b, 0)
   const delta = prev7 ? Math.round(((last7 - prev7) / prev7) * 100) : last7 > 0 ? 100 : 0
@@ -299,7 +461,7 @@ const trend = computed(() => {
 
 const sevItems = computed(() => {
   const acc = { critical: 0, high: 0, medium: 0, low: 0 }
-  for (const f of allFindings.value) if (acc[f.severity] !== undefined) acc[f.severity]++
+  for (const f of scopedFindings.value) if (acc[f.severity] !== undefined) acc[f.severity]++
   return [
     { label: '严重', value: acc.critical, tone: 'danger' },
     { label: '高危', value: acc.high, tone: 'warning' },
@@ -308,111 +470,106 @@ const sevItems = computed(() => {
   ]
 })
 
-/** 左侧 KPI 竖排：每个指标一条走势，回答「在变好还是变坏」 */
-const kpis = computed(() => {
-  const projSeries = dailySeries(recentProjects.value).series
-  const critSeries = dailySeries(recentFindings.value, (f) => (f.severity === 'critical' || f.severity === 'high' ? 1 : 0)).series
-  return [
-    {
-      key: 'projects',
-      label: '活跃项目',
-      value: stats.value.activeProjects,
-      tone: 'accent',
-      spark: projSeries,
-      note: `${recentProjects.value.length} 个项目在册`,
-    },
-    {
-      key: 'findings',
-      label: '累计漏洞',
-      value: stats.value.totalFindings,
-      tone: 'warning',
-      spark: trend.value.series,
-      note: '按发现日期统计',
-    },
-    {
-      key: 'critical',
-      label: '严重 / 高危',
-      value: stats.value.criticalHigh,
-      tone: 'danger',
-      spark: critSeries,
-      note: stats.value.totalFindings
-        ? `占 ${Math.round((stats.value.criticalHigh / stats.value.totalFindings) * 100)}%`
-        : '暂无数据',
-    },
-    {
-      key: 'fix',
-      label: '修复率',
-      value: stats.value.fixRate,
-      unit: '%',
-      tone: 'success',
-      spark: null,
-      note: `${stats.value.totalFindings - stats.value.criticalHigh} 条非高危待处理`,
-    },
-  ]
+const trendState = computed(() => {
+  if (loading.value) return 'loading'
+  if (loadError.value) return 'error'
+  return trend.value.series.some((v) => v > 0) ? 'ready' : 'empty'
 })
 
-/**
- * 需要关注：把「应该现在处理」的事挑出来。
- * 这是我对「三秒测试」的答案 —— 图表说明发生了什么，清单说明要做什么。
- */
+/* ── 需要关注：只列「现在能动手」的事 ───────────────────── */
 const attention = computed(() => {
-  const now = Date.now()
-  const soon = now + 7 * 86400000
   const out = []
+  const projects = focusedProject.value ? [focusedProject.value] : stats.value.activeProjects && projectOptions.value.length
+    ? projectOptions.value
+    : recentProjects.value
 
-  const expired = recentProjects.value.filter((p) => p.auth_end_date && new Date(`${p.auth_end_date}T23:59:59`).getTime() < now)
-  if (expired.length) out.push({ key: 'expired', label: '授权已过期', count: expired.length, tone: 'danger', go: '/v2/projects' })
+  if (!focusProjectId.value) {
+    const now = Date.now()
+    const soon = now + 7 * 86400000
+    const dated = projects.filter((p) => p.auth_end_date)
+    const expired = dated.filter((p) => new Date(`${p.auth_end_date}T23:59:59`).getTime() < now)
+    if (expired.length) out.push({ key: 'expired', label: '授权已过期', count: expired.length, tone: 'danger', go: '/v2/projects' })
+    const expiring = dated.filter((p) => {
+      const t = new Date(`${p.auth_end_date}T23:59:59`).getTime()
+      return t >= now && t <= soon
+    })
+    if (expiring.length) out.push({ key: 'expiring', label: '7 天内到期', count: expiring.length, tone: 'warning', go: '/v2/projects' })
+  } else if (authDaysLeft.value !== null && authDaysLeft.value <= 7) {
+    out.push({
+      key: 'expiring',
+      label: authDaysLeft.value < 0 ? '授权已过期' : '授权 7 天内到期',
+      count: Math.abs(authDaysLeft.value),
+      tone: authDaysLeft.value < 0 ? 'danger' : 'warning',
+      go: `/v2/projects/${focusProjectId.value}`,
+    })
+  }
 
-  const expiring = recentProjects.value.filter((p) => {
-    if (!p.auth_end_date) return false
-    const t = new Date(`${p.auth_end_date}T23:59:59`).getTime()
-    return t >= now && t <= soon
-  })
-  if (expiring.length) out.push({ key: 'expiring', label: '7 天内到期', count: expiring.length, tone: 'warning', go: '/v2/projects' })
+  if (unfixedCritHigh.value.length) {
+    out.push({
+      key: 'critical',
+      label: '严重/高危未修复',
+      count: unfixedCritHigh.value.length,
+      tone: 'danger',
+      go: focusProjectId.value ? `/v2/projects/${focusProjectId.value}/findings` : '/v2/vulns',
+    })
+  }
 
-  const openCritical = allFindings.value.filter(
-    (f) => (f.severity === 'critical' || f.severity === 'high') && f.fix_status !== 'fixed',
-  )
-  if (openCritical.length) out.push({ key: 'critical', label: '严重/高危未修复', count: openCritical.length, tone: 'danger', go: '/v2/vulns' })
+  const pendingRetest = scopedFindings.value.filter((f) => f.fix_status === 'retest_pending' || f.fix_status === 'reopen')
+  if (pendingRetest.length) {
+    out.push({
+      key: 'retest',
+      label: '等待复测',
+      count: pendingRetest.length,
+      tone: 'accent',
+      go: focusProjectId.value ? `/v2/projects/${focusProjectId.value}/findings` : '/v2/vulns',
+    })
+  }
 
-  const pendingRetest = allFindings.value.filter((f) => f.fix_status === 'retest_pending' || f.fix_status === 'reopen')
-  if (pendingRetest.length) out.push({ key: 'retest', label: '等待复测', count: pendingRetest.length, tone: 'accent', go: '/v2/vulns' })
+  const failedScans = scopedScans.value.filter((s) => s.status === 'failed' || s.status === 'stopped')
+  if (failedScans.length) {
+    out.push({ key: 'scan-failed', label: '扫描失败', count: failedScans.length, tone: 'warning', go: '/v2/scanning' })
+  }
 
-  if (activeScans.value.length) out.push({ key: 'running', label: '扫描进行中', count: activeScans.value.length, tone: 'accent', go: '/v2/scanning' })
+  if (scopedActiveScans.value.length) {
+    out.push({ key: 'running', label: '扫描进行中', count: scopedActiveScans.value.length, tone: 'accent', go: '/v2/scanning' })
+  }
 
   return out
 })
 
-/** 活动流：把运行中的扫描和最近漏洞合成一条时间线，按时间倒序 */
+/* ── 活动流：运行中扫描 + 最近漏洞，按时间倒序 ───────────── */
 const feed = computed(() => {
   const items = []
-  for (const s of activeScans.value) {
+  for (const s of scopedActiveScans.value) {
     items.push({
       tone: 'warning',
       label: '扫描中',
       text: `${s.task_name}（${s.progress || 0}%）`,
       time: '现在',
       ts: Date.now(),
-      onClick: () => router.push(`/v2/projects/${s.project_id}/scanning`),
+      go: () => router.push(`/v2/projects/${s.project_id}/scanning`),
     })
   }
-  for (const f of recentFindings.value.slice(0, 10)) {
+  for (const f of scopedRecentFindings.value.slice(0, 10)) {
     const raw = f.created_at || f.found_at
     items.push({
-      tone: f.severity === 'critical' || f.severity === 'high' ? 'danger' : 'accent',
-      label: '新漏洞',
-      text: f.title,
+      tone: isCritHigh(f) ? 'danger' : 'accent',
+      label: isCritHigh(f) ? `新漏洞 · ${f.severity === 'critical' ? '严重' : '高危'}` : '新漏洞',
+      text: `${f.title}${f.host ? ' · ' + f.host : ''}`,
       time: raw ? String(raw).replace('T', ' ').slice(5, 16) : '—',
       ts: raw ? new Date(raw).getTime() : 0,
-      onClick: () => goToFinding(f),
+      go: () => router.push(f.project_id ? `/v2/projects/${f.project_id}/findings` : '/v2/vulns'),
     })
   }
   return items.sort((a, b) => b.ts - a.ts).slice(0, 12)
 })
 
-const goToFinding = (f) => {
-  if (f.project_id) router.push(`/v2/projects/${f.project_id}/findings`)
+function dateOf(x) {
+  const raw = x.created_at || x.finished_at || x.found_at || x.discovered_at
+  return raw ? String(raw).replace('T', ' ').slice(5, 16) : '—'
 }
+
+const openScan = (s) => router.push(`/v2/projects/${s.project_id}/scanning`)
 
 const startQuickScan = async () => {
   if (!scanForm.value.project_id) { ElMessage.warning('请选择项目'); return }
@@ -438,6 +595,7 @@ const loadAll = async () => {
   loading.value = true
   loadError.value = ''
   const tasks = []
+
   tasks.push(api.get('/dashboard/summary').then((res) => {
     stats.value.activeProjects = res.active_projects
     stats.value.totalFindings = res.total_findings
@@ -446,12 +604,17 @@ const loadAll = async () => {
     recentProjects.value = res.recent_projects || []
     activeScans.value = res.active_scans || []
     recentFindings.value = res.recent_findings || []
-  }).catch((e) => { loadError.value = e.response?.data?.detail || e.message || '请求失败' }))
+  }).catch((e) => { loadError.value = e.response?.data?.detail || e.friendlyMessage || '请求失败' }))
 
-  // 趋势和分布需要全量漏洞（summary 只给最近几条）
-  tasks.push(api.get('/global/findings').then((r) => { allFindings.value = r.items || [] }).catch(() => {}))
+  // 趋势、分布、扫描健康度都要完整列表：summary 只给最近几条
+  tasks.push(api.get('/global/findings').then((r) => {
+    allFindings.value = r.items || []
+    if (r.stats) findingStats.value = r.stats
+  }).catch(() => {}))
+  // 项目下拉要全量项目，不能只给 summary 的前 10 个
+  tasks.push(api.get('/projects').then((r) => { projectOptions.value = r.items || [] }).catch(() => {}))
+  tasks.push(api.get('/global/scans').then((r) => { allScans.value = r.items || [] }).catch(() => {}))
   tasks.push(api.get('/health').then((r) => { health.value = r }).catch(() => {}))
-  tasks.push(api.get('/plugins').then((r) => { stats.value.pluginCount = (r.items || []).length }).catch(() => {}))
 
   await Promise.all(tasks)
   loading.value = false
@@ -462,37 +625,58 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-/* 需要关注条 */
-.dash-attn {
+/* ── 作战焦点条 ── */
+.dash-focus {
   display: flex;
   align-items: center;
-  gap: var(--rs-space-8);
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: var(--rs-space-12);
   padding: var(--rs-space-8) var(--rs-space-12);
   margin-bottom: var(--rs-space-12);
-  background: var(--rs-bg-card);
+  background: var(--rs-bg-panel);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);
-  box-shadow: var(--rs-card-shadow);
 }
 
-.dash-attn.is-calm { border-color: var(--rs-border-subtle); }
+.dash-focus__left,
+.dash-focus__right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
+  min-width: 0;
+}
 
-.dash-attn__title {
-  font-size: var(--rs-fs-meta);
+.dash-focus__eyebrow {
+  font-size: var(--rs-fs-label);
   font-weight: 600;
-  color: var(--rs-text-secondary);
-  margin-right: var(--rs-space-4);
+  letter-spacing: 0.06em;
+  color: var(--rs-text-tertiary);
+  white-space: nowrap;
 }
 
-.dash-attn__item {
+.dash-focus__select { width: 200px; }
+
+.dash-focus__line {
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-secondary);
+  min-width: 0;
+}
+
+.dash-focus__calm {
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+}
+
+.dash-chip {
   display: inline-flex;
   align-items: center;
   gap: var(--rs-space-6);
   padding: var(--rs-space-4) var(--rs-space-12);
   border-radius: var(--rs-r-pill);
   border: 1px solid var(--rs-border-subtle);
-  background: var(--rs-bg-panel);
+  background: var(--rs-bg-card);
   font-family: inherit;
   font-size: var(--rs-fs-meta);
   color: var(--rs-text-secondary);
@@ -501,32 +685,27 @@ onMounted(loadAll)
     background-color var(--rs-dur-fast) var(--rs-ease-in);
 }
 
-.dash-attn__item:hover { border-color: var(--rs-accent); }
+.dash-chip:hover { border-color: var(--rs-accent); }
 
-.dash-attn__item.is-danger { background: var(--rs-danger-dim); border-color: var(--rs-danger-glow); color: var(--rs-danger); }
-.dash-attn__item.is-warning { background: var(--rs-warning-dim); border-color: var(--rs-warning-glow); color: var(--rs-warning); }
-.dash-attn__item.is-accent { background: var(--rs-accent-dim); border-color: var(--rs-accent-glow); color: var(--rs-accent); }
+.dash-chip.is-danger { background: var(--rs-danger-dim); border-color: var(--rs-danger); color: var(--rs-danger); }
+.dash-chip.is-warning { background: var(--rs-warning-dim); border-color: var(--rs-warning); color: var(--rs-warning); }
+.dash-chip.is-accent { background: var(--rs-accent-dim); border-color: var(--rs-accent); color: var(--rs-accent); }
 
-.dash-attn__count {
+.dash-chip__n {
   font-family: var(--rs-font-mono);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
 
-.dash-attn__calm {
-  font-size: var(--rs-fs-meta);
-  color: var(--rs-text-tertiary);
-}
-
-/* 三栏布局：KPI 竖排轨 + 主区 + 活动流。这是本轮结构改造的重点 ——
-   原来「4 张卡横排 + 左表格右空态」一屏只有 4 个数字，看不出趋势。 */
+/* ── 网格 ── */
 .dash-grid {
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr) 288px;
+  grid-template-columns: 240px minmax(0, 1fr) 292px;
   gap: var(--rs-space-12);
   align-items: start;
 }
 
+/* ── 左轨：英雄号 + 三个次级 ── */
 .dash-rail {
   display: flex;
   flex-direction: column;
@@ -535,25 +714,7 @@ onMounted(loadAll)
   top: 0;
 }
 
-.dash-rail__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 0 var(--rs-space-4);
-}
-
-.dash-rail__title {
-  font-size: var(--rs-fs-meta);
-  font-weight: 600;
-  color: var(--rs-text-secondary);
-}
-
-.dash-rail__hint {
-  font-size: var(--rs-fs-label);
-  color: var(--rs-text-tertiary);
-}
-
-.dash-kpi {
+.dash-hero {
   display: flex;
   flex-direction: column;
   gap: var(--rs-space-4);
@@ -562,21 +723,49 @@ onMounted(loadAll)
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);
   box-shadow: var(--rs-card-shadow);
-  position: relative;
-  overflow: hidden;
 }
 
-/* 强调靠数字本身，不靠左侧色条 */
-.dash-kpi.is-accent { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-accent-dim) 100%); }
-.dash-kpi.is-warning { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-warning-dim) 100%); }
-.dash-kpi.is-danger { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-danger-dim) 100%); }
-.dash-kpi.is-success { background: linear-gradient(180deg, var(--rs-bg-card) 62%, var(--rs-success-dim) 100%); }
+.dash-hero__label {
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+}
 
-.dash-kpi__head {
+.dash-hero__value {
+  font-family: var(--rs-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rs-fs-metric-lg);
+  font-weight: 700;
+  line-height: 1.02;
+  color: var(--rs-text-primary);
+  white-space: nowrap;
+}
+
+.dash-hero.is-danger .dash-hero__value { color: var(--rs-danger); }
+.dash-hero.is-warning .dash-hero__value { color: var(--rs-warning); }
+.dash-hero.is-accent .dash-hero__value { color: var(--rs-accent); }
+
+.dash-hero__unit {
+  margin-left: 2px;
+  font-size: var(--rs-fs-meta);
+  font-weight: 500;
+  color: var(--rs-text-tertiary);
+}
+
+.dash-hero__note {
+  font-size: var(--rs-fs-label);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-tertiary);
+}
+
+.dash-kpi {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--rs-space-4);
+  padding: var(--rs-space-8) var(--rs-space-12);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  box-shadow: var(--rs-card-shadow);
 }
 
 .dash-kpi__label {
@@ -584,33 +773,36 @@ onMounted(loadAll)
   color: var(--rs-text-tertiary);
 }
 
-.dash-kpi__delta {
-  font-family: var(--rs-font-mono);
-  font-size: var(--rs-fs-label);
+.dash-kpi__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-8);
+  min-width: 0;
 }
-
-.dash-kpi__delta.is-up { color: var(--rs-danger); }
-.dash-kpi__delta.is-down { color: var(--rs-success); }
 
 .dash-kpi__value {
   font-family: var(--rs-font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: clamp(24px, 2vw, 30px);
-  font-weight: 700;
-  line-height: 1.05;
+  font-size: var(--rs-fs-metric);
+  font-weight: 600;
+  line-height: 1.1;
   color: var(--rs-text-primary);
+  white-space: nowrap;
 }
 
 .dash-kpi.is-danger .dash-kpi__value { color: var(--rs-danger); }
-.dash-kpi.is-success .dash-kpi__value { color: var(--rs-success); }
 .dash-kpi.is-warning .dash-kpi__value { color: var(--rs-warning); }
+.dash-kpi.is-success .dash-kpi__value { color: var(--rs-success); }
 .dash-kpi.is-accent .dash-kpi__value { color: var(--rs-accent); }
 
 .dash-kpi__unit {
-  font-size: 0.5em;
   margin-left: 1px;
-  opacity: 0.7;
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
 }
+
+.dash-kpi__spark { flex: none; width: 64px; }
 
 .dash-kpi__note {
   font-size: var(--rs-fs-label);
@@ -622,7 +814,6 @@ onMounted(loadAll)
   flex-direction: column;
   gap: var(--rs-space-6);
   padding: var(--rs-space-12);
-  margin-top: var(--rs-space-4);
   background: var(--rs-bg-panel);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);
@@ -635,11 +826,9 @@ onMounted(loadAll)
   gap: var(--rs-space-8);
 }
 
-.dash-sys__name {
-  font-size: var(--rs-fs-meta);
-  color: var(--rs-text-secondary);
-}
+.dash-sys__name { font-size: var(--rs-fs-meta); color: var(--rs-text-secondary); }
 
+/* ── 中区 ── */
 .dash-main {
   display: flex;
   flex-direction: column;
@@ -656,8 +845,6 @@ onMounted(loadAll)
   min-width: 0;
 }
 
-.dash-card--grow { flex: 1; }
-
 .dash-card__head {
   display: flex;
   align-items: flex-start;
@@ -667,6 +854,7 @@ onMounted(loadAll)
 }
 
 .dash-card__title {
+  margin: 0;
   font-size: var(--rs-fs-body);
   font-weight: 600;
   color: var(--rs-text-primary);
@@ -679,43 +867,78 @@ onMounted(loadAll)
   color: var(--rs-text-tertiary);
 }
 
-.dash-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
+.dash-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--rs-space-12);
+  align-items: start;
 }
 
-.dash-table th {
-  padding: var(--rs-space-6) var(--rs-space-8);
-  text-align: left;
-  font-size: var(--rs-fs-label);
-  font-weight: 600;
+/* ── 扫描健康度 ── */
+.dash-scan {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rs-space-16);
+  flex-wrap: wrap;
+  margin-bottom: var(--rs-space-12);
+}
+
+.dash-scan__rate { display: flex; align-items: baseline; gap: var(--rs-space-4); }
+
+.dash-scan__value {
+  font-family: var(--rs-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--rs-fs-metric);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rs-text-primary);
+}
+
+.dash-scan__value.is-good { color: var(--rs-success); }
+.dash-scan__value.is-mid { color: var(--rs-warning); }
+.dash-scan__value.is-bad { color: var(--rs-danger); }
+
+.dash-scan__unit { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
+.dash-scan__label { font-size: var(--rs-fs-meta); color: var(--rs-text-tertiary); }
+
+.dash-scan__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-space-12);
+  font-size: var(--rs-fs-meta);
   color: var(--rs-text-tertiary);
-  border-bottom: 1px solid var(--rs-border-subtle);
 }
 
-.dash-table th:nth-child(1) { width: 74px; }
-.dash-table th:nth-child(3) { width: 150px; }
-.dash-table th:nth-child(4) { width: 96px; }
+.dash-scan__facts b { font-family: var(--rs-font-mono); font-variant-numeric: tabular-nums; color: var(--rs-text-secondary); }
 
-.dash-table td {
-  padding: var(--rs-space-8);
-  font-size: var(--rs-fs-body);
-  border-bottom: 1px solid var(--rs-border-subtle);
-  overflow: hidden;
-}
+.dash-scan__strip { display: flex; gap: 3px; flex-wrap: wrap; }
 
-.dash-table tbody tr {
+.dash-scan__cell {
+  width: 14px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--rs-r-1);
+  background: var(--rs-bg-hover);
   cursor: pointer;
-  transition: background-color var(--rs-dur-fast) var(--rs-ease-in);
+  transition: transform var(--rs-dur-fast) var(--rs-ease-in);
 }
 
-.dash-table tbody tr:hover { background: var(--rs-bg-hover); }
+.dash-scan__cell:hover { transform: translateY(-2px); }
+.dash-scan__cell:focus-visible { outline: none; border-color: var(--rs-border-focus); box-shadow: var(--rs-shadow-glow); }
 
-.dash-table__primary { color: var(--rs-text-primary); font-weight: 500; }
-.dash-table__meta { color: var(--rs-text-secondary); font-size: var(--rs-fs-meta); }
+.dash-scan__cell.is-ok { background: var(--rs-success); opacity: 0.75; }
+.dash-scan__cell.is-bad { background: var(--rs-danger); opacity: 0.85; }
+.dash-scan__cell.is-run { background: var(--rs-warning); }
+.dash-scan__cell.is-idle { background: var(--rs-bg-hover); border-color: var(--rs-border-subtle); }
 
-/* 活动流 */
+.dash-scan__fail {
+  margin: var(--rs-space-8) 0 0;
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-warning);
+}
+
+/* ── 活动流 ── */
 .dash-feed {
   display: flex;
   flex-direction: column;
@@ -746,25 +969,30 @@ onMounted(loadAll)
 .dash-feed__list {
   display: flex;
   flex-direction: column;
-  gap: var(--rs-space-2);
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-y: auto;
 }
 
-.dash-feed__item {
+.dash-feed__btn {
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--rs-space-8);
+  width: 100%;
   padding: var(--rs-space-6) var(--rs-space-4);
+  background: none;
+  border: 0;
   border-radius: var(--rs-r-1);
+  text-align: left;
+  font-family: inherit;
   cursor: pointer;
   transition: background-color var(--rs-dur-fast) var(--rs-ease-in);
 }
 
-.dash-feed__item:hover { background: var(--rs-bg-hover); }
+.dash-feed__btn:hover { background: var(--rs-bg-hover); }
 
 .dash-feed__dot {
   width: 6px;
@@ -785,30 +1013,24 @@ onMounted(loadAll)
   min-width: 0;
 }
 
-.dash-feed__label {
-  font-size: var(--rs-fs-label);
-  color: var(--rs-text-tertiary);
-}
-
-.dash-feed__text {
-  font-size: var(--rs-fs-meta);
-  color: var(--rs-text-primary);
-}
-
-.dash-feed__time {
-  font-size: var(--rs-fs-label);
-  color: var(--rs-text-placeholder);
-  white-space: nowrap;
-}
+.dash-feed__label { font-size: var(--rs-fs-label); color: var(--rs-text-tertiary); }
+.dash-feed__text { font-size: var(--rs-fs-meta); color: var(--rs-text-primary); }
+.dash-feed__time { font-size: var(--rs-fs-label); color: var(--rs-text-placeholder); white-space: nowrap; }
 
 @media (max-width: 1440px) {
-  .dash-grid { grid-template-columns: 200px minmax(0, 1fr) 248px; }
+  .dash-grid { grid-template-columns: 208px minmax(0, 1fr) 252px; }
 }
 
 @media (max-width: 1180px) {
   .dash-grid { grid-template-columns: minmax(0, 1fr); }
   .dash-rail { position: static; flex-direction: row; flex-wrap: wrap; }
-  .dash-kpi { flex: 1 1 180px; }
+  .dash-hero, .dash-kpi { flex: 1 1 200px; }
+  .dash-pair { grid-template-columns: minmax(0, 1fr); }
   .dash-feed { position: static; max-height: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-chip, .dash-scan__cell, .dash-feed__btn { transition: none; }
+  .dash-scan__cell:hover { transform: none; }
 }
 </style>
