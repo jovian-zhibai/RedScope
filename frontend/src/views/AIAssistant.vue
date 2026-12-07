@@ -4,8 +4,8 @@
       <div class="rs-page-head__main">
         <h2 class="rs-page-head__title">AI 安全助手</h2>
         <p class="rs-page-head__desc">
-          漏洞分析、扫描策略推荐、攻击路径推导、自然语言查询。没配 LLM API Key 时会降级到规则引擎，
-          仍能给出结论 —— 结果会标明是哪一种来源。
+          漏洞分析、扫描策略推荐、攻击路径推导、自然语言查询。
+          这一页依赖大模型：没在「系统设置 → 系统配置」填 LLM API Key 时，下面会明确提示，不会编答案。
         </p>
       </div>
       <div class="rs-page-head__actions">
@@ -14,6 +14,14 @@
         </el-select>
         <el-button :disabled="!messages.length" @click="clearChat">清空对话</el-button>
       </div>
+    </div>
+
+    <div v-if="llmReady === false" class="rs-banner rs-banner--warning">
+      <span class="rs-banner__label">AI 未配置</span>
+      <span class="rs-banner__text">
+        对话、扫描推荐、攻击路径、自然语言查询都需要大模型。先去系统配置填 LLM API Key。
+      </span>
+      <el-button size="small" type="primary" @click="$router.push('/v2/settings')">去配置</el-button>
     </div>
 
     <div class="ai-grid">
@@ -52,7 +60,11 @@
               <span class="ai-msg__time rs-mono">{{ msg.time }}</span>
               <span v-if="msg.role === 'assistant' && msg.degraded" class="rs-status pending">规则引擎</span>
             </header>
-            <div class="ai-msg__body">{{ msg.content }}</div>
+            <div v-if="msg.notice" class="ai-msg__notice">
+              <span>{{ msg.content }}</span>
+              <el-button size="small" @click="$router.push('/v2/settings')">去配置</el-button>
+            </div>
+            <div v-else class="ai-msg__body">{{ msg.content }}</div>
             <button
               v-if="msg.role === 'assistant' && msg.failed"
               type="button"
@@ -207,6 +219,9 @@ const querying = ref(false)
 const queryError = ref('')
 const queryDone = ref(false)
 
+// null = 还不知道；false = 后端明确说没配 Key
+const llmReady = ref(null)
+
 const quickQuestions = [
   '帮我检查配置',
   '如何检测 SQL 注入？',
@@ -218,6 +233,13 @@ const quickQuestions = [
 
 onMounted(async () => {
   try { const res = await api.get('/projects'); projects.value = res.items || [] } catch { /* 项目列表拿不到不影响对话 */ }
+
+  // 一进来就说清「配没配」，不要等用户发完第一条消息才告诉他 AI 不可用。
+  // 非管理员拿不到系统配置（403），那就保持未知，等接口回调再判断。
+  try {
+    const cfg = await api.get('/auth/settings/system')
+    llmReady.value = !!cfg?.llm_api_key
+  } catch { /* 403 或无权限：保持 null */ }
 })
 
 const now = () => new Date().toLocaleTimeString()
@@ -245,11 +267,15 @@ const requestReply = async (msg) => {
       .slice(-10)
       .map((m) => ({ role: m.role, content: m.content }))
     const res = await api.post('/ai/chat', { message: msg, project_id: projectId.value, history })
+    llmReady.value = !res.requires_config
     messages.value.push({
       role: 'assistant',
       content: res.reply,
       time: now(),
-      degraded: !!res.degraded || res.provider === 'rule',
+      // 只有「AI 没配」的占位回复算提示；规则分支（检查配置）是真回答，
+      // 但来源要标明 —— 用户有权知道这句是规则给的还是模型给的。
+      notice: !!res.requires_config && !res.fallback,
+      degraded: !!res.fallback,
     })
   } catch (e) {
     // 失败就标成失败，不要伪装成「助手的回答」
@@ -281,8 +307,12 @@ const getRecommendation = async () => {
   recommendations.value = []
   try {
     const res = await api.post(`/projects/${scanProjectId.value}/ai/recommend-scan`)
+    if (res.requires_config) llmReady.value = false
     recommendations.value = res.recommendations || []
-    if (!recommendations.value.length) recommendError.value = '暂无推荐：这个项目还没有可用的资产指纹，先跑一轮扫描。'
+    // 先看后端给的原因（没配 Key / 模型报错），再看是不是真的没数据 ——
+    // 之前不管什么原因都显示「暂无资产指纹」，把配置问题说成数据问题。
+    if (res.error) recommendError.value = res.error
+    else if (!recommendations.value.length) recommendError.value = '暂无推荐：这个项目还没有可用的资产指纹，先跑一轮扫描。'
   } catch (e) {
     recommendError.value = e.response?.data?.detail || e.friendlyMessage || '推荐失败'
   } finally { recommending.value = false }
@@ -295,6 +325,11 @@ const inferAttackPath = async () => {
   attackPath.value = ''
   try {
     const res = await api.post(`/projects/${attackProjectId.value}/ai/attack-path`)
+    if (res.requires_config) {
+      llmReady.value = false
+      attackError.value = res.message || 'AI 未配置：攻击路径推导需要大模型。'
+      return
+    }
     attackPath.value = res.attack_path || '暂无可推导的攻击路径 —— 需要至少一个 Web 端口和一条可利用漏洞。'
   } catch (e) {
     attackError.value = e.response?.data?.detail || e.friendlyMessage || '推导失败'
@@ -308,6 +343,12 @@ const runNLQuery = async () => {
   queryDone.value = false
   try {
     const res = await api.post('/ai/query', { message: nlQuery.value, project_id: projectId.value })
+    if (res.requires_config) {
+      llmReady.value = false
+      queryError.value = res.error || 'AI 未配置：自然语言查询需要大模型。'
+      return
+    }
+    if (res.error) { queryError.value = res.error; return }
     nlResults.value = res.results || []
     nlDescription.value = res.description || ''
     queryDone.value = true
@@ -401,6 +442,20 @@ const runNLQuery = async () => {
 .ai-msg.is-user .ai-msg__body {
   background: var(--rs-accent-dim);
   border-color: transparent;
+}
+
+.ai-msg__notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-12);
+  padding: var(--rs-space-12);
+  border: 1px solid var(--rs-warning);
+  border-radius: var(--rs-r-2);
+  background: var(--rs-warning-dim);
+  font-size: var(--rs-fs-body);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-primary);
 }
 
 .ai-msg__retry {

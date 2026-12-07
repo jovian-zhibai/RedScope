@@ -545,6 +545,15 @@ class AIScanRecommendRequest(BaseModel):
     asset_ids: list[int] = []
 
 
+def get_llm_configured() -> bool:
+    """AI 相关接口共用一个判断：没配 Key 就明确说没配，不要拿一段假回答糊过去。"""
+    try:
+        from backend.ai.llm_client import get_llm_client
+        return bool(get_llm_client().api_key)
+    except Exception:
+        return False
+
+
 @router.post("/ai/chat")
 async def ai_chat(req: AIChatRequest, request: Request, db: AsyncSession = Depends(get_db)):
     from backend.ai.assistant import chat_with_assistant
@@ -554,8 +563,14 @@ async def ai_chat(req: AIChatRequest, request: Request, db: AsyncSession = Depen
         await verify_project_access(request, req.project_id, db)
 
     msg_lower = req.message.lower()
+    # 「检查配置」走规则，不需要大模型 —— 这是唯一在没配 Key 时也能给出实质结论的分支，
+    # 所以标 fallback=true：界面把它当正常回答显示，不要当成「AI 没配」的提示。
     if any(kw in msg_lower for kw in ["检查配置", "帮我配置", "配置检查", "check config", "缺什么"]):
-        return {"reply": await _check_system_config(db, req.project_id)}
+        return {
+            "reply": await _check_system_config(db, req.project_id),
+            "requires_config": not get_llm_configured(),
+            "fallback": True,
+        }
 
     context = ""
     if req.project_id:
@@ -568,8 +583,9 @@ async def ai_chat(req: AIChatRequest, request: Request, db: AsyncSession = Depen
             asset_count = await db.scalar(select(func.count()).where(Asset.project_id == req.project_id, Asset.deleted_at == None))
             context = f"项目: {project.name}, 模式: {project.mode}, 资产: {asset_count}, 漏洞: {finding_count}"
 
+    configured = get_llm_configured()
     reply = await chat_with_assistant(req.message, context, history=req.history)
-    return {"reply": reply}
+    return {"reply": reply, "requires_config": not configured}
 
 
 async def _check_system_config(db, project_id=None):
@@ -648,6 +664,12 @@ async def ai_recommend_scan(project_id: int, _=Depends(require_project), db: Asy
          "app_version": a.app_version, "os": a.os, "framework": a.framework}
         for a in assets
     ]
+    if not get_llm_configured():
+        return {
+            "error": "AI 未配置：扫描推荐需要大模型。请在「系统设置 → 系统配置」填入 LLM API Key。",
+            "requires_config": True,
+            "recommendations": [],
+        }
     recommendations = await recommend_scan_strategy(asset_info)
     return recommendations
 
@@ -659,14 +681,45 @@ async def ai_attack_path(project_id: int, _=Depends(require_project), db: AsyncS
     from backend.models.asset import Asset
     from backend.models.operational import CompromisedHost
 
+    # 之前这里直接引用了 findings / hosts 两个不存在的变量 —— 这个接口
+    # 从上线起每次调用都是 NameError 500，界面上只看到「推导失败」。
     assets_result = await db.execute(
         select(Asset).where(Asset.project_id == project_id, Asset.deleted_at == None).limit(20)
     )
     assets = [{"host": a.host, "port": a.port, "server": a.server, "application": a.application}
               for a in assets_result.scalars().all()]
 
+    findings_result = await db.execute(
+        select(Finding).where(Finding.project_id == project_id, Finding.deleted_at == None)
+        .order_by(Finding.severity, Finding.created_at.desc()).limit(30)
+    )
+    findings = []
+    for f in findings_result.scalars().all():
+        ev = f.evidence if isinstance(f.evidence, dict) else {}
+        findings.append({
+            "title": f.title,
+            "severity": f.severity,
+            "vuln_type": f.vuln_type,
+            "host": ev.get("host") or ev.get("url") or ev.get("target") or "",
+        })
+
+    hosts_result = await db.execute(
+        select(CompromisedHost).where(CompromisedHost.project_id == project_id).limit(10)
+    )
+    hosts = [
+        {"ip": h.ip, "hostname": h.hostname, "access_level": h.access_level}
+        for h in hosts_result.scalars().all()
+    ]
+
+    if not get_llm_configured():
+        return {
+            "attack_path": "",
+            "requires_config": True,
+            "message": "AI 未配置：攻击路径推导需要大模型。请在「系统设置 → 系统配置」填入 LLM API Key。",
+        }
+
     path = await infer_attack_path(findings, hosts, assets)
-    return {"attack_path": path}
+    return {"attack_path": path, "requires_config": False}
 
 
 @router.post("/ai/query")
@@ -684,9 +737,16 @@ async def ai_natural_language_query(req: AIChatRequest, request: Request, db: As
         if role != "admin":
             raise HTTPException(403, "跨项目查询仅管理员可用")
 
+    if not get_llm_configured():
+        return {
+            "error": "AI 未配置：自然语言查询需要大模型。请在「系统设置 → 系统配置」填入 LLM API Key。",
+            "requires_config": True,
+            "results": [],
+        }
+
     parsed = await natural_language_query(req.message)
     if "error" in parsed:
-        return {"error": parsed["error"], "results": []}
+        return {"error": parsed["error"], "requires_config": False, "results": []}
 
     table = parsed.get("table", "findings")
     conditions = parsed.get("conditions", [])

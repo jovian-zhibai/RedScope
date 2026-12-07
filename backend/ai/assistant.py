@@ -52,7 +52,7 @@ NL_QUERY_PROMPT = """你是 RedScope 数据库查询助手。用户会用自然�
 async def chat_with_assistant(message: str, context: str = "", history: list[dict] | None = None) -> str:
     client = get_llm_client()
     if not client.api_key:
-        return "AI 助手未配置。请在 .env 中设置 LLM_API_KEY。"
+        return "AI 未配置：对话需要大模型。请在「系统设置 → 系统配置」填入 LLM API Key。"
 
     user_msg = message
     if context:
