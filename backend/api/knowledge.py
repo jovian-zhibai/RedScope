@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.database import get_db
 from backend.models.vuln_knowledge import VulnKnowledge
@@ -21,6 +21,7 @@ async def search_knowledge(
     q: str | None = None,
     vendor: str | None = None,
     severity: str | None = None,
+    source: str | None = None,
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
@@ -45,6 +46,11 @@ async def search_knowledge(
         query = query.where(VulnKnowledge.affected_vendor.ilike(f"%{esc_vd}%"))
     if severity:
         query = query.where(VulnKnowledge.severity == severity)
+    if source == "manual":
+        # 手动录入的条目 source 是空的，用 manual 这个别名筛出来
+        query = query.where(VulnKnowledge.source.is_(None))
+    elif source:
+        query = query.where(VulnKnowledge.source == source)
 
     result = await db.execute(query)
     items = result.scalars().all()
@@ -54,6 +60,9 @@ async def search_knowledge(
             "severity": v.severity, "cvss_score": float(v.cvss_score) if v.cvss_score else None,
             "affected_software": v.affected_software, "affected_vendor": v.affected_vendor,
             "weapon_stage": v.weapon_stage, "has_poc": v.has_poc, "has_exp": v.has_exp,
+            # 来源必须给出来：NVD 和 CNVD 的条目在列表里长得一样，
+            # 不标来源用户根本分不清这两条是哪来的。
+            "source": v.source,
             "tags": v.tags, "published_at": v.published_at.isoformat() if v.published_at else None,
         }
         for v in items
@@ -82,18 +91,49 @@ class KnowledgeCreate(BaseModel):
 @router.get("/{knowledge_id}")
 async def get_knowledge(knowledge_id: int, db: AsyncSession = Depends(get_db)):
     """单条知识详情。之前只有列表和创建，从列表点进去是 404。"""
-    item = await db.get(VulnKnowledge, knowledge_id)
+    # 必须显式 selectinload：异步 session 里访问懒加载关系会抛
+    # MissingGreenlet（detail 里读 item.pocs 直接 500）。
+    from sqlalchemy.orm import selectinload
+    result = await db.execute(
+        select(VulnKnowledge)
+        .options(selectinload(VulnKnowledge.pocs))
+        .where(VulnKnowledge.id == knowledge_id)
+    )
+    item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(404, "知识条目不存在")
     return {
         "id": item.id,
+        "cve_id": item.cve_id,
+        "cnvd_id": item.cnvd_id,
+        "cnnvd_id": item.cnnvd_id,
+        "other_ids": item.other_ids,
         "title": item.title,
-        "vuln_type": getattr(item, "vuln_type", None),
-        "severity": getattr(item, "severity", None),
-        "description": getattr(item, "description", None),
-        "solution": getattr(item, "solution", None),
-        "references": getattr(item, "references", None),
-        "created_at": item.created_at.isoformat() if getattr(item, "created_at", None) else None,
+        "vuln_type": item.vuln_type,
+        "severity": item.severity,
+        "cvss_score": float(item.cvss_score) if item.cvss_score else None,
+        "description": item.description,
+        "solution": item.solution,
+        "affected_vendor": item.affected_vendor,
+        "affected_software": item.affected_software,
+        "affected_versions": item.affected_versions,
+        "fingerprints": item.fingerprints,
+        "weapon_stage": item.weapon_stage,
+        "has_poc": item.has_poc,
+        "has_exp": item.has_exp,
+        "exploit_public": item.exploit_public,
+        "patch_available": item.patch_available,
+        "patch_url": item.patch_url,
+        "references": item.references,
+        "tags": item.tags,
+        "source": item.source,
+        "published_at": item.published_at.isoformat() if item.published_at else None,
+        "created_at": item.created_at.isoformat() if item.created_at else None,
+        "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+        "pocs": [
+            {"id": p.id, "name": p.name, "poc_type": p.poc_type, "verified": p.verified, "source_url": p.source_url}
+            for p in (item.pocs or [])
+        ],
     }
 
 
@@ -148,14 +188,35 @@ async def trigger_nvd_fetch(request: Request):
             raise HTTPException(400, "请先配置 NVD API Key")
 
     from backend.tasks.scan_worker import sync_vulnerability_intel
-    sync_vulnerability_intel.delay()
-    return {"status": "triggered", "message": "NVD 抓取任务已提交后台执行，请稍后刷新查看"}
+    sync_vulnerability_intel.delay("nvd")
+    return {"status": "triggered", "source": "nvd", "message": "NVD 抓取任务已提交后台执行，请稍后刷新查看"}
 
 
 @router.post("/fetch-cnvd")
-async def trigger_cnvd_fetch(request: Request):
+async def trigger_cnvd_fetch(request: Request, db: AsyncSession = Depends(get_db)):
+    """CNVD 导入。
+
+    实话：CNVD 没有公开接口，`cnvd_fetcher` 里现在是一份内置样例（1 条），
+    靠抓页面在客户环境里随时会挂。所以这里不做「抓取」的承诺，
+    同步跑完直接告诉用户导入了什么、以及正式情报该怎么来。
+    """
     if request.state.role not in ("admin", "leader"):
         raise HTTPException(403, "仅管理员/组长可触发")
-    from backend.tasks.scan_worker import sync_vulnerability_intel
-    sync_vulnerability_intel.delay()
-    return {"status": "triggered", "added": 0, "message": "CNVD 抓取任务已提交后台执行"}
+
+    from backend.intel.cnvd_fetcher import fetch_latest as fetch_cnvd
+    before = await db.scalar(select(func.count()).select_from(VulnKnowledge))
+    try:
+        fetch_cnvd()
+    except Exception as e:
+        raise HTTPException(502, f"CNVD 导入失败：{e}")
+    after = await db.scalar(select(func.count()).select_from(VulnKnowledge))
+    added = max(0, (after or 0) - (before or 0))
+    return {
+        "status": "done",
+        "source": "cnvd",
+        "added": added,
+        "message": (
+            f"CNVD 没有公开接口，这次导入的是内置样例（新增 {added} 条）。"
+            "正式情报建议手动录入，或接商业威胁情报源。"
+        ),
+    }

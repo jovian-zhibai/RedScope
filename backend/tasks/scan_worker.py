@@ -544,11 +544,20 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
 
 
 @celery_app.task(name="intel_sync")
-def sync_vulnerability_intel():
-    from backend.intel.nvd_fetcher import fetch_latest as fetch_nvd
-    from backend.intel.cnvd_fetcher import fetch_latest as fetch_cnvd
-    fetch_nvd()
-    fetch_cnvd()
+def sync_vulnerability_intel(source: str | None = None):
+    """同步漏洞情报。
+
+    之前无论传什么都会同时跑 NVD 和 CNVD —— 界面上两个按钮点哪个结果都一样，
+    用户根本分不清刚才同步的是哪个源。现在按 source 只跑一个；
+    不传则两个都跑（留给定时任务）。
+    """
+    source = (source or "").lower()
+    if source in ("", "nvd"):
+        from backend.intel.nvd_fetcher import fetch_latest as fetch_nvd
+        fetch_nvd()
+    if source in ("", "cnvd"):
+        from backend.intel.cnvd_fetcher import fetch_latest as fetch_cnvd
+        fetch_cnvd()
 
 
 @celery_app.task(name="asset_monitor")

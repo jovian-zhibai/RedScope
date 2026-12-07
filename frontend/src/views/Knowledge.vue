@@ -7,14 +7,20 @@
       </div>
       <div class="rs-page-head__actions">
         <el-button size="small" type="primary" @click="showAdd = true"><el-icon><Plus /></el-icon> 手动添加</el-button>
-        <el-button size="small" @click="fetchNVD" :loading="fetchingNVD">抓取 NVD</el-button>
-        <el-button size="small" @click="fetchCNVD" :loading="fetchingCNVD">抓取 CNVD</el-button>
+        <el-button size="small" @click="fetchNVD" :loading="fetchingNVD">从 NVD 同步</el-button>
+        <el-button size="small" @click="fetchCNVD" :loading="fetchingCNVD">导入 CNVD 样例</el-button>
       </div>
     </div>
     <div class="rs-row rs-mb-16">
       <el-input v-model="keyword" placeholder="搜索漏洞..." class="rs-w-320" @keyup.enter="search" />
       <el-select v-model="severity" placeholder="等级" clearable class="rs-w-120" @change="search">
         <el-option value="critical" label="严重" /><el-option value="high" label="高危" /><el-option value="medium" label="中危" />
+      </el-select>
+      <!-- 来源筛选：NVD 和 CNVD 的条目在列表里长得一样，得能分开看 -->
+      <el-select v-model="sourceFilter" placeholder="全部来源" clearable class="rs-w-140" @change="search">
+        <el-option value="nvd" label="NVD" />
+        <el-option value="cnvd" label="CNVD" />
+        <el-option value="manual" label="手动录入" />
       </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
     </div>
@@ -34,8 +40,15 @@
         />
       </template>
       <el-table-column prop="title" label="漏洞名称" min-width="240" />
-      <el-table-column prop="cve_id" label="CVE" width="120" />
-      <el-table-column prop="cnvd_id" label="CNVD" width="110" />
+      <el-table-column label="编号" width="150">
+        <template #default="{ row }">
+          <div class="rs-cell-stack">
+            <span class="rs-mono ks-id">{{ row.cve_id || '无 CVE 编号' }}</span>
+            <span v-if="row.cnvd_id" class="rs-mono rs-cell-sub">{{ row.cnvd_id }}</span>
+            <span v-else class="rs-cell-sub">无 CNVD 编号</span>
+          </div>
+        </template>
+      </el-table-column>
       <el-table-column prop="severity" label="等级" width="90"><template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template></el-table-column>
       <el-table-column prop="affected_software" label="影响软件" width="120" />
       <el-table-column prop="weapon_stage" label="武器化" width="96">
@@ -45,7 +58,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="has_poc" label="PoC" width="60"><template #default="{ row }">{{ row.has_poc ? '有' : '无' }}</template></el-table-column>
+      <el-table-column label="来源" width="84">
+        <template #default="{ row }">
+          <el-tag size="small" :type="sourceMeta(row.source).type">{{ sourceMeta(row.source).label }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="" width="110" fixed="right">
         <template #default="{ row }">
           <div class="rs-btn-row">
@@ -97,17 +114,34 @@
       <div v-if="detailItem" class="kd">
         <div class="kd__head">
           <span class="rs-sev" :class="detailItem.severity">{{ detailItem.severity }}</span>
-          <span class="rs-mono kd__cve">{{ detailItem.cve_id || '无 CVE' }}</span>
-          <span v-if="detailItem.cnvd_id" class="rs-mono kd__cve">{{ detailItem.cnvd_id }}</span>
+          <el-tag size="small" :type="sourceMeta(detailItem.source).type">{{ sourceMeta(detailItem.source).label }}</el-tag>
+          <span v-if="detailItem.cvss_score" class="rs-mono kd__cve">CVSS {{ detailItem.cvss_score }}</span>
         </div>
         <div class="rs-fact-grid rs-mt-12 rs-mb-12">
+          <div class="rs-fact"><span class="rs-fact__label">CVE</span><span class="rs-fact__value rs-mono">{{ detailItem.cve_id || '—' }}</span></div>
+          <div class="rs-fact"><span class="rs-fact__label">CNVD</span><span class="rs-fact__value rs-mono">{{ detailItem.cnvd_id || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">影响厂商</span><span class="rs-fact__value">{{ detailItem.affected_vendor || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">影响软件</span><span class="rs-fact__value">{{ detailItem.affected_software || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">影响版本</span><span class="rs-fact__value">{{ detailItem.affected_versions || '—' }}</span></div>
           <div class="rs-fact"><span class="rs-fact__label">漏洞类型</span><span class="rs-fact__value">{{ detailItem.vuln_type || '—' }}</span></div>
+          <div class="rs-fact"><span class="rs-fact__label">武器化程度</span><span class="rs-fact__value">{{ weaponLabel[detailItem.weapon_stage] || detailItem.weapon_stage || '—' }}</span></div>
+          <div class="rs-fact"><span class="rs-fact__label">收录时间</span><span class="rs-fact__value rs-mono">{{ (detailItem.published_at || detailItem.created_at || '').slice(0, 10) || '—' }}</span></div>
         </div>
         <h3 class="rs-section__title rs-mb-8">描述</h3>
-        <pre class="rs-code">{{ detailItem.description || '暂无描述' }}</pre>
+        <pre class="rs-code">{{ detailItem.description || '这条情报没有描述' }}</pre>
+        <template v-if="detailItem.solution">
+          <h3 class="rs-section__title rs-mt-12 rs-mb-8">修复建议</h3>
+          <pre class="rs-code">{{ detailItem.solution }}</pre>
+        </template>
+        <template v-if="(detailItem.pocs || []).length">
+          <h3 class="rs-section__title rs-mt-12 rs-mb-8">PoC（{{ detailItem.pocs.length }}）</h3>
+          <ul class="ks-pocs">
+            <li v-for="p in detailItem.pocs" :key="p.id">
+              <span class="rs-mono">{{ p.name }}</span>
+              <span class="rs-cell-sub">{{ p.poc_type || '' }} {{ p.verified ? '· 已验证' : '' }}</span>
+            </li>
+          </ul>
+        </template>
       </div>
     </el-drawer>
   </div>
@@ -127,13 +161,26 @@ const pageSize = ref(20); const currentPage = ref(1)
 const showAdd = ref(false)
 const showDetail = ref(false)
 const detailItem = ref(null)
+const sourceFilter = ref('')
+
+const weaponLabel = { disclosed: '已披露', poc_available: '有 PoC', exp_available: '有 EXP', in_the_wild: '在野利用', mass_exploitation: '大规模利用' }
+
+function sourceMeta(source) {
+  if (source === 'nvd') return { label: 'NVD', type: 'info' }
+  if (source === 'cnvd') return { label: 'CNVD', type: 'warning' }
+  if (source === 'cnvd_import') return { label: 'CNVD', type: 'warning' }
+  return { label: '手动', type: '' }
+}
 
 /** 详情走单条接口，列表里的字段可能被裁剪过 */
 const openDetail = async (row) => {
   detailItem.value = row
   showDetail.value = true
   try {
-    detailItem.value = await api.get(`/knowledge/${row.id}`)
+    const detail = await api.get(`/knowledge/${row.id}`)
+    // 合并而不是替换：单条接口少了哪个字段，列表里的值还在，
+    // 之前直接替换导致编号/厂商/软件三行全是「—」。
+    detailItem.value = { ...row, ...detail }
   } catch (e) {
     // 单条接口拿不到就用列表行数据，不打断阅读
   }
@@ -166,7 +213,13 @@ const search = async () => {
   loading.value = true
   loadError.value = ''
   try {
-    const res = await api.get('/knowledge', { params: { keyword: keyword.value || undefined, severity: severity.value || undefined } })
+    const res = await api.get('/knowledge', {
+      params: {
+        keyword: keyword.value || undefined,
+        severity: severity.value || undefined,
+        source: sourceFilter.value || undefined,
+      },
+    })
     items.value = res.items || []
     currentPage.value = 1
   } catch (e) {
@@ -190,8 +243,8 @@ const addKnowledge = async () => {
 const fetchNVD = async () => {
   fetchingNVD.value = true
   try {
-    await api.post('/knowledge/fetch-nvd')
-    ElMessage.success('NVD 抓取任务已提交')
+    const res = await api.post('/knowledge/fetch-nvd')
+    ElMessage.success(res.message || 'NVD 同步任务已提交，稍后刷新查看')
     await search()
   } catch (e) { ElMessage.error(e.response?.data?.detail || 'NVD 抓取失败') }
   finally { fetchingNVD.value = false }
@@ -200,8 +253,10 @@ const fetchNVD = async () => {
 const fetchCNVD = async () => {
   fetchingCNVD.value = true
   try {
-    await api.post('/knowledge/fetch-cnvd')
-    ElMessage.success('CNVD 抓取任务已提交')
+    const res = await api.post('/knowledge/fetch-cnvd')
+    // CNVD 没有公开接口，后端会明确说这次导入的是什么
+    ElMessage.warning(res.message || 'CNVD 样例已导入')
+    await search()
     await search()
   } catch (e) { ElMessage.error('CNVD 抓取失败') }
   finally { fetchingCNVD.value = false }
@@ -213,6 +268,17 @@ onMounted(search)
 
 <style scoped>
 .kd { display: flex; flex-direction: column; }
+.ks-id { font-size: var(--rs-fs-meta); }
+
+.ks-pocs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-4);
+  margin: 0;
+  padding-left: var(--rs-space-20);
+  font-size: var(--rs-fs-meta);
+}
+
 .kd__head { display: flex; align-items: center; gap: var(--rs-space-8); flex-wrap: wrap; }
 .kd__cve { font-size: var(--rs-fs-meta); color: var(--rs-text-secondary); }
 </style>
