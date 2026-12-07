@@ -50,18 +50,11 @@
 }
 
 .v2-brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   width: 22px;
   height: 22px;
   flex: none;
   border-radius: var(--rs-r-1);
-  background: var(--rs-brand-gradient);
-  color: var(--rs-text-primary);
-  font-family: var(--rs-font-mono);
-  font-size: 11px;
-  font-weight: 700;
 }
 
 .v2-brand-name {

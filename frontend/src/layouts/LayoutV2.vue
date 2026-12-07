@@ -2,7 +2,7 @@
   <div class="v2-layout">
     <aside class="v2-sidebar" :class="{ 'is-collapsed': collapsed }">
       <div class="v2-sidebar-brand">
-        <span class="v2-brand-mark" aria-hidden="true">R</span>
+        <BrandMark :size="22" class="v2-brand-mark" />
         <span class="v2-brand-name">RedScope</span>
         <span class="v2-brand-ver">v2</span>
       </div>
@@ -172,6 +172,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import { NAV_GROUPS, isNavActive } from '../navigation'
+import BrandMark from '../components/BrandMark.vue'
 import CommandPalette from '../components/CommandPalette.vue'
 import TerminalPanel from '../components/TerminalPanel.vue'
 

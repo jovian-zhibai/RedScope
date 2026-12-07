@@ -1,6 +1,7 @@
 <template>
   <div class="v2-login-page">
     <div class="v2-login-card">
+      <BrandMark :size="44" class="rs-login-mark" />
       <div class="rs-login-brand">
         <span class="rs-login-brand__red">RED</span><span class="rs-login-brand__rest">SCOPE</span>
       </div>
@@ -86,6 +87,7 @@ import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../../stores/api'
+import BrandMark from '../../components/BrandMark.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -161,6 +163,11 @@ const submit = async () => {
 </script>
 
 <style scoped>
+.rs-login-mark {
+  margin: 0 auto var(--rs-space-12);
+  border-radius: var(--rs-r-2);
+}
+
 .rs-login-brand {
   text-align: center;
   font-family: var(--rs-font-mono);

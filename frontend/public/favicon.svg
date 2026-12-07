@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RedScope">
-  <!-- 品牌标的几何版：红底 + 深色 R。
-       用矩形和路径画，不依赖字体 —— favicon 在 16px 下必须稳定，
-       字体缺字或替换会直接变方块。 -->
+  <!-- RedScope 品牌标：瞄准镜。
+       为什么不是字母 R：16px 下任何带内腔的字母都会糊成一坨，
+       而「准星」是这个产品真正的意象（探测、圈定范围、命中）。
+       几何只用两种笔画宽度，保证缩到 16px 时仍分得清圆环、十字和中心点。 -->
   <rect width="64" height="64" rx="14" fill="#f2555a"/>
-  <g fill="#0c0e11">
-    <rect x="18" y="14" width="9" height="36" rx="1"/>
-    <path d="M27 14h11a11 11 0 0 1 0 22H27v-7h10a4 4 0 0 0 0-8H27z"/>
-    <path d="M32.5 33.5 45 50h-10l-7.5-11.5z"/>
+  <g stroke="#0c0e11" stroke-width="6" fill="none">
+    <circle cx="32" cy="32" r="14"/>
+    <path d="M32 4v11M32 49v11M4 32h11M49 32h11"/>
   </g>
+  <circle cx="32" cy="32" r="4.2" fill="#0c0e11"/>
 </svg>
