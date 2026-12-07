@@ -1,6 +1,10 @@
 <template>
   <div style="max-width: 600px;">
-    <h2 style="margin-bottom: 20px;">个人设置</h2>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">个人设置</h2>
+      </div>
+    </div>
     <div class="card" style="padding: 20px; margin-bottom: 16px;">
       <h3 style="margin-bottom: 16px;">基本信息</h3>
       <el-form :model="profile" label-width="80px">

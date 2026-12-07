@@ -1,8 +1,10 @@
 <template>
   <div>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-      <h2>工具管理</h2>
-      <div style="display: flex; gap: 8px;">
+    <div class="rs-page-head" style="align-items: flex-start;">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">工具管理</h2>
+      </div>
+      <div class="rs-page-head__actions">
         <el-select v-model="filterCategory" placeholder="分类筛选" clearable size="small" style="width: 120px;">
           <el-option value="recon" label="侦察" /><el-option value="vuln_scan" label="漏扫" />
           <el-option value="brute" label="爆破" /><el-option value="fuzz" label="模糊" /><el-option value="custom" label="自定义" />
@@ -14,7 +16,21 @@
         <el-button type="primary" size="small" @click="reloadPlugins"><el-icon><Refresh /></el-icon> 重新加载</el-button>
       </div>
     </div>
-    <el-table :data="filteredPlugins" style="width: 100%;">
+    <el-table v-loading="loading" :data="filteredPlugins" style="width: 100%;">
+      <template #empty>
+        <div v-if="loading" style="height:160px" />
+        <RsState
+          v-else
+          :state="loadError ? 'error' : 'empty'"
+          :error="loadError"
+          :title="filterCategory ? '这个分类下没有工具' : '没有注册任何工具'"
+          :description="filterCategory ? '切回「全部」看看，或去「添加自定义工具」注册一个。' : '工具引擎是扫描的执行者。默认会预装一批，如果这里空了，检查服务端 plugins 目录与数据库初始化。'"
+          :action-text="filterCategory ? '清空筛选' : '添加自定义工具'"
+          inline bare
+          @retry="load"
+          @action="filterCategory ? (filterCategory = '') : (showAdd = true)"
+        />
+      </template>
       <el-table-column prop="display_name" label="工具名称" width="150" />
       <el-table-column prop="version" label="版本" width="100" />
       <el-table-column prop="description" label="描述" min-width="250" />
@@ -24,8 +40,10 @@
         </template>
       </el-table-column>
       <el-table-column prop="docker_image" label="Docker镜像" width="250" />
-      <el-table-column prop="proxy_supported" label="代理" width="80">
-        <template #default="{ row }">{{ row.proxy_supported ? '✅' : '❌' }}</template>
+      <el-table-column prop="proxy_supported" label="代理" width="90">
+        <template #default="{ row }">
+          <span class="rs-status" :class="row.proxy_supported ? 'done' : 'skipped'">{{ row.proxy_supported ? '支持' : '不支持' }}</span>
+        </template>
       </el-table-column>
       <el-table-column label="启用" width="80">
         <template #default="{ row }">
@@ -83,6 +101,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import { RsState } from '../components/ui'
 
 const plugins = ref([])
 const filterCategory = ref('')
@@ -99,7 +118,21 @@ const toolForm = ref({
   proxy_supported: false, proxy_flag: '',
 })
 
-const load = async () => { const res = await api.get('/plugins'); plugins.value = res.items || [] }
+const loading = ref(true)
+const loadError = ref('')
+
+const load = async () => {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const res = await api.get('/plugins')
+    plugins.value = res.items || []
+  } catch (e) {
+    loadError.value = e.response?.data?.detail || e.message || '加载工具列表失败'
+  } finally {
+    loading.value = false
+  }
+}
 const reloadPlugins = async () => { const res = await api.post('/plugins/reload'); ElMessage.success(`已加载 ${res.count} 个插件`); await load() }
 
 const importFileRef = ref(null)

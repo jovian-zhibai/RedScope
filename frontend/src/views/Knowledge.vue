@@ -1,8 +1,10 @@
 <template>
   <div>
-    <div style="display: flex; justify-content: space-between; margin-bottom: 16px;">
-      <h2>漏洞情报库</h2>
-      <div style="display: flex; gap: 8px; align-items: center;">
+    <div class="rs-page-head" style="align-items: flex-start;">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">漏洞情报库</h2>
+      </div>
+      <div class="rs-page-head__actions">
         <el-button size="small" type="primary" @click="showAdd = true"><el-icon><Plus /></el-icon> 手动添加</el-button>
         <el-button size="small" @click="fetchNVD" :loading="fetchingNVD">抓取 NVD</el-button>
         <el-button size="small" @click="fetchCNVD" :loading="fetchingCNVD">抓取 CNVD</el-button>
@@ -15,7 +17,21 @@
       </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
     </div>
-    <el-table :data="pagedItems" style="width: 100%;">
+    <el-table v-loading="loading" :data="pagedItems" style="width: 100%;">
+      <template #empty>
+        <div v-if="loading" style="height:160px" />
+        <RsState
+          v-else
+          :state="loadError ? 'error' : 'empty'"
+          :error="loadError"
+          :title="keyword ? '没有匹配的漏洞情报' : '情报库还是空的'"
+          :description="keyword ? '换个 CVE 编号或关键词试试。' : '手动添加一条，或者用上方的「抓取 NVD / CNVD」从公开源同步。修复建议会从这里取。'"
+          :action-text="keyword ? '清空搜索' : '手动添加一条'"
+          inline bare
+          @retry="search"
+          @action="keyword ? (keyword = '', search()) : (showAdd = true)"
+        />
+      </template>
       <el-table-column prop="title" label="漏洞名称" min-width="300" />
       <el-table-column prop="cve_id" label="CVE" width="160" />
       <el-table-column prop="cnvd_id" label="CNVD" width="160" />
@@ -28,7 +44,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="has_poc" label="PoC" width="60"><template #default="{ row }">{{ row.has_poc ? '✅' : '❌' }}</template></el-table-column>
+      <el-table-column prop="has_poc" label="PoC" width="60"><template #default="{ row }">{{ row.has_poc ? '有' : '无' }}</template></el-table-column>
     </el-table>
     <el-pagination v-if="items.length > pageSize" :current-page="currentPage" :page-size="pageSize" :total="items.length" @current-change="currentPage = $event" layout="prev, pager, next, total" style="margin-top: 12px; justify-content: flex-end;" />
 
@@ -75,6 +91,8 @@ import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 
 const keyword = ref(''); const severity = ref(''); const items = ref([])
+const loading = ref(true)
+const loadError = ref('')
 const fetchingNVD = ref(false); const fetchingCNVD = ref(false)
 const pageSize = ref(20); const currentPage = ref(1)
 const showAdd = ref(false)
@@ -86,11 +104,17 @@ const pagedItems = computed(() => {
 })
 
 const search = async () => {
+  loading.value = true
+  loadError.value = ''
   try {
     const res = await api.get('/knowledge', { params: { keyword: keyword.value || undefined, severity: severity.value || undefined } })
     items.value = res.items || []
     currentPage.value = 1
-  } catch (e) { ElMessage.error('搜索失败') }
+  } catch (e) {
+    loadError.value = e.response?.data?.detail || e.message || '搜索失败'
+  } finally {
+    loading.value = false
+  }
 }
 
 const addKnowledge = async () => {

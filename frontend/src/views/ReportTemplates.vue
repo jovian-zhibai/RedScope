@@ -1,13 +1,13 @@
 <template>
   <div class="rt-page">
-    <div class="rt-head">
-      <div>
-        <h2 class="rt-title">报告模板</h2>
-        <p class="rt-sub">
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">报告模板</h2>
+        <p class="rs-page-head__desc">
           同一家公司出的报告应该长得一致。模板定义章节顺序、封面和样式，生成报告时直接套用。
         </p>
       </div>
-      <div class="rt-actions">
+      <div class="rs-page-head__actions">
         <el-button size="small" @click="load">刷新</el-button>
         <el-button type="primary" size="small" @click="openCreate">新建模板</el-button>
       </div>
@@ -61,7 +61,7 @@
         <el-form-item label="Logo">
           <div style="display: flex; align-items: center; gap: 10px;">
             <img v-if="form.cover_config.logo_path" :src="logoSrc" alt="logo"
-                 style="height: 36px; border: 1px solid var(--rs-border, #2a3a); border-radius: 4px; padding: 2px;" />
+                 style="height: 36px; border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 4px; padding: 2px;" />
             <el-upload
               :show-file-list="false"
               :http-request="uploadLogo"
@@ -270,14 +270,14 @@ onMounted(async () => {
 .rt-page { padding: 4px; }
 .rt-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
 .rt-title { margin: 0; font-size: 16px; font-weight: 700; }
-.rt-sub { margin: 4px 0 0; font-size: 12px; color: var(--rs-text-secondary, #8b8d98); }
+.rt-sub { margin: 4px 0 0; font-size: 12px; color: var(--rs-text-secondary, var(--rs-text-secondary)); }
 .rt-actions { display: flex; gap: 8px; }
-.rt-hint { margin-left: 10px; font-size: 11px; color: var(--rs-text-secondary, #8b8d98); }
+.rt-hint { margin-left: 10px; font-size: 11px; color: var(--rs-text-secondary, var(--rs-text-secondary)); }
 
-.rt-sections { border: 1px solid var(--rs-border, #2a2f3a); border-radius: 6px; padding: 8px; }
+.rt-sections { border: 1px solid var(--rs-border, var(--rs-border-subtle)); border-radius: 6px; padding: 8px; }
 .rt-sec-row { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
-.rt-sec-row + .rt-sec-row { border-top: 1px dashed var(--rs-border, #2a2f3a); }
+.rt-sec-row + .rt-sec-row { border-top: 1px dashed var(--rs-border, var(--rs-border-subtle)); }
 .rt-sec-title { flex: 1; font-size: 13px; }
-.rt-sec-key { font-size: 11px; color: var(--rs-text-secondary, #8b8d98); font-family: var(--rs2-mono, monospace); }
+.rt-sec-key { font-size: 11px; color: var(--rs-text-secondary, var(--rs-text-secondary)); font-family: var(--rs2-mono, monospace); }
 .rt-sec-btns { display: flex; }
 </style>

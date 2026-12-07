@@ -26,7 +26,7 @@
         <div v-for="(msg, i) in messages" :key="i" style="margin-bottom: 16px;">
           <div :style="{ textAlign: msg.role === 'user' ? 'right' : 'left' }">
             <div style="display: inline-block; max-width: 80%; text-align: left; padding: 12px 16px; border-radius: 12px;"
-              :style="{ background: msg.role === 'user' ? 'var(--rs-accent)' : 'var(--rs-bg-secondary)', color: msg.role === 'user' ? '#fff' : 'var(--rs-text-primary)' }">
+              :style="{ background: msg.role === 'user' ? 'var(--rs-accent)' : 'var(--rs-bg-secondary)', color: msg.role === 'user' ? 'var(--rs-on-accent)' : 'var(--rs-text-primary)' }">
               <div style="white-space: pre-wrap; font-size: 13px; line-height: 1.6;">{{ msg.content }}</div>
             </div>
             <div style="font-size: 11px; color: var(--rs-text-secondary); margin-top: 4px;">{{ msg.time }}</div>

@@ -1,6 +1,10 @@
 <template>
   <div style="max-width: 900px;">
-    <h2 style="margin-bottom: 20px;">系统管理</h2>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">系统管理</h2>
+      </div>
+    </div>
     <el-tabs v-model="activeTab">
       <!-- 系统配置 (admin only) -->
       <el-tab-pane label="系统配置" name="system">
@@ -130,7 +134,7 @@
               <template #default="{ row }">{{ row.created_at?.replace('T', ' ').slice(0, 19) }}</template>
             </el-table-column>
             <template #empty>
-              <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无日志</div>
+              <div style="padding:24px 0;color:var(--el-text-color-secondary,var(--rs-text-tertiary));font-size:13px">暂无日志</div>
             </template>
           </el-table>
         </div>
