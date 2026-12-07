@@ -129,8 +129,17 @@ const importPlugins = async (event) => {
   event.target.value = ''
 }
 const togglePlugin = async (row) => {
-  try { await api.put(`/plugins/${row.id || row.name}/toggle`); await load() }
-  catch (e) { ElMessage.error('操作失败') }
+  // 传 enabled 而不是让后端翻转：连续点两次、或者请求重试时会翻回去。
+  const name = row.display_name || row.name
+  const next = row.is_enabled === false   // 当前是关 → 这次要开
+  const verb = next ? '启用' : '禁用'
+  try {
+    await api.put(`/plugins/${row.id || row.name}/toggle`, { enabled: next })
+    ElMessage.success(`${name} 已${verb}`)
+    await load()
+  } catch (e) {
+    ElMessage.error(`${name} ${verb}失败：${e?.response?.data?.detail || e.message || '未知错误'}`)
+  }
 }
 
 const addTool = async () => {
