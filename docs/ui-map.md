@@ -508,6 +508,26 @@
 **路由** （404 兜底）　**代码** `src/views/v2/NotFound.vue`（70 行）
 
 
+## 项目详情页的 10 个 tab
+
+RedScope 最复杂的页面，730 行代码，28 个接口。不是一堆表格堆在一起，
+而是 10 个独立 tab，每个 tab 自己加载数据、自己处理空状态：
+
+| tab | name | 内容 |
+|---|---|---|
+| 资产 | assets | 项目内资产列表 + 导入入口（CSV/Nessus，走 el-upload 系统文件框） |
+| 扫描 | scanning | 该项目的扫描任务 |
+| 攻击链 | attack-chain | 漏洞串联视图 |
+| 漏洞 | findings | 项目内漏洞 |
+| 报告 | reports | 报告列表 + 生成 + 预览 + 下载 |
+| 工作Session | sessions | 渗透过程记录 |
+| 作战 & 测试 | operations / testing | 作战记录 + 手工测试 |
+| ATT&CK | — | 战术热力图 |
+| 边界 | scope | `ScopeManager` 组件：include/exclude 规则 + 变更历史 |
+| 网络拓扑 | topology | `NetworkTopology` 组件 |
+
+**设计要点**：10 个 tab 横排会挤，需要想清楚是折叠、分组还是二级导航。
+
 ---
 
 # 死代码（不在路由里，建议删除，不需要设计）
@@ -521,44 +541,43 @@
 
 ---
 
-# 截图索引（28 张，1600px 宽，全页）
+# 截图（共 47 张，1600px 宽）
 
-配套截图在 `docs/ui-screenshots/`。全部是真实运行的界面，不是效果图。
+## A. 页面 · 暗色 · 空数据（01–20）
 
-| 文件 | 页面 | 大小 |
-|---|---|---|
-| `01-dashboard.png` | dashboard | 75KB |
-| `02-projects.png` | projects | 44KB |
-| `03-scanning.png` | scanning | 47KB |
-| `04-vulns.png` | vulns | 46KB |
-| `05-assets.png` | assets | 45KB |
-| `06-mobile-scan.png` | mobile-scan | 69KB |
-| `07-api-diff.png` | api-diff | 70KB |
-| `08-alert-triage.png` | alert-triage | 59KB |
-| `09-log-analysis.png` | log-analysis | 61KB |
-| `10-ai-scan.png` | ai-scan | 67KB |
-| `11-cicd.png` | cicd | 61KB |
-| `12-shell.png` | shell | 123KB |
-| `13-ai.png` | ai | 94KB |
-| `14-knowledge.png` | knowledge | 44KB |
-| `15-plugins.png` | plugins | 188KB |
-| `16-labs.png` | labs | 85KB |
-| `17-report-templates.png` | report-templates | 79KB |
-| `18-settings.png` | settings | 75KB |
-| `19-profile.png` | profile | 48KB |
-| `20-baseline.png` | baseline | 52KB |
-| `21-project-detail.png` | project-detail | 47KB |
-| `22-project-assets.png` | project-assets | 44KB |
-| `23-project-scanning.png` | project-scanning | 38KB |
-| `24-project-findings.png` | project-findings | 46KB |
-| `25-project-operations.png` | project-operations | 41KB |
-| `26-project-attack-chain.png` | project-attack-chain | 30KB |
-| `27-project-testing.png` | project-testing | 38KB |
-| `28-project-llm-test.png` | project-llm-test | 40KB |
+数据库清空后截的。**空状态是设计难点**，正好看这些。
 
-**注意**：
+## B. 页面 · 暗色 · 有真实数据（21–28）
 
-- 01–20 是**空数据状态**（数据库清空后截的）—— 空状态是设计难点，正好看这些
-- 21–28 是**有真实数据**的项目页面（1 个项目 / 1 个资产 / 1 条漏洞，来自真扫 DVWA）
-- 截图暴露的现有问题：空状态下大片纯黑留白、区块标题对比度偏低、右侧「实时扫描」卡片内容少但占位大
+1 个项目 / 1 个资产 / 1 条漏洞，真扫 DVWA 出来的。
 
+## C. 页面 · 亮色主题（L1–L6）
+
+代码支持切换主题（顶栏 ☀/☽），但亮色版明显弱于暗色：
+二级文字、表头、空状态文字对比度不足；卡片边框和分割线过淡；
+层级主要靠留白撑，整体偏「洗白」。亮色是重做时的重点。
+
+## D. 弹窗（d01–d10）
+
+弹窗是高频交互，之前一张都没截。这 7 个是能直接打开的表单类弹窗。
+
+## E. 组件与异常页（c01–c07）
+
+| 截图 | 内容 |
+|---|---|
+| `c01-terminal-panel` | 底部终端（Ctrl+~ 唤起，xterm.js） |
+| `c02-login` | 登录页 |
+| `c03-not-found` | 404 页 |
+| `c05-network-topology` | 网络拓扑（SVG 渲染） |
+| `c06-scope-manager` | 边界管理（授权范围规则 + 变更历史） |
+| `c07-attack-chain-tab` | 攻击链 tab |
+
+## 全部文件
+
+**页面**：`01-dashboard.png`、`02-projects.png`、`03-scanning.png`、`04-vulns.png`、`05-assets.png`、`06-mobile-scan.png`、`07-api-diff.png`、`08-alert-triage.png`、`09-log-analysis.png`、`10-ai-scan.png`、`11-cicd.png`、`12-shell.png`、`13-ai.png`、`14-knowledge.png`、`15-plugins.png`、`16-labs.png`、`17-report-templates.png`、`18-settings.png`、`19-profile.png`、`20-baseline.png`、`21-project-detail.png`、`22-project-assets.png`、`23-project-scanning.png`、`24-project-findings.png`、`25-project-operations.png`、`26-project-attack-chain.png`、`27-project-testing.png`、`28-project-llm-test.png`
+
+**亮色**：`L1-dashboard.png`、`L2-projects.png`、`L3-project-detail.png`、`L4-vulns.png`、`L5-plugins.png`、`L6-settings.png`
+
+**组件**：`c01-terminal-panel.png`、`c02-login.png`、`c03-not-found.png`、`c05-network-topology.png`、`c06-scope-manager.png`、`c07-attack-chain-tab.png`
+
+**弹窗**：`d01-projects-new.png`、`d02-project-scan.png`、`d03-project-assets-add.png`、`d07-baseline-check.png`、`d08-knowledge-add.png`、`d09-plugins-add.png`、`d10-templates-new.png`
