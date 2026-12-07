@@ -111,7 +111,7 @@
 
 // ── 旧 .card：106 处在用，不能删，改为引用 token ──
 .card {
-  background: var(--rs-bg-panel);
+  background: var(--rs-bg-card);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);
   box-shadow: var(--rs-card-shadow);
@@ -430,7 +430,7 @@
   flex-direction: column;
   gap: var(--rs-space-2);
   padding: var(--rs-space-12) var(--rs-space-16);
-  background: var(--rs-bg-panel);
+  background: var(--rs-bg-card);
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-2);
   box-shadow: var(--rs-card-shadow);

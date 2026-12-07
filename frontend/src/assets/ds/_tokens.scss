@@ -61,7 +61,7 @@ $slate-500: #7a879a;
 $blue-700: #1d5fd0;
 $red-700: #c62b3c;
 $amber-800: #96500a;
-$green-700: #0f7a52;
+$green-700: #0c6845;   // 亮色通过色：对最暗背景 page 留出余量（原 #0f7a52 恰好 4.50）
 $cyan-700: #0e7490;
 $violet-700: #6d28d9;
 
@@ -130,9 +130,11 @@ html.dark {
   --rs-violet: #{$violet-400};
   --rs-violet-dim: rgba(167, 139, 250, 0.12);
 
-  // 边缘高光：暗色里靠它让卡片从面板上"浮"起来，比加粗边框有效
-  --rs-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  --rs-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  // 卡片浮起：内高光（顶部 1px 亮边）+ 极轻外投影。
+  // 只加边框会显脏，只加投影在暗色里看不出来 —— 两条一起才"浮"。
+  --rs-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --rs-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.45),
+    0 8px 24px -12px rgba(0, 0, 0, 0.6);
 
   // 阴影：只给浮层用；面板/卡片不用投影
   --rs-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.28);
@@ -165,14 +167,15 @@ html.dark {
 html.light {
   color-scheme: light;
 
-  // 冷灰纸面：页面是带蓝调的灰纸，内容卡才是白 —— 不是整屏纯白
-  --rs-bg-void: #eaeff6;
-  --rs-bg-panel: #f3f7fb;
-  --rs-bg-card: #ffffff;
+  // 冷灰纸面：四级台阶都带一点蓝调，没有一级是纯白。
+  // 纯白面板会让整屏「洗白」—— 纸要有纸的颜色，浮层才用白。
+  --rs-bg-void: #e6ecf4;
+  --rs-bg-panel: #eef3f9;
+  --rs-bg-card: #fbfdff;
   --rs-bg-elevated: #ffffff;
-  --rs-bg-inset: #e3eaf3;
-  --rs-bg-hover: #edf2f9;
-  --rs-bg-zebra: #f8fafc;
+  --rs-bg-inset: #dfe7f1;
+  --rs-bg-hover: #e7eef7;
+  --rs-bg-zebra: #f4f8fc;
 
   --rs-border-subtle: #cbd6e4;   // vs white 1.46 / vs page 1.28（原 1.39 / 1.30）
   --rs-border-strong: #a3b1c6;   // vs white 2.09 / vs page 1.84
@@ -216,7 +219,7 @@ html.light {
 
   // 亮色面板靠「边框 + 极轻阴影」分层，否则卡片会浮在纸上
   --rs-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  --rs-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --rs-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px -2px rgba(15, 23, 42, 0.08);
   --rs-shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06);
   --rs-shadow-2: 0 4px 16px rgba(15, 23, 42, 0.10);
   --rs-shadow-3: 0 16px 48px rgba(15, 23, 42, 0.16);

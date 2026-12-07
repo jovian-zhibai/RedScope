@@ -3,3 +3,5 @@
 export { default as RsState } from './RsState.vue'
 export { default as RsProgress } from './RsProgress.vue'
 export { default as RsField } from './RsField.vue'
+export { default as RsTrendChart } from './RsTrendChart.vue'
+export { default as RsDistBar } from './RsDistBar.vue'
