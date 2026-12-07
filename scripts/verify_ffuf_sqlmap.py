@@ -46,7 +46,10 @@ def main():
 
     st, proj = call("POST", "/projects", {
         "name": "引擎复测-ffuf-sqlmap",
-        "mode": "combat",
+        # 用 range：这是自建靶场复测，不是客户系统。
+        # combat 模式现在强制要求客户名 + 授权期（缺了报告里的授权依据是空的），
+        # 靶场模式不强制。
+        "mode": "range",
         "client_name": "自测",
         "scan_intensity": "unlimited",
     }, tok)
