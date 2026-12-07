@@ -259,7 +259,8 @@
   padding: 1px 4px;
   border: 1px solid var(--rs-border-subtle);
   border-radius: var(--rs-r-1);
-  color: var(--rs-text-placeholder);
+  /* 快捷键提示会被读，不是水印，用 tertiary */
+  color: var(--rs-text-tertiary);
   font-family: var(--rs-font-mono);
   font-size: var(--rs-fs-label);
 }

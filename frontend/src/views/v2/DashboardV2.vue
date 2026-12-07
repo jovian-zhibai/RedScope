@@ -1109,7 +1109,7 @@ onMounted(loadAll)
 
 .dash-feed__label { font-size: var(--rs-fs-label); color: var(--rs-text-tertiary); }
 .dash-feed__text { font-size: var(--rs-fs-meta); color: var(--rs-text-primary); }
-.dash-feed__time { font-size: var(--rs-fs-label); color: var(--rs-text-placeholder); white-space: nowrap; }
+.dash-feed__time { font-size: var(--rs-fs-label); color: var(--rs-text-tertiary); white-space: nowrap; }
 
 @media (max-width: 1440px) {
   .dash-grid { grid-template-columns: 208px minmax(0, 1fr) 252px; }

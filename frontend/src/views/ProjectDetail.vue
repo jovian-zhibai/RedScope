@@ -120,10 +120,6 @@
               <span class="rs-ov__label">不可达</span>
               <span class="rs-ov__value">{{ (assetStats.total ?? 0) - (assetStats.alive ?? 0) }}</span>
             </div>
-            <div class="rs-ov is-accent">
-              <span class="rs-ov__label">端口分布</span>
-              <span class="rs-ov__value">{{ assetStats.by_port?.length || '—' }}<span class="rs-ov__unit"> 类</span></span>
-            </div>
           </div>
 
           <div class="rs-section">
@@ -1253,7 +1249,8 @@ const saveRecording = async () => {
 
 .rs-ov-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 卡片数量会随 tab 变化（3~4 张），用 auto-fit 让三张卡也铺满，不留空格 */
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: var(--rs-space-8);
 }
 

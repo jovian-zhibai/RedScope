@@ -156,8 +156,8 @@ html.light {
 
   --rs-text-primary: #0e1217; // 16.9:1
   --rs-text-secondary: #4a515a; // 8.1:1
-  --rs-text-tertiary: #6a727c; // 5.2:1
-  --rs-text-placeholder: #8b939d; // 3.4:1 仅占位
+  --rs-text-tertiary: #616a74; // 5.4:1 卡片 / 4.85:1 页面底（原来 #6a727c 在页面底只有 4.3）
+  --rs-text-placeholder: #767e88; // 4.07:1 卡片 / 3.63:1 页面底，仅占位
   --rs-text-inverse: #ffffff;
 
   --rs-accent: #{$blue-700};
