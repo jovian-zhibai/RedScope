@@ -1,8 +1,10 @@
 <template>
   <div class="cicd">
-    <div class="page-head">
-      <h2>CI/CD 供应链检测</h2>
-      <span class="hint">GitHub Actions 静态审计：pull_request_target、未锁 SHA、脚本注入</span>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">CI/CD 供应链检测</h2>
+        <p class="rs-page-head__desc">GitHub Actions 静态审计：pull_request_target、未锁 SHA、脚本注入</p>
+      </div>
     </div>
 
     <el-alert
@@ -124,10 +126,10 @@ onMounted(async () => {
 .page-head .hint { color: var(--rs-text-secondary); font-size: 13px; }
 .summary { display: flex; align-items: center; gap: 12px; font-size: 14px; margin-bottom: 12px; }
 .ok { color: var(--rs-text-secondary); font-size: 13px; padding: 12px 0; }
-.finding { border-left: 3px solid var(--rs-border, #263040); padding: 10px 14px; margin-bottom: 12px; }
+.finding { border-left: 3px solid var(--rs-border, var(--rs-border-subtle)); padding: 10px 14px; margin-bottom: 12px; }
 .f-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .rule { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); }
 .f-detail { font-size: 13px; line-height: 1.7; }
-.f-ev { background: var(--rs-bg-sunken, #11151c); border-radius: 4px; padding: 8px 10px; font-size: 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; margin: 8px 0 0; }
+.f-ev { background: var(--rs-bg-sunken, var(--rs-bg-inset)); border-radius: 4px; padding: 8px 10px; font-size: 12px; font-family: ui-monospace, monospace; white-space: pre-wrap; margin: 8px 0 0; }
 .f-fix { font-size: 12px; color: var(--rs-text-secondary); margin-top: 6px; }
 </style>

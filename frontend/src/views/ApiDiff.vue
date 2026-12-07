@@ -1,8 +1,16 @@
 <template>
   <div class="api-diff">
-    <div class="page-head">
-      <h2>API 业务逻辑越权</h2>
-      <span class="hint">同一请求换不同身份，比对返回差异——BOLA / BFLA 只能这么测</span>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">API 业务逻辑越权</h2>
+        <p class="rs-page-head__desc">
+          同一请求换不同身份，比对返回差异 —— BOLA / BFLA 只能这么测。
+          至少两个身份：一个高权限、一个低权限；只有一个账号时比不出任何东西。
+        </p>
+      </div>
+      <div class="rs-page-head__actions">
+        <el-button @click="openRules">检查规则清单<el-badge v-if="rules.length" :value="rules.length" style="margin-left: 6px" /></el-button>
+      </div>
     </div>
 
     <div class="card" style="padding: 20px">
@@ -101,6 +109,28 @@
     <el-dialog v-model="bodyVisible" :title="bodyTitle" width="760px">
       <pre class="raw">{{ bodyText }}</pre>
     </el-dialog>
+    <!-- 规则清单：内置检测规则，用户看得到「到底检了什么」 -->
+    <el-drawer v-model="rulesVisible" title="越权检测规则清单" size="620px">
+      <p class="rs-form-hint" style="margin-bottom: 12px">
+        平台按这些规则比较多个身份的响应差异。规则是内置的，不能增删。
+      </p>
+      <RsState v-if="!rules.length" state="empty" title="没有取到规则清单" description="后端未返回规则，或当前版本未提供。" inline />
+      <el-table v-else :data="rules" size="small" style="width: 100%">
+        <el-table-column label="规则" min-width="160">
+          <template #default="{ row }"><span class="rs-mono">{{ row.id || row.name }}</span></template>
+        </el-table-column>
+        <el-table-column label="说明" min-width="260">
+          <template #default="{ row }"><span>{{ row.description || row.desc || row.title || '—' }}</span></template>
+        </el-table-column>
+        <el-table-column label="判定" width="100">
+          <template #default="{ row }">
+            <span class="rs-sev" :class="row.severity === 'critical' ? 'critical' : row.severity === 'high' ? 'high' : 'medium'">
+              {{ row.severity || 'medium' }}
+            </span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
   </div>
 </template>
 
@@ -109,6 +139,7 @@ import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import ImportToProject from '../components/ImportToProject.vue'
+import { RsState } from '../components/ui'
 
 const method = ref('GET')
 const url = ref('')
@@ -119,6 +150,21 @@ const result = ref(null)
 const bodyVisible = ref(false)
 const bodyText = ref('')
 const bodyTitle = ref('')
+
+// 内置越权规则清单
+const rulesVisible = ref(false)
+const rules = ref([])
+
+async function openRules() {
+  rulesVisible.value = true
+  if (rules.value.length) return
+  try {
+    const res = await api.get('/tools/api-diff/rules')
+    rules.value = res.items || res.rules || (Array.isArray(res) ? res : [])
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '加载规则失败')
+  }
+}
 
 const identities = ref([
   { label: '身份 A', headers: '' },
@@ -179,12 +225,11 @@ function showBody(row) {
 .api-diff { max-width: 1100px; }
 .page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }
-.id-head { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 8px; font-size: 13px; color: var(--rs-text-secondary); }
 .id-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; }
 .verdict { border-left: 4px solid var(--rs-border); }
-.v-bola_suspect { border-left-color: var(--rs-danger, #f85149); }
-.v-identical { border-left-color: var(--rs-warning, #d29922); }
-.v-bfla_protected { border-left-color: var(--rs-success, #22c55e); }
+.v-bola_suspect { border-left-color: var(--rs-danger, var(--rs-danger)); }
+.v-identical { border-left-color: var(--rs-warning, var(--rs-warning)); }
+.v-bfla_protected { border-left-color: var(--rs-success, var(--rs-success)); }
 .v-head { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 8px; }
 .v-explain { font-size: 13px; line-height: 1.7; }
 .v-url { font-family: ui-monospace, monospace; font-size: 12px; color: var(--rs-text-secondary); margin-top: 8px; }
@@ -193,5 +238,5 @@ function showBody(row) {
 .mono { font-family: ui-monospace, monospace; font-size: 11px; }
 .preview { font-family: ui-monospace, monospace; font-size: 11px; color: var(--rs-text-secondary); }
 h4 { margin: 0 0 8px; font-size: 14px; }
-.raw { background: #11151c; color: #d0d7de; padding: 14px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 460px; overflow: auto; }
+.raw { background: var(--rs-bg-inset); color: var(--rs-text-primary); padding: 14px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 460px; overflow: auto; }
 </style>

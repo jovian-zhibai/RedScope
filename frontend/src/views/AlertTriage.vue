@@ -1,8 +1,10 @@
 <template>
   <div class="alert-triage">
-    <div class="page-head">
-      <h2>告警分析</h2>
-      <span class="hint">WAF / EDR / 态势感知导出的告警，几千条先按可利用性排序再人工看</span>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">告警分析</h2>
+        <p class="rs-page-head__desc">WAF / EDR / 态势感知导出的告警，几千条先按可利用性排序再人工看</p>
+      </div>
     </div>
 
     <div class="card" style="padding: 20px">
@@ -203,8 +205,8 @@ onMounted(async () => {
 .stat { display: flex; flex-direction: column; }
 .stat b { font-size: 22px; font-family: ui-monospace, monospace; }
 .stat span { font-size: 12px; color: var(--rs-text-secondary); }
-.danger { color: var(--rs-danger, #f85149); }
-.warn { color: var(--rs-warning, #d29922); }
+.danger { color: var(--rs-danger, var(--rs-danger)); }
+.warn { color: var(--rs-warning, var(--rs-warning)); }
 h4 { margin: 0 0 8px; font-size: 14px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .row-line { display: flex; justify-content: space-between; font-size: 12px; line-height: 1.9; }

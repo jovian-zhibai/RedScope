@@ -1,8 +1,10 @@
 <template>
   <div class="mobile-scan">
-    <div class="page-head">
-      <h2>小程序 / APP 静态分析</h2>
-      <span class="hint">上传 APK 或 wxapkg，提取 API 域名、硬编码密钥、权限与加固特征</span>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">小程序 / APP 静态分析</h2>
+        <p class="rs-page-head__desc">上传 APK 或 wxapkg，提取 API 域名、硬编码密钥、权限与加固特征</p>
+      </div>
     </div>
 
     <el-alert type="info" :closable="false" show-icon
@@ -19,9 +21,21 @@
         </div>
       </div>
       <div style="margin-top: 14px">
-        <el-button type="primary" :loading="running" :disabled="!file" @click="scan">开始分析</el-button>
+        <el-button type="primary" :loading="running" :disabled="!file" @click="scan">
+          {{ running ? '分析中…' : '开始分析' }}
+        </el-button>
         <el-button @click="showRules = true">检测规则</el-button>
       </div>
+      <!-- 静态分析最长要 120 秒：必须说清在做什么、大概还要多久 -->
+      <RsProgress
+        v-if="running"
+        phase="解包并静态分析"
+        :percent="null"
+        :eta-seconds="120"
+        :started-at="startedAt"
+        note="会解包、扫密钥与配置、比对检测规则。包越大越久，最长 120 秒。"
+        style="margin-top: 14px"
+      />
     </div>
 
     <div v-if="result" style="margin-top: 16px">
@@ -127,9 +141,11 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
 import ImportToProject from '../components/ImportToProject.vue'
+import { RsProgress } from '../components/ui'
 
 const file = ref(null)
 const running = ref(false)
+const startedAt = ref(null)
 const result = ref(null)
 const showRules = ref(false)
 const rules = ref({})
@@ -148,6 +164,7 @@ function onDrop(e) { setFile(e.dataTransfer?.files?.[0]) }
 async function scan() {
   if (!file.value) return
   running.value = true
+  startedAt.value = Date.now()
   result.value = null
   try {
     const fd = new FormData()
@@ -158,7 +175,10 @@ async function scan() {
     })
   } catch (e) {
     ElMessage.error(e.response?.data?.detail || '分析失败')
-  } finally { running.value = false }
+  } finally {
+    running.value = false
+    startedAt.value = null
+  }
 }
 
 onMounted(async () => {
@@ -170,11 +190,11 @@ onMounted(async () => {
 .mobile-scan { max-width: 1100px; }
 .page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
 .page-head .hint, .sub { color: var(--rs-text-secondary); font-size: 13px; }
-.drop { border: 1px dashed var(--rs-border, #263040); border-radius: 8px; padding: 34px 20px; text-align: center; cursor: pointer; transition: border-color .2s; }
+.drop { border: 1px dashed var(--rs-border, var(--rs-border-subtle)); border-radius: 8px; padding: 34px 20px; text-align: center; cursor: pointer; transition: border-color .2s; }
 .drop:hover { border-color: var(--rs-accent); }
 .drop-main { font-size: 15px; margin-bottom: 6px; }
 .drop-sub { font-size: 12px; color: var(--rs-text-secondary); }
-.verdict { border-left: 4px solid var(--rs-danger, #f85149); }
+.verdict { border-left: 4px solid var(--rs-danger, var(--rs-danger)); }
 .v-head { display: flex; align-items: center; gap: 10px; font-size: 15px; margin-bottom: 10px; }
 .v-list { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.9; color: var(--rs-text-secondary); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }

@@ -1,8 +1,10 @@
 <template>
   <div class="log-analysis">
-    <div class="page-head">
-      <h2>日志分析</h2>
-      <span class="hint">上传访问日志，按规则找攻击痕迹——纯离线，不联网</span>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">日志分析</h2>
+        <p class="rs-page-head__desc">上传访问日志，按规则找攻击痕迹——纯离线，不联网</p>
+      </div>
     </div>
 
     <div class="card" style="padding: 20px">
@@ -205,10 +207,10 @@ onMounted(async () => {
 .stat { display: flex; flex-direction: column; }
 .stat b { font-size: 22px; font-family: ui-monospace, monospace; }
 .stat span { font-size: 12px; color: var(--rs-text-secondary); }
-.lv-critical { color: var(--rs-danger, #f85149); }
-.lv-high { color: var(--rs-warning, #d29922); }
+.lv-critical { color: var(--rs-danger, var(--rs-danger)); }
+.lv-high { color: var(--rs-warning, var(--rs-warning)); }
 h4 { margin: 0 0 10px; font-size: 14px; }
 .summary-tags { line-height: 1.8; }
 .rule-list { font-size: 13px; line-height: 1.9; }
-.raw-pre { background: #11151c; color: #d0d7de; padding: 14px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow: auto; }
+.raw-pre { background: var(--rs-bg-inset); color: var(--rs-text-secondary); padding: 14px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow: auto; }
 </style>

@@ -1,8 +1,10 @@
 <template>
   <div class="ai-scan">
-    <div class="page-head">
-      <h2>AI 应用暴露面</h2>
-      <span class="hint">Ollama / Langflow / Open WebUI / Qdrant 这类默认无认证的 AI 服务</span>
+    <div class="rs-page-head">
+      <div class="rs-page-head__main">
+        <h2 class="rs-page-head__title">AI 应用暴露面</h2>
+        <p class="rs-page-head__desc">Ollama / Langflow / Open WebUI / Qdrant 这类默认无认证的 AI 服务</p>
+      </div>
     </div>
 
     <el-alert
