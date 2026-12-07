@@ -58,6 +58,16 @@ test: test-all
 test-all:
 	@bash scripts/test_all.sh
 
+# 前端不需要起服务：构建 + 单元测试 + 接口覆盖都能离线跑
+test-fe:
+	@cd frontend && npm run build && npm test
+
+api-coverage:
+	@python3 scripts/check_api_coverage.py --strict
+
+api-matrix:
+	@python3 scripts/check_api_coverage.py --markdown docs/api-page-matrix.md
+
 test-smoke:
 	@python3 scripts/e2e_smoke.py
 
@@ -104,7 +114,9 @@ help:
 	@echo "  make down          停止"
 	@echo ""
 	@echo "测试（都需要服务已启动）:"
-	@echo "  make test          全部"
+	@echo "  make test          全部（需要服务已启动）"
+	@echo "  make test-fe       前端构建 + 单元测试（不需要起服务）"
+	@echo "  make api-coverage  接口 × 前端调用 覆盖检查（有缺口就失败）"
 	@echo "  make test-smoke    冒烟 33 项（项目/漏洞/报告/移动端/越权/复测）"
 	@echo "  make test-engines  扫描引擎端到端（可指定 ENGINES=\"nmap httpx\"）"
 	@echo "  make test-reports  报告生成与四种格式导出"

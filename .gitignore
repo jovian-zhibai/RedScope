@@ -33,3 +33,6 @@ docker-compose.override.yml
 # 运行时生成的凭据，绝不入库
 data/init-password
 data/*.key
+
+# 接口覆盖脚本的 openapi 缓存（本地生成）
+.openapi.json
