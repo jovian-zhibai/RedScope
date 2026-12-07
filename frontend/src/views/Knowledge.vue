@@ -70,14 +70,14 @@
       <el-table-column prop="affected_software" label="影响软件" width="120" />
       <el-table-column prop="weapon_stage" label="武器化" width="96">
         <template #default="{ row }">
-          <el-tag :type="{disclosed:'info',poc_available:'warning',exp_available:'danger',in_the_wild:'danger'}[row.weapon_stage]" size="small">
-            {{ {disclosed:'已披露',poc_available:'有PoC',exp_available:'有EXP',in_the_wild:'在野利用',mass_exploitation:'大规模利用'}[row.weapon_stage] }}
-          </el-tag>
+          <span class="rs-tag" :class="weaponTone(row.weapon_stage)">
+            {{ weaponLabel[row.weapon_stage] || row.weapon_stage || '—' }}
+          </span>
         </template>
       </el-table-column>
       <el-table-column label="来源" width="84">
         <template #default="{ row }">
-          <el-tag size="small" :type="sourceMeta(row.source).type">{{ sourceMeta(row.source).label }}</el-tag>
+          <span class="rs-tag" :class="sourceMeta(row.source).tone">{{ sourceMeta(row.source).label }}</span>
         </template>
       </el-table-column>
       <el-table-column label="" width="110" fixed="right">
@@ -144,7 +144,7 @@
       <div v-if="detailItem" class="kd">
         <div class="kd__head">
           <span class="rs-sev" :class="detailItem.severity">{{ severityLabel(detailItem.severity) }}</span>
-          <el-tag size="small" :type="sourceMeta(detailItem.source).type">{{ sourceMeta(detailItem.source).label }}</el-tag>
+          <span class="rs-tag" :class="sourceMeta(detailItem.source).tone">{{ sourceMeta(detailItem.source).label }}</span>
           <span v-if="detailItem.cvss_score" class="rs-mono kd__cve">CVSS {{ detailItem.cvss_score }}</span>
         </div>
         <div class="rs-fact-grid rs-mt-12 rs-mb-12">
@@ -179,7 +179,7 @@
         <template v-if="(detailItem.tags || []).length">
           <h3 class="rs-section__title rs-mt-12 rs-mb-8">标签</h3>
           <div class="ks-tags">
-            <el-tag v-for="tg in detailItem.tags" :key="tg" size="small" type="info">{{ tg }}</el-tag>
+            <span v-for="tg in detailItem.tags" :key="tg" class="rs-tag">{{ tg }}</span>
           </div>
         </template>
         <template v-if="(detailItem.pocs || []).length">
@@ -230,12 +230,18 @@ const nvdReady = ref(null)
 const weaponLabel = { disclosed: '已披露', poc_available: '有 PoC', exp_available: '有 EXP', in_the_wild: '在野利用', mass_exploitation: '大规模利用' }
 
 function sourceMeta(source) {
-  if (source === 'nvd') return { label: 'NVD', type: 'info' }
-  if (source === 'cnvd') return { label: 'CNVD', type: 'warning' }
-  if (source === 'cnvd_import') return { label: 'CNVD', type: 'warning' }
+  if (source === 'nvd') return { label: 'NVD', tone: 'is-accent' }
+  if (source === 'cnvd') return { label: 'CNVD', tone: 'is-warning' }
+  if (source === 'cnvd_import') return { label: 'CNVD', tone: 'is-warning' }
   // 内置样例必须一眼能认出来，否则会被当成真实情报写进报告
-  if (source === 'cnvd_sample') return { label: 'CNVD 样例', type: 'danger' }
-  return { label: '手动', type: '' }
+  if (source === 'cnvd_sample') return { label: 'CNVD 样例', tone: 'is-danger' }
+  return { label: '手动', tone: '' }
+}
+
+function weaponTone(stage) {
+  if (stage === 'in_the_wild' || stage === 'mass_exploitation' || stage === 'exp_available') return 'is-danger'
+  if (stage === 'poc_available') return 'is-warning'
+  return ''
 }
 
 /** 详情走单条接口，列表里的字段可能被裁剪过 */

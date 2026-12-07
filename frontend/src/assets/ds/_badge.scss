@@ -28,8 +28,7 @@
   font-family: var(--rs-font-mono);
   font-size: var(--rs-fs-label);
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   line-height: 1.6;
   white-space: nowrap;
   vertical-align: middle;
@@ -196,4 +195,32 @@
     color: var(--rs-danger) !important;
     border-color: var(--rs-danger-glow) !important;
   }
+}
+
+
+// ── 中性 chip：来源、武器化、标签这些「分类标签」──
+// 和严重度徽标同一套几何（高度 / 字号 / 圆角），只换色。
+// 之前同一行里严重度徽标是 22px/11px、el-tag 是 20px/12px，
+// 一行三种标签两种尺寸，看起来就是「没渲染好」。
+.rs-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  padding: 0 var(--rs-space-8);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  background: var(--rs-bg-panel);
+  color: var(--rs-text-secondary);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  &.is-danger  { color: var(--rs-danger);  border-color: var(--rs-danger-glow);  background: var(--rs-danger-dim); }
+  &.is-warning { color: var(--rs-warning); border-color: var(--rs-warning-glow); background: var(--rs-warning-dim); }
+  &.is-accent  { color: var(--rs-accent);  border-color: var(--rs-accent-glow);  background: var(--rs-accent-dim); }
+  &.is-success { color: var(--rs-success); border-color: var(--rs-success-glow); background: var(--rs-success-dim); }
 }
