@@ -77,11 +77,21 @@
         <template #default="{ row }"><span class="rs-mono rs-cell-sub">{{ row.server || '—' }}</span></template>
       </el-table-column>
 
-      <el-table-column label="重要性" width="100">
+      <el-table-column label="重要性" width="120">
         <template #default="{ row }">
-          <span class="rs-sev" :class="row.importance === 'critical' ? 'critical' : row.importance === 'low' ? 'low' : 'medium'">
-            {{ importanceLabel[row.importance] || row.importance }}
-          </span>
+          <!-- 就地改：核心资产要能标出来，原来只能删了重建 -->
+          <el-select
+            :model-value="row.importance || 'normal'"
+            size="small"
+            style="width: 96px"
+            @click.stop
+            @change="(v) => updateImportance(row, v)"
+          >
+            <el-option value="critical" label="核心" />
+            <el-option value="normal" label="一般" />
+            <el-option value="low" label="低" />
+            <el-option value="deprecated" label="废弃" />
+          </el-select>
         </template>
       </el-table-column>
 
@@ -269,6 +279,19 @@ const addAsset = async () => {
     ElMessage.error(e.response?.data?.detail || '添加失败')
   } finally {
     adding.value = false
+  }
+}
+
+/** 资产重要性：核心资产要参与风险加权，标错了直接影响报告结论 */
+const updateImportance = async (row, value) => {
+  if (value === row.importance) return
+  try {
+    await api.put(`/projects/${pid}/assets/${row.id}`, { importance: value })
+    row.importance = value
+    ElMessage.success(`${row.host} 标为「${importanceLabel[value] || value}」`)
+    await load()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '更新失败')
   }
 }
 

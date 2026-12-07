@@ -19,6 +19,7 @@
         <el-button size="small" @click="openRetestQueue">
           复测队列<el-badge v-if="retestCount" :value="retestCount" style="margin-left:6px" />
         </el-button>
+        <el-button size="small" @click="linkAssets" :loading="linking">关联资产</el-button>
         <el-button type="primary" size="small" @click="showAdd = true"><el-icon><Plus /></el-icon> 手动录入</el-button>
       </div>
     </div>
@@ -445,6 +446,19 @@ async function removeEvidence(index) {
 
 function copyText(t) {
   navigator.clipboard.writeText(t).then(() => ElMessage.success('已复制'))
+}
+
+// 按主机回填漏洞与资产的关联：报告里「影响资产」一栏靠它
+const linking = ref(false)
+const linkAssets = async () => {
+  linking.value = true
+  try {
+    const res = await api.post(`/projects/${pid}/findings/link-assets`)
+    ElMessage.success(`已回填 ${res.linked ?? res.updated ?? 0} 条关联`)
+    await load()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '关联失败')
+  } finally { linking.value = false }
 }
 
 const rescanFinding = async (findingId) => {

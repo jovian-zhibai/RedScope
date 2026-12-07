@@ -45,6 +45,14 @@
         </template>
       </el-table-column>
       <el-table-column prop="has_poc" label="PoC" width="60"><template #default="{ row }">{{ row.has_poc ? '有' : '无' }}</template></el-table-column>
+      <el-table-column label="" width="130" fixed="right">
+        <template #default="{ row }">
+          <div class="rs-btn-row">
+            <el-button size="small" text @click.stop="openDetail(row)">详情</el-button>
+            <el-button size="small" text type="danger" @click.stop="removeKnowledge(row)">删除</el-button>
+          </div>
+        </template>
+      </el-table-column>
     </el-table>
     <el-pagination v-if="items.length > pageSize" :current-page="currentPage" :page-size="pageSize" :total="items.length" @current-change="currentPage = $event" layout="prev, pager, next, total" style="margin-top: 12px; justify-content: flex-end;" />
 
@@ -83,11 +91,29 @@
       </template>
     </el-dialog>
   </div>
+
+    <el-drawer v-model="showDetail" :title="detailItem?.title || '漏洞情报'" size="560px">
+      <div v-if="detailItem" class="kd">
+        <div class="kd__head">
+          <span class="rs-sev" :class="detailItem.severity">{{ detailItem.severity }}</span>
+          <span class="rs-mono kd__cve">{{ detailItem.cve_id || '无 CVE' }}</span>
+          <span v-if="detailItem.cnvd_id" class="rs-mono kd__cve">{{ detailItem.cnvd_id }}</span>
+        </div>
+        <div class="rs-fact-grid" style="margin: 12px 0;">
+          <div class="rs-fact"><span class="rs-fact__label">影响厂商</span><span class="rs-fact__value">{{ detailItem.affected_vendor || '—' }}</span></div>
+          <div class="rs-fact"><span class="rs-fact__label">影响软件</span><span class="rs-fact__value">{{ detailItem.affected_software || '—' }}</span></div>
+          <div class="rs-fact"><span class="rs-fact__label">影响版本</span><span class="rs-fact__value">{{ detailItem.affected_versions || '—' }}</span></div>
+          <div class="rs-fact"><span class="rs-fact__label">漏洞类型</span><span class="rs-fact__value">{{ detailItem.vuln_type || '—' }}</span></div>
+        </div>
+        <h3 class="rs-section__title" style="margin-bottom: 8px;">描述</h3>
+        <pre class="rs-code">{{ detailItem.description || '暂无描述' }}</pre>
+      </div>
+    </el-drawer>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 
 const keyword = ref(''); const severity = ref(''); const items = ref([])
@@ -96,6 +122,36 @@ const loadError = ref('')
 const fetchingNVD = ref(false); const fetchingCNVD = ref(false)
 const pageSize = ref(20); const currentPage = ref(1)
 const showAdd = ref(false)
+const showDetail = ref(false)
+const detailItem = ref(null)
+
+/** 详情走单条接口，列表里的字段可能被裁剪过 */
+const openDetail = async (row) => {
+  detailItem.value = row
+  showDetail.value = true
+  try {
+    detailItem.value = await api.get(`/knowledge/${row.id}`)
+  } catch (e) {
+    // 单条接口拿不到就用列表行数据，不打断阅读
+  }
+}
+
+const removeKnowledge = async (row) => {
+  try {
+    await ElMessageBox.confirm(
+      `将从情报库删除「${row.title}」。已经在漏洞里引用过它的条目不受影响。`,
+      '删除情报',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch { return }
+  try {
+    await api.delete(`/knowledge/${row.id}`)
+    ElMessage.success('情报已删除')
+    await search()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '删除失败')
+  }
+}
 const addForm = ref({ title: '', cve_id: '', cnvd_id: '', severity: 'high', affected_software: '', affected_vendor: '', affected_versions: '', vuln_type: 'rce', weapon_stage: 'disclosed', description: '', solution: '' })
 
 const pagedItems = computed(() => {
@@ -150,3 +206,10 @@ const fetchCNVD = async () => {
 
 onMounted(search)
 </script>
+
+
+<style scoped>
+.kd { display: flex; flex-direction: column; }
+.kd__head { display: flex; align-items: center; gap: var(--rs-space-8); flex-wrap: wrap; }
+.kd__cve { font-size: var(--rs-fs-meta); color: var(--rs-text-secondary); }
+</style>

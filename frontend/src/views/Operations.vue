@@ -27,6 +27,11 @@
           <el-table-column prop="latency_ms" label="延迟" width="80"><template #default="{ row }">{{ row.latency_ms ? row.latency_ms + 'ms' : '-' }}</template></el-table-column>
           <el-table-column prop="reachable_cidrs" label="可达网段" min-width="200"><template #default="{ row }">{{ (row.reachable_cidrs || []).join(', ') }}</template></el-table-column>
           <el-table-column prop="tunnel_tool" label="隧道工具" width="100" />
+          <el-table-column label="" width="80">
+            <template #default="{ row }">
+              <el-button size="small" text type="danger" @click.stop="removeProxy(row)">删除</el-button>
+            </template>
+          </el-table-column>
         </el-table>
 
         <!-- Tunnel Helper -->
@@ -116,7 +121,13 @@
       </el-tab-pane>
 
       <el-tab-pane label="攻击时间线" name="timeline">
-        <h3 style="margin-bottom: 12px;">攻击时间线</h3>
+        <div class="rs-section">
+          <div>
+            <h3 class="rs-section__title">攻击时间线</h3>
+            <p class="rs-section__hint">自动记录之外，关键动作要手工补一条 —— 报告里的「攻击路径」按它排。</p>
+          </div>
+          <el-button size="small" type="primary" @click="showAddTimeline = true">记一条</el-button>
+        </div>
         <el-timeline>
           <el-timeline-item v-for="t in timeline" :key="t.id" :timestamp="t.timestamp" placement="top"
             :type="t.result === 'success' ? 'success' : 'danger'">
@@ -131,7 +142,42 @@
             </div>
           </el-timeline-item>
         </el-timeline>
-        <el-empty v-if="!timeline.length" description="暂无时间线记录" />
+        <RsState
+          v-if="!timeline.length"
+          state="empty"
+          title="还没有时间线记录"
+          description="扫描与工具动作会自动记录。手工的提权、横向、拿数据这些关键一步，点「记一条」补上。"
+          action-text="记录第一条"
+          inline
+          @action="showAddTimeline = true"
+        />
+
+        <el-dialog v-model="showAddTimeline" title="记录一条时间线" width="520px" class="rs-dialog--sm">
+          <el-form :model="timelineForm" label-width="90px">
+            <el-form-item label="动作" required>
+              <el-input v-model="timelineForm.action" placeholder="如：利用 CVE-xxx 拿下 Web 服务器 shell" />
+            </el-form-item>
+            <el-form-item label="阶段">
+              <el-select v-model="timelineForm.phase" style="width: 100%">
+                <el-option value="reconnaissance" label="侦察" />
+                <el-option value="initial_access" label="初始访问" />
+                <el-option value="privilege_escalation" label="提权" />
+                <el-option value="lateral_movement" label="横向移动" />
+                <el-option value="collection" label="收集" />
+                <el-option value="exfiltration" label="外带" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="目标主机">
+              <el-input v-model="timelineForm.target_host" placeholder="IP 或主机名" />
+            </el-form-item>
+          </el-form>
+          <template #footer>
+            <el-button @click="showAddTimeline = false">取消</el-button>
+            <el-button type="primary" @click="addTimeline" :loading="savingTimeline">
+              {{ savingTimeline ? '保存中…' : '保存' }}
+            </el-button>
+          </template>
+        </el-dialog>
       </el-tab-pane>
 
       <el-tab-pane label="战后清理" name="cleanup">
@@ -238,7 +284,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 
 const route = useRoute()
@@ -277,6 +323,29 @@ const checkReuse = async (row) => {
 const timeline = ref([]); const cleanupItems = ref([]); const cleanupStats = ref({ total: 0, cleaned: 0, progress: 0 })
 const loots = ref([])
 
+const showAddTimeline = ref(false)
+const savingTimeline = ref(false)
+const timelineForm = ref({ action: '', phase: 'initial_access', target_host: '' })
+
+const addTimeline = async () => {
+  if (!timelineForm.value.action) { ElMessage.warning('请填写动作'); return }
+  savingTimeline.value = true
+  try {
+    await api.post(`/projects/${pid}/ops/timeline`, {
+      action: timelineForm.value.action,
+      phase: timelineForm.value.phase,
+      target_host: timelineForm.value.target_host,
+      result: 'success',
+    })
+    showAddTimeline.value = false
+    timelineForm.value = { action: '', phase: 'initial_access', target_host: '' }
+    ElMessage.success('已记录')
+    await loadAll()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '保存失败')
+  } finally { savingTimeline.value = false }
+}
+
 const showAddProxy = ref(false); const showAddCred = ref(false); const showAddHost = ref(false); const showAddLoot = ref(false)
 const showUploadFile = ref(false); const uploadFileHostId = ref(null)
 const uploadFileForm = ref({ path: '', description: '' })
@@ -302,6 +371,22 @@ const loadAll = async () => {
     loadError.value = e.response?.data?.detail || e.friendlyMessage || e.message || '加载作战记录失败'
   } finally {
     loading.value = false
+  }
+}
+
+/** 代理节点加错了要能删 —— 原来只能留着 */
+const removeProxy = async (row) => {
+  try {
+    await ElMessageBox.confirm(`将移除代理节点「${row.name || row.host}」，已通过它建立的会话不受影响。`, '移除节点', {
+      type: 'warning', confirmButtonText: '移除', cancelButtonText: '取消',
+    })
+  } catch { return }
+  try {
+    await api.delete(`/projects/${pid}/ops/proxy/${row.id}`)
+    ElMessage.success('节点已移除')
+    await loadAll()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '移除失败')
   }
 }
 

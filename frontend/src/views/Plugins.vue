@@ -5,9 +5,8 @@
         <h2 class="rs-page-head__title">工具管理</h2>
       </div>
       <div class="rs-page-head__actions">
-        <el-select v-model="filterCategory" placeholder="分类筛选" clearable size="small" style="width: 120px;">
-          <el-option value="recon" label="侦察" /><el-option value="vuln_scan" label="漏扫" />
-          <el-option value="brute" label="爆破" /><el-option value="fuzz" label="模糊" /><el-option value="custom" label="自定义" />
+        <el-select v-model="filterCategory" placeholder="分类筛选" clearable size="small" style="width: 140px;">
+          <el-option v-for="c in categoryOptions" :key="c.value" :value="c.value" :label="c.label" />
         </el-select>
         <el-button size="small" @click="exportPlugins"><el-icon><Download /></el-icon> 导出</el-button>
         <el-button size="small" @click="triggerImport"><el-icon><Upload /></el-icon> 导入</el-button>
@@ -119,7 +118,29 @@ const toolForm = ref({
 })
 
 const loading = ref(true)
+// 分类从后端拿，别在前端写死一份会过期的清单
+const categoryOptions = ref([
+  { value: 'recon', label: '侦察' },
+  { value: 'vuln_scan', label: '漏扫' },
+  { value: 'brute', label: '爆破' },
+  { value: 'fuzz', label: '模糊' },
+  { value: 'custom', label: '自定义' },
+])
 const loadError = ref('')
+
+const loadCategories = async () => {
+  try {
+    const res = await api.get('/plugins/categories')
+    const list = res.items || res.categories || (Array.isArray(res) ? res : [])
+    if (list.length) {
+      categoryOptions.value = list.map((c) =>
+        typeof c === 'string'
+          ? { value: c, label: { recon: '侦察', vuln_scan: '漏扫', brute: '爆破', fuzz: '模糊', crawl: '爬虫', custom: '自定义' }[c] || c }
+          : { value: c.value || c.key || c.name, label: c.label || c.name || c.value },
+      )
+    }
+  } catch (e) { /* 拿不到就用手里的默认值，不影响主流程 */ }
+}
 
 const load = async () => {
   loading.value = true
@@ -199,5 +220,5 @@ const addTool = async () => {
   finally { adding.value = false }
 }
 
-onMounted(load)
+onMounted(() => { load(); loadCategories() })
 </script>

@@ -14,14 +14,19 @@
 
       <!-- Messages -->
       <div ref="messagesRef" style="flex: 1; overflow-y: auto; padding: 16px;">
-        <div v-if="!messages.length" style="text-align: center; color: var(--rs-text-secondary); padding: 40px;">
-          <div style="font-size: 48px; margin-bottom: 16px;">🤖</div>
-          <div style="font-size: 16px; margin-bottom: 8px;">RedScope AI 安全助手</div>
-          <div style="font-size: 13px;">支持漏洞分析、扫描策略推荐、攻击路径推导、自然语言查询</div>
-          <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px;">
+        <!-- 空态统一走 RsState：图标 + 一句话 + 引导动作（原来是 48px emoji + 三行灰字） -->
+        <RsState
+          v-if="!messages.length"
+          state="empty"
+          title="RedScope AI 安全助手"
+          description="漏洞分析、扫描策略推荐、攻击路径推导、自然语言查询。没配 API Key 时会降级到规则引擎，仍能出总结。"
+          inline
+          bare
+        >
+          <template #actions>
             <el-button v-for="q in quickQuestions" :key="q" size="small" @click="sendMessage(q)">{{ q }}</el-button>
-          </div>
-        </div>
+          </template>
+        </RsState>
 
         <div v-for="(msg, i) in messages" :key="i" style="margin-bottom: 16px;">
           <div :style="{ textAlign: msg.role === 'user' ? 'right' : 'left' }">
@@ -115,6 +120,7 @@
 import { ref, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'
+import { RsState } from '../components/ui'
 
 const messages = ref([])
 const input = ref('')

@@ -6,11 +6,15 @@
       <div v-if="!projects.length" class="sub" style="margin-bottom: 12px">
         还没有项目，先去「项目」页建一个。
       </div>
-      <el-select v-model="pid" placeholder="选择项目" style="width: 100%">
+      <el-select v-model="pid" placeholder="选择项目" style="width: 100%" @change="loadSources">
         <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
       </el-select>
       <div class="sub" style="margin-top: 10px">
         会按 {{ sourceName }} 的粒度生成条目（同一结果重复导入自动去重）。
+      </div>
+      <div v-if="supportedSources.length" class="sub" style="margin-top: 8px">
+        也支持直接导入：
+        <span v-for="(sname, i) in supportedSources" :key="i" class="rs-engine-tag" style="margin-right: 4px">{{ sname }}</span>
       </div>
       <template #footer>
         <el-button @click="visible = false">取消</el-button>
@@ -80,6 +84,21 @@ function isEmpty(o) {
   if (!o || typeof o !== 'object') return true
   return !Object.values(o).some(v => (Array.isArray(v) ? v.length : v))
 }
+
+// 后端支持哪些扫描器格式 —— 让用户知道「还能导什么」
+// 该接口按项目查询，所以选定项目后才知道能导什么
+const supportedSources = ref([])
+const loadSources = async () => {
+  if (!pid.value) { supportedSources.value = []; return }
+  try {
+    const res = await api.get(`/projects/${pid.value}/findings/ingest/sources`)
+    const list = res.items || res.sources || (Array.isArray(res) ? res : [])
+    supportedSources.value = list
+      .map((x) => (typeof x === 'string' ? x : x.name || x.label || x.key))
+      .filter(Boolean)
+  } catch (e) { supportedSources.value = [] }
+}
+
 </script>
 
 <style scoped>

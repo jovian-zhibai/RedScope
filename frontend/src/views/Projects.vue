@@ -10,7 +10,7 @@
       </div>
       <div class="rs-page-head__actions">
         <el-button @click="showTemplates = true">从模板创建</el-button>
-        <el-button type="primary" @click="showCreate = true">新建项目</el-button>
+        <el-button type="primary" @click="editingId = null; resetForm(); showCreate = true">新建项目</el-button>
       </div>
     </div>
 
@@ -135,6 +135,7 @@
             <el-button size="small" text type="primary" @click.stop="router.push('/v2/projects/' + row.id)">
               进入
             </el-button>
+            <el-button size="small" text @click.stop="openEdit(row)">编辑</el-button>
             <el-button size="small" text type="danger" @click.stop="removeProject(row)">
               删除
             </el-button>
@@ -153,7 +154,7 @@
       style="margin-top: 12px; justify-content: flex-end;"
     />
 
-    <el-dialog v-model="showCreate" title="新建项目" width="560px" class="rs-dialog--md">
+    <el-dialog v-model="showCreate" :title="editingId ? '编辑项目' : '新建项目'" width="560px" class="rs-dialog--md">
       <el-form :model="form" label-width="100px">
         <el-form-item label="项目名称" required>
           <el-input v-model="form.name" placeholder="如：XX公司渗透测试" />
@@ -185,8 +186,8 @@
       </el-form>
       <template #footer>
         <el-button @click="showCreate = false">取消</el-button>
-        <el-button type="primary" @click="createProject" :loading="creating">
-          {{ creating ? '正在创建…' : '创建项目' }}
+        <el-button type="primary" @click="editingId ? updateProject() : createProject()" :loading="creating">
+          {{ creating ? '正在保存…' : editingId ? '保存修改' : '创建项目' }}
         </el-button>
       </template>
     </el-dialog>
@@ -248,6 +249,7 @@ const loading = ref(true) // 初始 true：首屏就是加载态，不然会闪�
 const projects = ref([])
 const showCreate = ref(false)
 const creating = ref(false)
+const editingId = ref(null)
 const form = ref({ name: '', mode: 'combat', description: '', client_name: '', auth_start_date: '', auth_end_date: '' })
 const showTemplates = ref(false)
 const templates = ref([])
@@ -359,13 +361,46 @@ const loadProjects = async () => {
   }
 }
 
+/** 编辑项目：建错名字、填错授权期都要能改 —— 原来只能删掉重建 */
+const openEdit = (row) => {
+  editingId.value = row.id
+  form.value = {
+    name: row.name || '',
+    mode: row.mode || 'combat',
+    description: row.description || '',
+    client_name: row.client_name || '',
+    auth_start_date: row.auth_start_date || '',
+    auth_end_date: row.auth_end_date || '',
+  }
+  showCreate.value = true
+}
+
+const updateProject = async () => {
+  if (!form.value.name) { ElMessage.warning('请输入项目名称'); return }
+  creating.value = true
+  try {
+    await api.put(`/projects/${editingId.value}`, form.value)
+    showCreate.value = false
+    ElMessage.success(`「${form.value.name}」已保存`)
+    editingId.value = null
+    resetForm()
+    await loadProjects()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '保存失败')
+  } finally { creating.value = false }
+}
+
+const resetForm = () => {
+  form.value = { name: '', mode: 'combat', description: '', client_name: '', auth_start_date: '', auth_end_date: '' }
+}
+
 const createProject = async () => {
   if (!form.value.name) { ElMessage.warning('请输入项目名称'); return }
   creating.value = true
   try {
     const res = await api.post('/projects', form.value)
     showCreate.value = false
-    form.value = { name: '', mode: 'combat', description: '', client_name: '', auth_start_date: '', auth_end_date: '' }
+    resetForm()
     router.push(p(`/projects/${res.id}`))
   } catch (e) { ElMessage.error(e.response?.data?.detail || '创建失败') }
   finally { creating.value = false }

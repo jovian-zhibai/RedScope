@@ -170,7 +170,12 @@ function openCreate() {
   dialog.value = true
 }
 
-function openEdit(row) {
+async function openEdit(row) {
+  // 列表里可能只有摘要，完整模板（章节配置）要单独取 —— 否则编辑会丢章节
+  try {
+    const full = await api.get(`/report-templates/${row.id}`)
+    row = { ...row, ...full }
+  } catch (e) { /* 取不到就用列表数据 */ }
   editing.value = row
   resetForm(row)
   dialog.value = true

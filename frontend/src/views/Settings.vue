@@ -88,6 +88,11 @@
             <el-table-column prop="last_login_at" label="最后登录" width="120">
               <template #default="{ row }">{{ row.last_login_at?.split('T')[0] || '从未' }}</template>
             </el-table-column>
+            <el-table-column label="" width="80">
+              <template #default="{ row }">
+                <el-button size="small" text type="danger" @click.stop="removeUser(row)">删除</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
 
@@ -169,7 +174,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 
 const activeTab = ref('system')
@@ -224,6 +229,24 @@ const users = ref([])
 const loadUsers = async () => {
   try { const res = await api.get('/auth/users'); users.value = res.items || [] } catch {}
 }
+/** 删用户：账号是唯一入口，删错就没法登了，所以要二次确认并说清影响 */
+const removeUser = async (row) => {
+  try {
+    await ElMessageBox.confirm(
+      `将删除账号「${row.username}」。该用户的登录会话立即失效，已产生的审计记录保留。`,
+      '删除用户',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch { return }
+  try {
+    await api.delete(`/auth/users/${row.id}`)
+    ElMessage.success(`账号「${row.username}」已删除`)
+    await loadUsers()
+  } catch (e) {
+    ElMessage.error(e.response?.data?.detail || '删除失败')
+  }
+}
+
 const updateUser = async (id, data) => {
   try { await api.put(`/auth/users/${id}`, data); ElMessage.success('已更新'); await loadUsers() }
   catch (e) { ElMessage.error(e.response?.data?.detail || '更新失败') }
