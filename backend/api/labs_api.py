@@ -227,6 +227,21 @@ async def verify_lab(lab_name: str, req: VerifyRequest, _=Depends(get_current_us
         ]
 
         verified = len(findings) > 0
+
+        # 先清理再返回，把真实结果写进响应。
+        # 原来返回体里写的是字面量 "pending"，实际清理在 finally 里做 ——
+        # 用户看到 "pending" 会以为靶场没清理、一直在占端口和磁盘，
+        # 实际早就清掉了（容器确实不在了）。状态要反应事实。
+        cleanup_state = "kept"
+        if not req.keep_running:
+            try:
+                async with httpx.AsyncClient(timeout=60) as client:
+                    _r = await client.post(
+                        f"{RUNNER_URL}/labs/{lab_name}/down", headers=_headers())
+                cleanup_state = "done" if _r.status_code < 400 else f"failed({_r.status_code})"
+            except Exception as _e:
+                cleanup_state = f"failed({str(_e)[:60]})"
+
         return {
             "lab": lab_name,
             "target": target,
@@ -240,7 +255,7 @@ async def verify_lab(lab_name: str, req: VerifyRequest, _=Depends(get_current_us
                 if verified else
                 "未检出：扫描链路可能有问题（靶场是否真的起来了？引擎是否支持该类型？）"
             ),
-            "cleanup": "kept" if req.keep_running else "pending",
+            "cleanup": cleanup_state,
         }
     finally:
         # 5) 清理靶场（除非要求保留）
