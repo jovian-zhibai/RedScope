@@ -341,9 +341,12 @@ const focusedProject = computed(() =>
 )
 
 const sampleLimited = computed(() => findingStats.value.total > allFindings.value.length)
-const scopeNote = computed(() =>
-  sampleLimited.value ? `按最近 ${allFindings.value.length} 条统计（共 ${findingStats.value.total} 条）` : `共 ${allFindings.value.length} 条`,
-)
+const scopeNote = computed(() => {
+  if (focusProjectId.value) return `该项目最近 ${scopedFindings.value.length} 条（全局样本 ${allFindings.value.length} 条）`
+  return sampleLimited.value
+    ? `按最近 ${allFindings.value.length} 条统计（共 ${findingStats.value.total} 条）`
+    : `共 ${allFindings.value.length} 条`
+})
 const distributionCaption = computed(() =>
   focusProjectId.value
     ? `该项目最近 ${scopedFindings.value.length} 条`
@@ -454,15 +457,28 @@ const scanHealth = computed(() => {
   }
 })
 
+/* 修复率：全局用后端给的准数；选中项目时后端没有分项目口径，
+   就按当前样本算，并把「按 N 条」写进说明 —— 不能拿全局 8% 冒充项目修复率。 */
+const scopedFixRate = computed(() => {
+  const list = scopedFindings.value
+  if (!list.length) return null
+  const fixed = list.filter((f) => f.fix_status === 'fixed').length
+  return Math.round((fixed / list.length) * 100)
+})
+
 const secondaryKpis = computed(() => [
   {
     key: 'fix',
-    label: '修复率',
-    value: stats.value.fixRate,
-    unit: '%',
+    label: focusProjectId.value ? '该项目修复率' : '修复率',
+    value: focusProjectId.value ? (scopedFixRate.value ?? '—') : stats.value.fixRate,
+    unit: focusProjectId.value && scopedFixRate.value === null ? '' : '%',
     tone: 'success',
     spark: null,
-    note: stats.value.totalFindings ? `${stats.value.totalFindings} 条漏洞中已修复的比例` : '暂无数据',
+    note: focusProjectId.value
+      ? `按最近 ${scopedFindings.value.length} 条算`
+      : stats.value.totalFindings
+        ? `${stats.value.totalFindings} 条漏洞中已修复的比例`
+        : '暂无数据',
   },
   {
     key: 'scan',
@@ -531,12 +547,13 @@ const attention = computed(() => {
       return t >= now && t <= soon
     })
     if (expiring.length) out.push({ key: 'expiring', label: '7 天内到期', count: expiring.length, tone: 'warning', go: '/v2/projects' })
-  } else if (authDaysLeft.value !== null && authDaysLeft.value <= 7) {
+  } else if (authDaysLeft.value !== null && authDaysLeft.value < 0) {
+    // 已过期才有 chip；「还剩几天」上面那行态势已经写了，再出现一次会读成「有 N 个项目」
     out.push({
-      key: 'expiring',
-      label: authDaysLeft.value < 0 ? '授权已过期' : '授权 7 天内到期',
+      key: 'expired',
+      label: '授权已过期（天）',
       count: Math.abs(authDaysLeft.value),
-      tone: authDaysLeft.value < 0 ? 'danger' : 'warning',
+      tone: 'danger',
       go: `/v2/projects/${focusProjectId.value}`,
     })
   }

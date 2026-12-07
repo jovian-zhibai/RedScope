@@ -52,8 +52,10 @@ api.interceptors.response.use(
       const url = err.config?.url || ''
       if (!url.includes('/auth/login') && !url.includes('/portal/login')) {
         localStorage.removeItem('token')
-        const isV2 = localStorage.getItem('rs_ui_version') === 'v2'
-        window.location.href = isV2 ? '/v2/login' : '/login'
+        // V1 界面早就删了，还按 rs_ui_version 分流只会多跳一次；
+        // 带上原路径，重新登录后不丢上下文。
+        const here = window.location.pathname + window.location.search
+        window.location.href = `/v2/login?redirect=${encodeURIComponent(here)}`
       }
     }
     return Promise.reject(err)

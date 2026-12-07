@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RedScope">
+  <!-- 品牌标的几何版：红底 + 深色 R。
+       用矩形和路径画，不依赖字体 —— favicon 在 16px 下必须稳定，
+       字体缺字或替换会直接变方块。 -->
+  <rect width="64" height="64" rx="14" fill="#f2555a"/>
+  <g fill="#0c0e11">
+    <rect x="18" y="14" width="9" height="36" rx="1"/>
+    <path d="M27 14h11a11 11 0 0 1 0 22H27v-7h10a4 4 0 0 0 0-8H27z"/>
+    <path d="M32.5 33.5 45 50h-10l-7.5-11.5z"/>
+  </g>
+</svg>

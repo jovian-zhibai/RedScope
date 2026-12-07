@@ -99,6 +99,14 @@ const switchMode = (next) => {
   errorText.value = ''
 }
 
+/** 只接受站内路径：//evil.com 和 https://... 都会被当成站内拼进 router.push */
+function safeRedirect(raw) {
+  const target = Array.isArray(raw) ? raw[0] : raw
+  if (typeof target !== 'string') return '/v2'
+  if (!target.startsWith('/') || target.startsWith('//')) return '/v2'
+  return target
+}
+
 /** 本地先挡一次：用户名 3 位、密码 8 位且字母数字都有，和后台规则一致 */
 function validateRegister() {
   const username = form.value.username.trim()
@@ -134,7 +142,7 @@ const submit = async () => {
         })
     localStorage.setItem('token', res.access_token)
     ElMessage.success(mode.value === 'login' ? '登录成功' : '账号已创建')
-    router.push(route.query.redirect || '/v2')
+    router.push(safeRedirect(route.query.redirect))
   } catch (e) {
     const status = e?.response?.status
     const detail = e?.response?.data?.detail

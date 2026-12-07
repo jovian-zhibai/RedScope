@@ -35,6 +35,7 @@
       </el-select>
       <el-select v-model="filterStatus" placeholder="全部状态" clearable class="rs-w-140" @change="currentPage = 1; load()">
         <el-option value="unfixed" label="未修复" /><el-option value="fixing" label="修复中" />
+        <el-option value="retest_pending" label="待复测" /><el-option value="reopen" label="复发" />
         <el-option value="fixed" label="已修复" />
       </el-select>
       <span class="rs-toolbar__spacer" />

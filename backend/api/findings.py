@@ -150,11 +150,26 @@ async def finding_stats(project_id: int, _=Depends(require_project), db: AsyncSe
         severities[sev] = count
 
     total = sum(severities.values())
-    unfixed = await db.scalar(
-        select(func.count()).where(Finding.project_id == project_id, Finding.fix_status == "unfixed", Finding.deleted_at == None)
+
+    # 修复率 = 真正 fixed 的条数 / 总数。
+    # 这里原来写的是 fixed = total - unfixed ——「修复中 / 待复测 / 复发」全被算成已修复，
+    # 界面上就出现「修复率 36.4%」而实际一条都没修完的情况（和首页口径也对不上）。
+    rows = await db.execute(
+        select(Finding.fix_status, func.count())
+        .where(Finding.project_id == project_id, Finding.deleted_at == None)
+        .group_by(Finding.fix_status)
     )
-    fixed = total - unfixed
-    return {"total": total, "severities": severities, "unfixed": unfixed, "fixed": fixed, "fix_rate": round(fixed / total * 100, 1) if total > 0 else 0}
+    by_status = {status or "unfixed": count for status, count in rows.all()}
+    fixed = by_status.get("fixed", 0)
+    unfixed = by_status.get("unfixed", 0)
+    return {
+        "total": total,
+        "severities": severities,
+        "unfixed": unfixed,
+        "fixed": fixed,
+        "by_status": by_status,
+        "fix_rate": round(fixed / total * 100, 1) if total > 0 else 0,
+    }
 
 
 class FindingUpdate(BaseModel):

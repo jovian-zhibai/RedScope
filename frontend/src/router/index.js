@@ -120,12 +120,13 @@ router.beforeEach((to, from, next) => {
     const payload = JSON.parse(atob(token.split('.')[1]))
     if (payload.exp && payload.exp * 1000 < Date.now()) {
       localStorage.removeItem('token')
-      next({ name: LOGIN_ROUTE })
+      // 带上去处：过期重登后应该回到原来那一页，而不是掉到首页
+      next({ name: LOGIN_ROUTE, query: { redirect: to.fullPath } })
       return
     }
   } catch {
     localStorage.removeItem('token')
-    next({ name: LOGIN_ROUTE })
+    next({ name: LOGIN_ROUTE, query: { redirect: to.fullPath } })
     return
   }
 

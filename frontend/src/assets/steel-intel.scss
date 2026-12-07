@@ -489,3 +489,48 @@
     transform: none;
   }
 }
+
+
+// ── 窄屏：侧栏变抽屉 ──
+// 之前侧栏固定 224px 不收缩，414 宽的手机上正文只剩 190px —— 等于不可用。
+// 1024 以下：侧栏移出画布，点顶栏按钮滑出，背后加遮罩，点遮罩或换页就收起。
+@media (max-width: 1024px) {
+  .v2-sidebar {
+    width: 248px;
+    transform: translateX(-100%);
+    transition: transform var(--rs-dur-base) var(--rs-ease-in);
+    box-shadow: none;
+  }
+
+  .v2-sidebar.is-open {
+    transform: none;
+    box-shadow: var(--rs-shadow-3);
+  }
+
+  // 抽屉里不显示「收起」态：宽度是固定的
+  .v2-sidebar.is-collapsed { width: 248px; }
+
+  .v2-topbar,
+  .v2-main,
+  .v2-terminal-bar,
+  .v2-terminal-panel {
+    left: 0;
+  }
+
+  .v2-main {
+    padding: var(--rs-space-16) var(--rs-space-16) var(--rs-space-24);
+  }
+
+  .v2-nav-mask {
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--rs-z-dropdown) - 1);
+    background: var(--rs-overlay);
+  }
+}
+
+@media (max-width: 640px) {
+  .v2-main { padding: var(--rs-space-12) var(--rs-space-12) var(--rs-space-20); }
+  .v2-crumbs { display: none; }
+  .v2-palette-trigger { min-width: 0; }
+}
