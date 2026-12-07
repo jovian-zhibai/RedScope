@@ -345,6 +345,29 @@ async def global_scans(request: Request, db: AsyncSession = Depends(get_db)):
     )
     tasks = scan_result.scalars().all()
 
+    # 失败原因：全局列表里不给人看，用户只知道「失败了」不知道坏在哪，
+    # 只能一个个项目点进去翻引擎日志。这里一次批量取回（不做 N+1）：
+    #   stopped_reason 是任务级原因（人工停止、越界拦截）
+    #   fail_reason 取第一个失败引擎的 error_message
+    from backend.models.scan_task import EngineRun
+
+    fail_map: dict[int, str] = {}
+    failed_ids = [t.id for t in tasks if t.status in ("failed", "stopped")]
+    if failed_ids:
+        run_rows = await db.execute(
+            select(EngineRun.scan_task_id, EngineRun.engine_name, EngineRun.error_message)
+            .where(
+                EngineRun.scan_task_id.in_(failed_ids),
+                EngineRun.status == "failed",
+                EngineRun.error_message.isnot(None),
+            )
+            .order_by(EngineRun.scan_task_id, EngineRun.id)
+        )
+        for task_id, engine_name, message in run_rows.all():
+            text = (message or "").strip()
+            if text and task_id not in fail_map:
+                fail_map[task_id] = f"{engine_name}: {text}"[:300]
+
     return {"items": [
         {
             "id": t.id, "task_name": t.task_name, "scan_strategy": t.scan_strategy,
@@ -352,6 +375,8 @@ async def global_scans(request: Request, db: AsyncSession = Depends(get_db)):
             "total_targets": t.total_targets, "scanned_count": t.scanned_count,
             "vulns_found": t.vulns_found, "project_id": t.project_id,
             "project_name": project_map.get(t.project_id, ""),
+            "stop_reason": t.stopped_reason,
+            "fail_reason": fail_map.get(t.id) or (t.stopped_reason if t.status == "stopped" else None),
             "created_at": t.created_at.isoformat() if t.created_at else None,
             "finished_at": t.finished_at.isoformat() if t.finished_at else None,
         }
