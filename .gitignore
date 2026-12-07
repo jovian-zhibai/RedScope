@@ -43,3 +43,4 @@ reasonix.toml
 .env.bak*
 .env.*.bak
 docs/ui-screenshots-final/
+selfcheck.json
