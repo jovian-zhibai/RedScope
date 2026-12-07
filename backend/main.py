@@ -287,6 +287,12 @@ async def dashboard_summary(request: Request, db: AsyncSession = Depends(get_db)
             host_map = {row.id: row.host for row in hosts_result.all()}
         for f in findings_list:
             host = host_map.get(f.asset_id) if f.asset_id else None
+            # asset 没建时从 evidence 里兜底取，否则界面上「目标」列全是 '-'，
+            # 客户看不出是哪台机器的漏洞 —— 报告里 URL 再全也没用，
+            # 他一般是在界面上先扫一遍。
+            if not host:
+                ev = f.evidence if isinstance(f.evidence, dict) else {}
+                host = ev.get("url") or ev.get("host") or ev.get("target") or ""
             recent_findings_data.append({
                 "id": f.id, "title": f.title, "severity": f.severity,
                 "host": host, "found_by": f.found_by, "project_id": f.project_id,

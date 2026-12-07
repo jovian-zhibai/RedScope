@@ -464,6 +464,24 @@ def _parse_results(db: Session, plugin: PluginConfig, output_dir: str, project_i
                 matched_asset = db.execute(asset_query).scalars().first()
                 if matched_asset:
                     asset_id = matched_asset.id
+                elif lookup_host:
+                    # 匹配不到就**建一条**，不能就这么放过。
+                    # 只跑 nuclei / param-fuzz 这类不出资产的引擎时（nmap/httpx
+                    # 没选），项目里一条 asset 都没有 —— 于是每个 finding 的
+                    # asset_id 都是 None，界面上「目标」列全是 '-'，
+                    # 客户看不出这个漏洞是哪台机器的。报告里 URL 再全也没用，
+                    # 他一般先在界面上扫一遍。
+                    _new_asset = Asset(
+                        project_id=project_id,
+                        host=lookup_host,
+                        port=lookup_port,
+                        asset_type="url" if "://" in str(host) else "ip",
+                        url=str(host)[:500],
+                        is_alive=True,
+                    )
+                    db.add(_new_asset)
+                    db.flush()          # 拿 id 才能挂到 finding 上
+                    asset_id = _new_asset.id
 
             # 补齐漏洞详情：解析器只产出标题和简述，客户看不懂「这意味着什么」。
             # detail/solution 为空时按 vuln_type 从内置知识库补，
