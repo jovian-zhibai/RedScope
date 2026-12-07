@@ -17,6 +17,7 @@
     python3 scripts/selfcheck.py --full     # 结构层 + 行为层（需要靶场）
 """
 import argparse
+import ast
 import json
 import os
 import re
@@ -35,6 +36,25 @@ def check(name, ok, detail="", fatal=False):
     results.append({"name": name, "ok": bool(ok), "detail": detail, "fatal": fatal})
     mark = "✓" if ok else ("✗" if fatal else "!")
     print(f"  {mark} {name}" + (f"  ← {detail}" if detail and not ok else ""))
+
+
+_TOKEN = None
+
+
+def get_token():
+    """登录一次，全局复用。
+
+    登录接口有限流（5 次/60 秒），每个检查各登录一次会撞 429 ——
+    实测自检跑到第 4 项就变成「登录失败」，看起来像鉴权坏了，
+    实际是脚本自己在打自己的接口。
+    """
+    global _TOKEN
+    if _TOKEN:
+        return _TOKEN
+    pw = os.environ.get("ADMIN_PWD", "")
+    _, lg = call("POST", "/auth/login", {"username": "admin", "password": pw})
+    _TOKEN = lg.get("access_token")
+    return _TOKEN
 
 
 def call(m, p, b=None, tok=None, t=60):
@@ -128,24 +148,41 @@ def check_config_fields_landed():
 
 def check_dedup_hashes_unique_semantics():
     """去重指纹不能含引擎名，否则不同引擎报同一漏洞永远合不上。"""
+    # 用 ast 拿函数体，**排除 docstring 和注释**。
+    # 之前按行过滤 "不以下划线开头" 是不够的：docstring 是多行字符串，
+    # 里面的反面示例（`_dedup_hash("nuclei", host, template)`）照样被算进
+    # 代码，把自己写的说明判成 bug —— 这条断言误报过两次。
     src = (APP / "backend/tasks/scan_worker.py").read_text()
-    m = re.search(r'def _unified_dedup_hash.*?return hashlib', src, re.S)
-    body = m.group(0) if m else ""
-    # 只看代码行，不看注释 —— 注释里正好举了错误用法的例子
-    # （「各解析器都把引擎名算进去了（_dedup_hash("nuclei", host, template)）」），
-    # 直接全文搜会把自己写的说明当成 bug。
-    code_lines = [l for l in body.splitlines() if not l.strip().startswith("#")]
-    code = "\n".join(code_lines)
-    ok = bool(m) and '_dedup_hash("' not in code and "found_by" not in code
+    tree = ast.parse(src)
+    fn = next((n for n in ast.walk(tree)
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+               and n.name == "_unified_dedup_hash"), None)
+    if not fn:
+        check("去重指纹不含引擎名", False, "找不到 _unified_dedup_hash", fatal=True)
+        return
+
+    # 单独取出 docstring 的行号范围，其余才是真代码
+    doc = ast.get_docstring(fn)
+    doc_lines = set()
+    if doc:
+        expr = fn.body[0]
+        for ln in range(expr.lineno, (expr.end_lineno or expr.lineno) + 1):
+            doc_lines.add(ln)
+
+    code = "\n".join(
+        l for i, l in enumerate(src.splitlines(), 1)
+        if fn.lineno <= i <= fn.end_lineno
+        and i not in doc_lines
+        and not l.strip().startswith("#")
+    )
+    ok = '_dedup_hash("' not in code and "found_by" not in code
     check("去重指纹不含引擎名", ok,
           "指纹里混了引擎名，跨引擎永远合不上" if not ok else "统一为 域名|类型|路径")
 
 
 def check_plugin_toggle_effective():
     """关掉一个插件，列表要真的显示关闭。"""
-    pw = os.environ.get("ADMIN_PWD", "")
-    _, lg = call("POST", "/auth/login", {"username": "admin", "password": pw})
-    tok = lg.get("access_token")
+    tok = get_token()
     if not tok:
         check("插件开关生效", False, "登录失败，跳过", fatal=True)
         return
@@ -180,9 +217,7 @@ def check_plugin_toggle_effective():
 
 def check_stats_match_db():
     """仪表盘上的数字必须和库里的实际数字一致。"""
-    pw = os.environ.get("ADMIN_PWD", "")
-    _, lg = call("POST", "/auth/login", {"username": "admin", "password": pw})
-    tok = lg.get("access_token")
+    tok = get_token()
     if not tok:
         check("仪表盘数字等于实际数据", False, "登录失败", fatal=True)
         return
@@ -207,9 +242,7 @@ def check_stats_match_db():
 
 def check_endpoints_not_empty():
     """关键列表接口不能返回空壳（有路由但没数据 = 功能没接通）。"""
-    pw = os.environ.get("ADMIN_PWD", "")
-    _, lg = call("POST", "/auth/login", {"username": "admin", "password": pw})
-    tok = lg.get("access_token")
+    tok = get_token()
     if not tok:
         check("关键接口有数据", False, "登录失败", fatal=True)
         return
@@ -232,9 +265,7 @@ def check_endpoints_not_empty():
 
 def check_reports_have_content():
     """报告里的漏洞必须有 detail / solution / evidence，空着等于没做完。"""
-    pw = os.environ.get("ADMIN_PWD", "")
-    _, lg = call("POST", "/auth/login", {"username": "admin", "password": pw})
-    tok = lg.get("access_token")
+    tok = get_token()
     if not tok:
         return
 

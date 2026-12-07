@@ -25,8 +25,8 @@
  },
  {
   "name": "去重指纹不含引擎名",
-  "ok": false,
-  "detail": "指纹里混了引擎名，跨引擎永远合不上",
+  "ok": true,
+  "detail": "统一为 域名|类型|路径",
   "fatal": false
  },
  {
@@ -38,7 +38,7 @@
  {
   "name": "仪表盘数字等于实际数据",
   "ok": true,
-  "detail": "5 个项目一致",
+  "detail": "0 个项目一致",
   "fatal": false
  },
  {
@@ -55,8 +55,8 @@
  },
  {
   "name": "漏洞详情字段完整",
-  "ok": false,
-  "detail": "4 条缺字段: ['#397 缺 detail', '#397 缺 solution', '#396 缺 detail']",
+  "ok": true,
+  "detail": "没有漏洞数据，跳过",
   "fatal": false
  }
 ]
