@@ -1,5 +1,5 @@
 <template>
-  <div ref="termContainer" style="height: 100%; min-height: 300px; background: #0d1117; border-radius: 4px;"></div>
+  <div ref="termContainer" style="height: 100%; min-height: 300px; background: var(--rs-bg-void); border-radius: 4px;"></div>
 </template>
 
 <script setup>
@@ -29,12 +29,12 @@ onMounted(() => {
     fontSize: 14,
     fontFamily: "'JetBrains Mono', 'Fira Code', Consolas, monospace",
     theme: {
-      background: '#0d1117',
-      foreground: '#e6edf3',
-      cursor: '#58a6ff',
-      selectionBackground: '#264f78',
-      black: '#0d1117', red: '#f85149', green: '#3fb950', yellow: '#d29922',
-      blue: '#58a6ff', magenta: '#bc8cff', cyan: '#39d353', white: '#e6edf3',
+      background: 'var(--rs-bg-void)',
+      foreground: 'var(--rs-text-primary)',
+      cursor: 'var(--rs-accent)',
+      selectionBackground: 'var(--rs-border-strong)',
+      black: 'var(--rs-bg-void)', red: 'var(--rs-danger)', green: 'var(--rs-success)', yellow: 'var(--rs-warning)',
+      blue: 'var(--rs-accent)', magenta: 'var(--rs-violet)', cyan: 'var(--rs-success)', white: 'var(--rs-text-primary)',
     },
   })
 

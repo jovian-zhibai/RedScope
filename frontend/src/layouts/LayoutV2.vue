@@ -2,7 +2,7 @@
   <div class="v2-layout">
     <div class="v2-threat-bar"></div>
 
-    <aside class="v2-sidebar">
+    <aside class="v2-sidebar" :class="{ 'is-collapsed': collapsed }">
       <div class="v2-sidebar-logo">
         <div class="v2-logo-icon">R</div>
         <div class="v2-logo-text"><span style="color: var(--rs2-danger);">RED</span><span style="color: var(--rs2-text-secondary);">SCOPE</span></div>
@@ -92,6 +92,9 @@
 
     <header class="v2-topbar">
       <div class="v2-topbar-left">
+        <button type="button" class="v2-collapse-btn" :aria-label="collapsed ? '展开导航' : '收起导航'" @click="toggleSidebar">
+          <span aria-hidden="true">{{ collapsed ? '›' : '‹' }}</span>
+        </button>
         <template v-for="(crumb, i) in breadcrumbs" :key="i">
           <span v-if="i > 0" style="color: var(--rs2-text-muted); margin: 0 2px;">/</span>
           <span v-if="crumb.path && i < breadcrumbs.length - 1" style="cursor: pointer; transition: color 0.12s;" :style="{ color: 'var(--rs2-text-secondary)' }" @click="$router.push(crumb.path)" @mouseenter="$event.target.style.color='var(--rs2-accent)'" @mouseleave="$event.target.style.color='var(--rs2-text-secondary)'">{{ crumb.label }}</span>
@@ -135,7 +138,7 @@
           {{ isDark ? '☀' : '☽' }}
         </el-button>
         <el-dropdown trigger="click">
-          <div style="width:26px;height:26px;border-radius:2px;background:var(--rs2-accent);display:flex;align-items:center;justify-content:center;font-family:var(--rs2-mono);font-weight:700;font-size:11px;color:#fff;cursor:pointer;">
+          <div style="width:26px;height:26px;border-radius:2px;background:var(--rs2-accent);display:flex;align-items:center;justify-content:center;font-family:var(--rs2-mono);font-weight:700;font-size:11px;color:var(--rs-on-accent);cursor:pointer;">
             {{ userInitial }}
           </div>
           <template #dropdown>
@@ -175,7 +178,7 @@
         <div style="display: flex; align-items: center; gap: 8px;">
           <span v-for="(s, i) in termSessions" :key="s"
             style="cursor: pointer; padding: 2px 8px; border-radius: 2px; font-size: 10px; font-family: var(--rs2-mono);"
-            :style="{ background: activeSession === s ? 'var(--rs2-accent)' : 'transparent', color: activeSession === s ? '#fff' : 'var(--rs2-text-muted)' }"
+            :style="{ background: activeSession === s ? 'var(--rs2-accent)' : 'transparent', color: activeSession === s ? 'var(--rs-on-accent)' : 'var(--rs-text-tertiary)' }"
             @click="activeSession = s">
             {{ s }}
             <span v-if="termSessions.length > 1" style="margin-left: 4px; opacity: 0.6;" @click.stop="closeSession(i)">×</span>
@@ -203,6 +206,12 @@ import TerminalPanel from '../components/TerminalPanel.vue'
 const router = useRouter()
 const route = useRoute()
 const isDark = ref(localStorage.getItem('rs_theme') !== 'light')
+// 导航默认展开：hover 才展开会导致「想点二级项，鼠标一动侧栏又缩回去」
+const collapsed = ref(localStorage.getItem('rs_nav_collapsed') === '1')
+const toggleSidebar = () => {
+  collapsed.value = !collapsed.value
+  localStorage.setItem('rs_nav_collapsed', collapsed.value ? '1' : '0')
+}
 
 // 服务健康状态：null = 还没查到（灰），true = 正常（绿），false = 异常（红）
 const health = ref({ db: null, redis: null, scan: null })

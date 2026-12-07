@@ -69,14 +69,39 @@
   z-index: var(--rs-z-dropdown);
   display: flex;
   flex-direction: column;
-  width: 56px;
+  width: 216px;
   overflow: hidden;
   background: var(--rs-bg-panel);
   border-right: 1px solid var(--rs-border-subtle);
   transition: width var(--rs-dur-base) var(--rs-ease-in);
 
+  // 收起态：只留图标。状态由按钮控制，不再靠 hover。
+  &.is-collapsed {
+    width: 56px;
+  }
+}
+
+// 收起按钮
+.v2-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: var(--rs-space-4);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  background: transparent;
+  color: var(--rs-text-tertiary);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color var(--rs-dur-fast) var(--rs-ease-in),
+    border-color var(--rs-dur-fast) var(--rs-ease-in);
+
   &:hover {
-    width: 200px;
+    color: var(--rs-accent);
+    border-color: var(--rs-accent);
   }
 }
 
@@ -116,7 +141,7 @@
   transition: opacity var(--rs-dur-fast) var(--rs-ease-in) 50ms;
 }
 
-.v2-sidebar:hover .v2-logo-text {
+.v2-sidebar:not(.is-collapsed) .v2-logo-text {
   opacity: 1;
 }
 
@@ -133,7 +158,7 @@
   transition: opacity var(--rs-dur-fast) var(--rs-ease-in) 50ms;
 }
 
-.v2-sidebar:hover .v2-nav-label {
+.v2-sidebar:not(.is-collapsed) .v2-nav-label {
   opacity: 1;
 }
 
@@ -175,7 +200,7 @@
   transition: opacity var(--rs-dur-fast) var(--rs-ease-in) 50ms;
 }
 
-.v2-sidebar:hover .v2-nav-text {
+.v2-sidebar:not(.is-collapsed) .v2-nav-text {
   opacity: 1;
 }
 
@@ -194,7 +219,7 @@
   position: fixed;
   top: 3px;
   right: 0;
-  left: 56px;
+  left: 216px;
   z-index: var(--rs-z-sticky);
   display: flex;
   align-items: center;
@@ -322,7 +347,7 @@
   top: 47px;
   right: 0;
   bottom: 26px;
-  left: 56px;
+  left: 216px;
   overflow-y: auto;
   padding: var(--rs-space-16);
   background: var(--rs-bg-void);
@@ -358,7 +383,7 @@
   position: fixed;
   right: 0;
   bottom: 0;
-  left: 56px;
+  left: 216px;
   z-index: var(--rs-z-sticky);
   display: flex;
   align-items: center;
@@ -380,7 +405,7 @@
   position: fixed;
   right: 0;
   bottom: 26px;
-  left: 56px;
+  left: 216px;
   z-index: var(--rs-z-sticky);
   display: flex;
   flex-direction: column;
@@ -478,4 +503,24 @@
 .v2-layout ::-webkit-scrollbar-thumb {
   background: var(--rs-border-strong);
   border-radius: var(--rs-r-pill);
+}
+
+
+// 侧栏收起 / 展开时，主区与顶栏跟着走
+.v2-layout {
+  --rs-nav-w: 216px;
+}
+
+.v2-sidebar.is-collapsed ~ .v2-topbar,
+.v2-sidebar.is-collapsed ~ .v2-main,
+.v2-sidebar.is-collapsed ~ .v2-terminal-bar,
+.v2-sidebar.is-collapsed ~ .v2-terminal-panel {
+  left: 56px;
+}
+
+.v2-topbar,
+.v2-main,
+.v2-terminal-bar,
+.v2-terminal-panel {
+  transition: left var(--rs-dur-base) var(--rs-ease-in);
 }
