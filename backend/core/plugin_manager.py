@@ -114,7 +114,17 @@ class PluginManager:
 
         docker = p.get("docker", {})
         local = p.get("local", {})
-        output = p.get("output", {})
+        # 兼容两种写法：标准的 output: {format, path}，和早期插件的扁平
+        # output_format / output_path。TLS 和 SSRF 两个插件就是按扁平写的，
+        # 结果 path 读不到退化成 result.txt，引擎写 result.json 永远找不到 ——
+        # 「引擎完成 1 条发现」但入库 0 条，排查了两轮才发现是 yaml 结构。
+        output = p.get("output", {}) or {}
+        if not output.get("path") and p.get("output_path"):
+            output = {
+                "format": p.get("output_format", "json"),
+                "path": p["output_path"],
+                "parser": output.get("parser", ""),
+            }
         proxy_raw = p.get("proxy", {})
 
         return PluginConfig(

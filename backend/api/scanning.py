@@ -79,7 +79,12 @@ async def create_scan(project_id: int, req: ScanCreate, _=Depends(require_projec
     now = dt.now()
     is_work_hours = 9 <= now.hour <= 18 and now.weekday() < 5
     opsec_warnings = []
-    for engine in (req.engines or ["nuclei"]):
+    _opsec_engines = list(req.engines or [])
+    if not _opsec_engines:
+        from backend.tasks.scan_worker import _engines_for_strategy
+        _opsec_engines = _engines_for_strategy(req.scan_strategy)
+
+    for engine in _opsec_engines:
         warnings = check_scan_opsec(
             engine_name=engine,
             concurrency=project.max_concurrency if project else 50,
@@ -89,11 +94,23 @@ async def create_scan(project_id: int, req: ScanCreate, _=Depends(require_projec
         )
         opsec_warnings.extend([{"level": w.level, "category": w.category, "message": w.message, "suggestion": w.suggestion} for w in warnings])
 
+    # engines 落库时必须是**实际会跑的引擎**，不能存用户传的空数组。
+    # 用户只选「标准」策略不勾引擎时 req.engines 是 []，worker 内部会用
+    # _engines_for_strategy 解析出预设。但如果库里存的是 []：
+    #   - 界面上「引擎」列是空的，客户不知道这次跑了什么
+    #   - 自检脚本读 engines 字段会以为预设没生效
+    #   - 排查时无法回溯到底跑了哪几个
+    # 这里就解析一次，存解析后的结果。
+    _engines = list(req.engines or [])
+    if not _engines:
+        from backend.tasks.scan_worker import _engines_for_strategy
+        _engines = _engines_for_strategy(req.scan_strategy)
+
     task = ScanTask(
         project_id=project_id,
         task_name=req.task_name,
         scan_strategy=req.scan_strategy,
-        engines=req.engines,
+        engines=_engines,
         target_assets=clean_targets,
         total_targets=len(clean_targets),
         # 凭据加密后再落库：数据库被拖走不该等于客户账号泄露

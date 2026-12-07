@@ -6,8 +6,14 @@ plugin:
   category: vuln
   run_mode: builtin
   command: ""
-  output_format: json
-  output_path: /app/output/{task_id}/result.json
+  # 必须用 output.path，不能写扁平的 output_path ——
+  # PluginConfig 读的是 plugin["output"]["path"]，扁平字段读不到，
+  # 会退化成默认的 result.txt，于是引擎写了 result.json 却永远找不到，
+  # 结果是「引擎完成 1 条发现」但入库 0 条。
+  output:
+    format: json
+    path: "/output/result.json"
+    parser: "parsers/builtin/__init__.py"
 
   provides:
     - ssrf

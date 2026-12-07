@@ -59,6 +59,18 @@ def parse_output(engine_name: str, output_format: str, output_dir: str, output_p
             logger.info(f"[{engine_name}] {full_path} 不存在，回退到 stdout.log")
             return parser(str(fallback), output_dir)
 
+        # 第二层兜底：插件 yaml 的 output.path 写错时会坐到默认的
+        # result.txt，而引擎实际写的是 result.json ——
+        # 日志里就是「引擎完成 1 条发现」紧接着「Output file not found:
+        # .../result.txt」，最后入库 0 条。TLS/SSRF 就是这么丢的。
+        # 这里按常见结果文件名挨个试，比直接放弃更可靠。
+        for alt_name in ("result.json", "result.jsonl", "result.xml", "results.json"):
+            alt = Path(output_dir) / alt_name
+            if alt.exists() and alt.stat().st_size > 2:   # >2 排除空 JSON "[]"
+                logger.info(f"[{engine_name}] {Path(full_path).name} 不存在，"
+                            f"回退到 {alt_name}")
+                return _clean_nul(parser(str(alt), output_dir))
+
         logger.warning(f"[{engine_name}] Output file not found: {full_path}")
         all_files = list(Path(output_dir).rglob("*")) if Path(output_dir).exists() else []
         logger.warning(f"[{engine_name}] Files in output_dir: {[str(f) for f in all_files[:20]]}")
@@ -505,12 +517,15 @@ def parse_ffuf(file_path: str, output_dir: str) -> list[dict]:
         {"results": [{"status": 200, "url": "...", "length": 123, ...}],
          "commandline": "...", "config": {...}}
 
-    收录规则和 dirsearch 一致（见 skill #15）：
-        200/301/302 + 敏感路径  → medium「敏感文件暴露」
-        200/301/302 + 普通路径  → info「目录发现」
-        403/401/5xx             → 丢弃（只是服务器拒绝，不是发现）
+    收录规则（零漏洞站点实测后收紧）：
+        200/301/302 + 敏感路径  → medium「敏感文件/目录可访问」
+        200/301/302 + 普通路径  → **不收录**
+        403/401/5xx             → 不收录
 
-    不这样过滤的话，一个站点能刷出上百条 403 噪音，真发现被埋掉。
+    为什么普通路径也不收：一个只有 4 个正常页面的站，ffuf + dirsearch
+    报了 6 条「目录发现」，全是首页导航栏里就有的链接（/about /contact
+    /products）。客户自己做的页面，报给他等于噪音，还会稀释真发现。
+    全量路径清单在 output 目录的 result.json 里，需要时随时可查。
     """
     import json
 
@@ -564,10 +579,20 @@ def parse_ffuf(file_path: str, output_dir: str) -> list[dict]:
                         "2) Nginx/Apache 配置禁止访问 .git、.env、*.sql、*.bak；\n"
                         "3) 上线前做一次目录扫描自检。")
         else:
-            sev = "info"
-            title = f"目录/路径发现 - {url.rsplit('/', 1)[-1] or url}"
-            detail = f"请求 {url} 返回 {status}（响应 {length} 字节）。"
-            solution = "确认该路径是否为预期暴露；不需要的应移除或加访问控制。"
+            # 普通路径 200 不产生 finding。
+            #
+            # 判定依据（零漏洞站点实测）：一个只有 4 个正常页面的站点，
+            # ffuf + dirsearch 报出 6 条「目录/路径发现」—— 全是首页导航栏里
+            # 的链接（/about /contact /products）。客户打开网站自己就能看到，
+            # 报出来只是噪音，还会稀释真正有价值的条目。
+            #
+            # 判据：这条信息对客户有决策价值吗？
+            #   「你的站点有 /about 页面」—— 零价值，他自己做的
+            #   「你的 .git 可下载」—— 高价值（走上面的敏感分支）
+            #   「你的 /backup.zip 可下载」—— 高价值（命中敏感词）
+            # 所以普通路径只记录、不报。真需要全量路径清单时，
+            # 原始的 result.json 一直在 output 目录里，随时可查。
+            continue
 
         out.append({
             "title": title,
@@ -634,10 +659,12 @@ def parse_dirsearch(file_path: str, output_dir: str) -> list[dict]:
                 vuln_type = "info_leak"
                 desc = f"发现可直接访问的敏感路径（{hit}），HTTP {status}"
             else:
-                severity = "info"
-                title = f"目录发现: {url} [{status}]"
-                vuln_type = "directory"
-                desc = f"发现路径 {path}，HTTP {status}"
+                # 普通路径 200/301/302 不产生 finding。
+                # 零漏洞站点实测：一个只有 4 个正常页面的站，dirsearch + ffuf
+                # 报出 6 条「目录发现」，全是首页导航栏的链接。
+                # 客户自己就知道网站有这些页面，报出来只是噪音。
+                # 真正该报的是敏感路径（走上面 if hit 分支）。
+                continue
 
             results.append({
                 "title": title,

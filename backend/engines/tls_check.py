@@ -37,11 +37,42 @@ def _handshake(host, port, min_ver=None, max_ver=None):
     try:
         with socket.create_connection((host, port), timeout=TIMEOUT) as sock:
             with ctx.wrap_socket(sock, server_hostname=host) as ssock:
-                return True, ssock.getpeercert(), ssock.version(), ""
+                ver = ssock.version()
+                # ⚠ verify_mode=CERT_NONE 时 getpeercert() 返回**空 dict**。
+                # 之前就是直接返回它，导致 info 里 subject/issuer/not_after
+                # 全是空的 —— 自签名、过期、域名不匹配这三个检测**全部失效**，
+                # 引擎只会报协议版本（而那个字段来自 ssock.version()，唯一活的）。
+                # 正确做法：拿 binary_form（DER），再解码成字典。
+                der = ssock.getpeercert(binary_form=True)
+                cert = _decode_der(der) if der else {}
+                return True, cert, ver, ""
     except ssl.SSLError as e:
         return False, {}, "", f"SSLError: {e}"
     except Exception as e:
         return False, {}, "", str(e)[:150]
+
+
+def _decode_der(der: bytes) -> dict:
+    """把 DER 证书解成和 getpeercert() 一样的字典结构。
+
+    CERT_NONE 模式下 getpeercert() 不给字段，只能走 binary_form。
+    CPython 有现成的解码器（ssl._ssl._test_decode_cert），
+    它读 PEM 文件返回同样的 dict —— 比引 cryptography 轻。
+    """
+    import tempfile
+    try:
+        pem = ssl.DER_cert_to_PEM_cert(der)
+        with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as f:
+            f.write(pem)
+            path = f.name
+        try:
+            return ssl._ssl._test_decode_cert(path)
+        finally:
+            import os
+            os.unlink(path)
+    except Exception as e:
+        logger.warning(f"[tls] 证书解码失败: {e}")
+        return {}
 
 
 def _parse_cert(cert):
@@ -83,7 +114,17 @@ def run(targets, auth=None, out_path=None, progress_cb=None):
 
         ok, cert, ver, err = _handshake(host, port)
         if not ok:
-            if "certificate" in err.lower() or "ssl" in err.lower():
+            # 先排除「这个端口根本不是 TLS」的情况。
+            # WRONG_VERSION_NUMBER = 对面回的是明文 HTTP；
+            # UNEXPECTED_EOF / RECORD_LAYER_FAILURE = 对面直接断开或不是 TLS。
+            # 这些说明目标没开 HTTPS，不是配置问题 —— 报出来就是纯粹误报
+            # （实测扫 DVWA 的 http://:8082 会报「TLS 握手失败」）。
+            _el = err.lower()
+            if any(k in _el for k in ("wrong_version_number", "unexpected_eof",
+                                      "record_layer_failure", "connection refused",
+                                      "timed out", "name or service not known")):
+                continue
+            if "certificate" in _el or "ssl" in _el:
                 findings.append({
                     "title": f"TLS 握手失败 - {host}:{port}",
                     "vuln_type": "tls_misconfig",
