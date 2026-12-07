@@ -44,8 +44,20 @@ URL_LIKE = re.compile(
 )
 
 # 云元数据特征。命中说明服务端真的去访问了 169.254.169.254。
-META_SIGNS = ["ami-id", "instance-id", "iam", "security-credentials",
-              "computeMetadata", "meta-data", "availability-zone"]
+# 云元数据特征。必须覆盖国内主流云 —— 原来只有 AWS 的
+# ami-id / instance-id，而阿里云/腾讯云返回的是 AccessKeyId / TmpSecretId，
+# 在阿里云客户环境里会直接漏报（最高危的那一类）。
+META_SIGNS = [
+    # AWS / 通用
+    "ami-id", "instance-id", "iam", "security-credentials",
+    "computeMetadata", "meta-data", "availability-zone",
+    # 阿里云 / 腾讯云：返回的是临时凭据三件套
+    "accesskeyid", "accesskeysecret", "tmpsecretid", "tmpsecretkey",
+    "security-token", "securitytoken",
+    # Azure / GCP
+    "vmId", "subscriptionId", "serviceAccounts",
+    "project-id", "instance/name",
+]
 
 PAYLOADS = [
     ("http://169.254.169.254/latest/meta-data/", "cloud_metadata"),
@@ -177,31 +189,54 @@ def run(targets, auth=None, out_path=None, progress_cb=None):
                                 "confidence": "high",
                                 "confidence_reason": f"响应中出现云元数据特征字段 {hit_sign}",
                             })
-                            break
+                            # 不 break：找到云元数据说明参数确实能代发请求，
+                            # 但本机服务、内网端口这些同样是客户要修的，
+                            # 只报最严重那条会让攻击面看起来比实际小。
+                            # 每个参数最多 3 个 payload，多测两次成本可以忽略。
+                            continue
 
-                        # 判定二：回环地址返回了「非基线」内容，且基线本身是错误页
+                        # 判定二：回环地址返回了「和基线不同」的内容。
+                        #
+                        # 原来要求 body 里有 nginx/apache 这类字样且长度 >200，
+                        # 两个条件都不对：
+                        #   1) 真实内网服务常返回很短的 JSON（几十字节），长度门槛会漏
+                        #   2) 服务器特征应该看 **Server 响应头**，不是从 body 里
+                        #      搜字符串 —— 页面正文里写「nginx」跟服务端是什么无关
+                        # 改成：响应头有 Server / 状态码与基线不同 / 内容明显不同，
+                        # 三者有其一就算证据，再由置信度区分强度。
                         if kind in ("loopback", "loopback_v6"):
-                            changed = len(body) != base_len and len(body) > 200
-                            has_server_sign = bool(re.search(
+                            _srv_hdr = (resp.headers.get("server") or "").strip()
+                            _same_status = (resp.status_code == baseline.status_code)
+                            _len_delta = abs(len(body) - base_len)
+                            # 「明显不同」：长度差 >50 字节，或状态码变了
+                            changed = _len_delta > 50 or not _same_status
+                            # 证据强度：有 Server 头最强（确实打到了某个 Web 服务）
+                            has_server_sign = bool(_srv_hdr) or bool(re.search(
                                 r"(nginx|apache|iis|tomcat|jetty|express|werkzeug|gunicorn)",
-                                body, re.I))
+                                body[:2000], re.I))
                             if changed and has_server_sign:
                                 findings.append({
                                     "title": f"SSRF - {name} 参数可访问本机服务",
                                     "vuln_type": "ssrf",
                                     "severity": "high",
                                     "description": (
-                                        f"参数 {name} 传入 {payload} 后，响应内容与正常请求不同，"
-                                        f"且包含 Web 服务特征 —— 服务端替我们访问了本机端口。"
+                                        f"参数 {name} 传入 {payload} 后，响应与正常请求不同"
+                                        f"（基线 {base_len} 字节 → 本次 {len(body)} 字节，"
+                                        f"状态码 {baseline.status_code} → {resp.status_code}）"
+                                        + (f"，响应头 Server: {_srv_hdr}" if _srv_hdr else "")
+                                        + " —— 服务端替我们访问了内网地址。"
                                     ),
                                     "host": action,
                                     "evidence": {"param": name, "payload": payload,
                                                  "baseline_len": base_len,
-                                                 "resp_len": len(body)},
+                                                 "resp_len": len(body),
+                                                 "server_header": _srv_hdr,
+                                                 "baseline_status": baseline.status_code,
+                                                 "resp_status": resp.status_code},
                                     "confidence": "medium",
                                     "confidence_reason": "响应内容与时延均有差异，可能是本机服务返回",
                                 })
-                                break
+                                continue
 
                     # 判定三：盲 SSRF —— 不可路由地址导致明显时延
                     try:
