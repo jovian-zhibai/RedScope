@@ -15,6 +15,49 @@
 | 布局 | 单一 Layout：`src/layouts/LayoutV2.vue`（左侧导航 + 顶栏 + 主内容 + 可展开终端） |
 | 主题 | `src/assets/steel-intel.scss`，暗色工业风 |
 
+## 全局框架（LayoutV2.vue，304 行）
+
+所有页面都套在这个壳里，设计时这部分只需要改一次。
+
+**结构**：左侧固定 sidebar（220px） + 右侧主内容区 + 底部可展开终端面板
+
+**侧栏导航**（4 组 19 项，手写 router-link，不是数组驱动）：
+
+| 分组 | 项目 |
+|---|---|
+| 作战 | 态势总览 `/v2`／扫描任务 `/v2/scanning`／漏洞管理 `/v2/vulns`／资产管理 `/v2/assets` |
+| 工具 | 移动应用 `/v2/mobile-scan`／API 越权 `/v2/api-diff`／告警分析 `/v2/alert-triage`／日志分析 `/v2/log-analysis`／AI 暴露面 `/v2/ai-scan`／供应链检测 `/v2/cicd`／反弹 Shell `/v2/shell` |
+| 管理 | 项目管理 `/v2/projects`／AI 助手 `/v2/ai`／漏洞情报 `/v2/knowledge`／工具引擎 `/v2/plugins`／靶场自检 `/v2/labs`／报告模板 `/report-templates` |
+| 系统 | 系统设置 `/v2/settings` |
+
+**顶栏**：面包屑（`REDSCOPE / 页面名`）、全局搜索（Ctrl+K）、三个服务状态灯（DB / REDIS / SCAN，每 5 秒轮询 `/health`）、最后同步时间、用户头像下拉。
+
+**底部终端**：`Ctrl+~` 唤起，是一个可拖拽高度的面板，内含 `TerminalPanel` 组件（xterm.js）。
+
+## 复用组件（4 个，不在 pages 里）
+
+| 组件 | 行数 | 用途 |
+|---|---|---|
+| `components/TerminalPanel.vue` | 79 | 底部终端，xterm.js 实例，按 sessionId 切换 |
+| `components/ScopeManager.vue` | 94 | 授权范围管理（include/exclude 规则列表 + 增删） |
+| `components/NetworkTopology.vue` | 147 | 资产网络拓扑图（ECharts 关系图） |
+| `components/ImportToProject.vue` | 88 | 把外部扫描结果导入到项目 |
+
+## 接口约定（踩过的坑）
+
+**必填字段** —— 后端用 pydantic 校验，缺字段返回 422 且会给逐字段提示：
+
+| 接口 | 必填 |
+|---|---|
+| `POST /projects` | `name`、`mode`；`mode=combat` 时另需 `client_name`、`auth_start_date`、`auth_end_date` |
+| `POST /projects/{id}/scope` | `rule_type`(include/exclude)、`target_type`(url/ip/cidr/domain)、`target_value` |
+| `POST /projects/{id}/scans` | `task_name`、`targets`、`scan_strategy` |
+
+**两种请求方式**：
+
+- 普通 JSON 交互走 `api.get/post/...`（axios 实例，自动带 token、401 自动跳登录）
+- **文件下载**（报告 docx、录制视频）走原生 `fetch` + `Authorization` 头，因为要拿到 blob 而非 JSON —— 这类操作在设计上要有「下载中」状态
+
 ## 全局状态规范（每个页面都要考虑）
 
 1. **有数据** —— 正常渲染
@@ -475,3 +518,47 @@
 | `src/views/Placeholder.vue` | 61 | 占位组件，无实际用途 |
 | `src/views/TestingGlobal.vue` | 44 | 已由 ManualTesting 取代 |
 | `src/views/Users.vue` | 46 | 用户管理已合并进 Settings.vue |
+
+---
+
+# 截图索引（28 张，1600px 宽，全页）
+
+配套截图在 `docs/ui-screenshots/`。全部是真实运行的界面，不是效果图。
+
+| 文件 | 页面 | 大小 |
+|---|---|---|
+| `01-dashboard.png` | dashboard | 75KB |
+| `02-projects.png` | projects | 44KB |
+| `03-scanning.png` | scanning | 47KB |
+| `04-vulns.png` | vulns | 46KB |
+| `05-assets.png` | assets | 45KB |
+| `06-mobile-scan.png` | mobile-scan | 69KB |
+| `07-api-diff.png` | api-diff | 70KB |
+| `08-alert-triage.png` | alert-triage | 59KB |
+| `09-log-analysis.png` | log-analysis | 61KB |
+| `10-ai-scan.png` | ai-scan | 67KB |
+| `11-cicd.png` | cicd | 61KB |
+| `12-shell.png` | shell | 123KB |
+| `13-ai.png` | ai | 94KB |
+| `14-knowledge.png` | knowledge | 44KB |
+| `15-plugins.png` | plugins | 188KB |
+| `16-labs.png` | labs | 85KB |
+| `17-report-templates.png` | report-templates | 79KB |
+| `18-settings.png` | settings | 75KB |
+| `19-profile.png` | profile | 48KB |
+| `20-baseline.png` | baseline | 52KB |
+| `21-project-detail.png` | project-detail | 47KB |
+| `22-project-assets.png` | project-assets | 44KB |
+| `23-project-scanning.png` | project-scanning | 38KB |
+| `24-project-findings.png` | project-findings | 46KB |
+| `25-project-operations.png` | project-operations | 41KB |
+| `26-project-attack-chain.png` | project-attack-chain | 30KB |
+| `27-project-testing.png` | project-testing | 38KB |
+| `28-project-llm-test.png` | project-llm-test | 40KB |
+
+**注意**：
+
+- 01–20 是**空数据状态**（数据库清空后截的）—— 空状态是设计难点，正好看这些
+- 21–28 是**有真实数据**的项目页面（1 个项目 / 1 个资产 / 1 条漏洞，来自真扫 DVWA）
+- 截图暴露的现有问题：空状态下大片纯黑留白、区块标题对比度偏低、右侧「实时扫描」卡片内容少但占位大
+
