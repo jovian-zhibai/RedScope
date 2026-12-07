@@ -654,7 +654,12 @@ const batchMarkFP = async () => {
   }
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  // 首页「去复测队列」直接落到这里：队列是复测流程的主入口，
+  // 不该让用户进页面再找一次按钮。
+  if (route.query.queue === 'retest') openRetestQueue()
+})
 </script>
 
 <style scoped>

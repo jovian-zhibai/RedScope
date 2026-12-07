@@ -67,6 +67,12 @@
             :height="40"
           />
           <span class="dash-hero__note">{{ hero.note }}</span>
+          <el-button
+            v-if="hero.action"
+            size="small"
+            class="dash-hero__action"
+            @click="$router.push(hero.action.to)"
+          >{{ hero.action.label }}</el-button>
         </article>
 
         <article v-for="k in secondaryKpis" :key="k.key" class="dash-kpi" :class="`is-${k.tone}`">
@@ -110,14 +116,22 @@
         <section class="dash-card">
           <div class="dash-card__head">
             <div>
-              <h3 class="dash-card__title">近 {{ DAYS }} 天新增漏洞</h3>
+              <h3 class="dash-card__title">近 {{ rangeDays }} 天新增漏洞</h3>
               <p class="dash-card__sub">
                 按发现日期统计 · {{ scopeNote }}
               </p>
             </div>
-            <span class="rs-status" :class="trend.delta >= 0 ? 'failed' : 'done'">
-              {{ trend.delta >= 0 ? '较前一周 +' + trend.delta + '%' : '较前一周 ' + trend.delta + '%' }}
-            </span>
+            <div class="dash-range" role="group" aria-label="时间范围">
+              <button
+                v-for="d in RANGE_OPTIONS"
+                :key="d"
+                type="button"
+                class="dash-range__btn"
+                :class="{ 'is-on': rangeDays === d }"
+                :aria-pressed="rangeDays === d"
+                @click="rangeDays = d"
+              >{{ d }} 天</button>
+            </div>
           </div>
 
           <RsState
@@ -176,10 +190,16 @@
             </div>
             <p v-else class="rs-hint">还没有扫描记录。先建项目 → 起一轮扫描，这里会显示每一轮的结果。</p>
 
-            <p v-if="scanHealth.lastFailure" class="dash-scan__fail">
-              最近一次失败：{{ scanHealth.lastFailure.task_name }}（{{ dateOf(scanHealth.lastFailure) }}）
-              <el-button text size="small" type="primary" @click="openScan(scanHealth.lastFailure)">看日志</el-button>
-            </p>
+            <div v-if="scanHealth.lastFailure" class="dash-scan__fail">
+              <div class="dash-scan__fail-head">
+                <span class="rs-text-warning">最近一次失败：{{ scanHealth.lastFailure.task_name }}</span>
+                <span class="rs-mono">{{ dateOf(scanHealth.lastFailure) }}</span>
+                <el-button text size="small" type="primary" @click="openScan(scanHealth.lastFailure)">看日志</el-button>
+              </div>
+              <p v-if="scanHealth.lastFailure.fail_reason" class="dash-scan__fail-why" :title="scanHealth.lastFailure.fail_reason">
+                {{ scanHealth.lastFailure.fail_reason }}
+              </p>
+            </div>
           </section>
 
           <!-- 严重度分布 -->
@@ -269,7 +289,8 @@ import { RsState, RsTrendChart, RsDistBar } from '../../components/ui'
 
 const router = useRouter()
 
-const DAYS = 14
+const RANGE_OPTIONS = [7, 14, 30]
+const rangeDays = ref(14)
 const scanStatusLabel = {
   pending: '排队中',
   running: '运行中',
@@ -356,12 +377,12 @@ const focusLine = computed(() => {
 })
 
 /* ── 主数字 ─────────────────────────────────────────────── */
-function dailySeries(items, pickValue) {
-  const buckets = new Array(DAYS).fill(0)
+function dailySeries(items, pickValue, days = rangeDays.value) {
+  const buckets = new Array(days).fill(0)
   const labels = []
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  for (let i = DAYS - 1; i >= 0; i--) {
+  for (let i = days - 1; i >= 0; i--) {
     const d = new Date(today.getTime() - i * 86400000)
     labels.push(`${d.getMonth() + 1}/${d.getDate()}`)
   }
@@ -372,13 +393,17 @@ function dailySeries(items, pickValue) {
     if (Number.isNaN(t.getTime())) continue
     t.setHours(0, 0, 0, 0)
     const diff = Math.round((today.getTime() - t.getTime()) / 86400000)
-    if (diff >= 0 && diff < DAYS) buckets[DAYS - 1 - diff] += pickValue ? pickValue(it) : 1
+    if (diff >= 0 && diff < days) buckets[days - 1 - diff] += pickValue ? pickValue(it) : 1
   }
   return { series: buckets, labels }
 }
 
 const isCritHigh = (f) => f.severity === 'critical' || f.severity === 'high'
 const unfixedCritHigh = computed(() => scopedFindings.value.filter((f) => isCritHigh(f) && f.fix_status !== 'fixed'))
+
+const pendingRetestCount = computed(
+  () => scopedFindings.value.filter((f) => f.fix_status === 'retest_pending' || f.fix_status === 'reopen').length,
+)
 
 const hero = computed(() => {
   const spark = dailySeries(scopedFindings.value, (f) => (isCritHigh(f) ? 1 : 0)).series
@@ -392,9 +417,18 @@ const hero = computed(() => {
     unit: '条',
     tone: 'danger',
     spark,
-    note: `${unfixedCritHigh.value.length} 条未修复 · 其中 ${scopedFindings.value.filter((f) => isCritHigh(f) && f.fix_status === 'retest_pending').length} 条待复测`,
+    note: `${unfixedCritHigh.value.length} 条未修复 · 其中 ${pendingRetestCount.value} 条待复测`,
+    action: pendingRetestCount.value
+      ? {
+          label: `去复测队列（${pendingRetestCount.value}）`,
+          to: focusProjectId.value
+            ? `/v2/projects/${focusProjectId.value}/findings?queue=retest`
+            : '/v2/vulns',
+        }
+      : null,
   }
 })
+
 
 const scanHealth = computed(() => {
   const items = scopedScans.value
@@ -441,22 +475,25 @@ const secondaryKpis = computed(() => [
   },
   {
     key: 'recent',
-    label: `近 ${DAYS} 天新增`,
+    label: `近 ${rangeDays.value} 天新增`,
     value: trend.value.series.reduce((a, b) => a + b, 0),
     unit: '条',
     tone: 'warning',
     spark: trend.value.series,
-    note: trend.value.delta >= 0 ? `较前一周 +${trend.value.delta}%` : `较前一周 ${trend.value.delta}%`,
+    note: trend.value.delta >= 0 ? `较前 ${trend.value.half} 天 +${trend.value.delta}%` : `较前 ${trend.value.half} 天 ${trend.value.delta}%`,
   },
 ])
 
 const trend = computed(() => {
-  const all = dailySeries(scopedFindings.value)
-  const crit = dailySeries(scopedFindings.value, (f) => (isCritHigh(f) ? 1 : 0))
-  const last7 = all.series.slice(-7).reduce((a, b) => a + b, 0)
-  const prev7 = all.series.slice(0, 7).reduce((a, b) => a + b, 0)
-  const delta = prev7 ? Math.round(((last7 - prev7) / prev7) * 100) : last7 > 0 ? 100 : 0
-  return { series: all.series, criticalSeries: crit.series, labels: all.labels, delta }
+  const days = rangeDays.value
+  const all = dailySeries(scopedFindings.value, null, days)
+  const crit = dailySeries(scopedFindings.value, (f) => (isCritHigh(f) ? 1 : 0), days)
+  // 对比窗口跟着区间走：区间一半比前一半，不再永远是「7 天 vs 7 天」
+  const half = Math.floor(days / 2)
+  const recent = all.series.slice(-half).reduce((a, b) => a + b, 0)
+  const previous = all.series.slice(0, half).reduce((a, b) => a + b, 0)
+  const delta = previous ? Math.round(((recent - previous) / previous) * 100) : recent > 0 ? 100 : 0
+  return { series: all.series, criticalSeries: crit.series, labels: all.labels, delta, half }
 })
 
 const sevItems = computed(() => {
@@ -751,6 +788,11 @@ onMounted(loadAll)
   color: var(--rs-text-tertiary);
 }
 
+.dash-hero__action {
+  align-self: flex-start;
+  margin-top: var(--rs-space-4);
+}
+
 .dash-hero__note {
   font-size: var(--rs-fs-label);
   line-height: var(--rs-lh-body);
@@ -932,11 +974,63 @@ onMounted(loadAll)
 .dash-scan__cell.is-run { background: var(--rs-warning); }
 .dash-scan__cell.is-idle { background: var(--rs-bg-hover); border-color: var(--rs-border-subtle); }
 
-.dash-scan__fail {
-  margin: var(--rs-space-8) 0 0;
+.dash-scan__fail { margin: var(--rs-space-8) 0 0; }
+
+.dash-scan__fail-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
   font-size: var(--rs-fs-meta);
-  color: var(--rs-warning);
 }
+
+.dash-scan__fail-head .rs-mono { color: var(--rs-text-tertiary); }
+
+/* 失败原因可能是一整段引擎输出，最多两行，完整内容在 title 里 */
+.dash-scan__fail-why {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: var(--rs-space-4) 0 0;
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+}
+
+/* 时间范围切换：只影响趋势与「近 N 天新增」，不改任何计数口径 */
+.dash-range {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--rs-bg-inset);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+}
+
+.dash-range__btn {
+  padding: 2px var(--rs-space-8);
+  border: 0;
+  border-radius: var(--rs-r-1);
+  background: transparent;
+  color: var(--rs-text-tertiary);
+  font-family: inherit;
+  font-size: var(--rs-fs-label);
+  cursor: pointer;
+  transition: background-color var(--rs-dur-fast) var(--rs-ease-in),
+    color var(--rs-dur-fast) var(--rs-ease-in);
+}
+
+.dash-range__btn:hover { color: var(--rs-text-secondary); }
+
+.dash-range__btn.is-on {
+  background: var(--rs-bg-elevated);
+  color: var(--rs-text-primary);
+  font-weight: 600;
+}
+
+.dash-range__btn:focus-visible { outline: none; box-shadow: var(--rs-shadow-glow); }
 
 /* ── 活动流 ── */
 .dash-feed {
@@ -1030,7 +1124,7 @@ onMounted(loadAll)
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash-chip, .dash-scan__cell, .dash-feed__btn { transition: none; }
+  .dash-chip, .dash-scan__cell, .dash-feed__btn, .dash-range__btn { transition: none; }
   .dash-scan__cell:hover { transform: none; }
 }
 </style>

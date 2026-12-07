@@ -54,7 +54,10 @@ const fixture = () => ({
   scans: {
     items: [
       { id: 1, task_name: '内网全量', status: 'completed', project_id: 9, vulns_found: 5, created_at: day(1) },
-      { id: 2, task_name: '外网初筛', status: 'failed', project_id: 9, vulns_found: 0, created_at: day(2) },
+      {
+        id: 2, task_name: '外网初筛', status: 'failed', project_id: 9, vulns_found: 0, created_at: day(2),
+        fail_reason: 'nuclei: dial tcp 10.0.0.9:443: connect: connection refused',
+      },
       { id: 3, task_name: '边界复扫', status: 'completed', project_id: 8, vulns_found: 1, created_at: day(3) },
     ],
   },
@@ -133,6 +136,40 @@ describe('DashboardV2.vue（态势总览）', () => {
     const feed = wrapper.findAll('.dash-feed__item').map((i) => i.text().replace(/\s+/g, ' '))
     expect(feed.some((t) => t.includes('扫描中') && t.includes('内网全量'))).toBe(true)
     expect(feed.some((t) => t.includes('SQL 注入') && t.includes('10.0.0.8'))).toBe(true)
+  })
+
+  it('失败扫描把引擎给的原始原因显示出来（最多两行）', async () => {
+    mockApi()
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.text()).toContain('connection refused')
+    expect(wrapper.find('.dash-scan__fail-why').attributes('title')).toContain('nuclei')
+  })
+
+  it('英雄号下面能直接进复测队列', async () => {
+    mockApi()
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const action = wrapper.find('.dash-hero__action')
+    expect(action.exists()).toBe(true)
+    // 样本里有 1 条 retest_pending
+    expect(action.text()).toContain('去复测队列（1）')
+    await action.trigger('click')
+    await flushPromises()
+  })
+
+  it('时间范围切到 30 天后标题与口径一起变', async () => {
+    mockApi()
+    const wrapper = mountPage()
+    await flushPromises()
+
+    const btns = wrapper.findAll('.dash-range__btn')
+    expect(btns.map((b) => b.text())).toEqual(['7 天', '14 天', '30 天'])
+    await btns[2].trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('近 30 天新增漏洞')
+    expect(btns[2].classes()).toContain('is-on')
   })
 
   it('接口失败显示后端原因，不留白', async () => {
