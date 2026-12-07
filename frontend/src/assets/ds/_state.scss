@@ -309,3 +309,53 @@
     opacity: 0.5;
   }
 }
+
+// ── 提示条（错误 / 警告 / 信息）──
+// 之前 25 处用了 .rs-banner 但从未定义：错误提示渲染成一行普通文字，
+// 用户看不出「这是系统出错了」还是「这里本来就没有数据」。
+.rs-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--rs-space-8);
+  margin-bottom: var(--rs-space-12);
+  padding: var(--rs-space-8) var(--rs-space-12);
+  background: var(--rs-bg-panel);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-2);
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+}
+
+.rs-banner__label {
+  flex: none;
+  font-weight: 600;
+  color: var(--rs-text-primary);
+}
+
+.rs-banner__text {
+  min-width: 0;
+  color: var(--rs-text-secondary);
+  word-break: break-word;
+}
+
+.rs-banner--danger {
+  background: var(--rs-danger-dim);
+  border-color: var(--rs-danger);
+}
+
+.rs-banner--danger .rs-banner__label { color: var(--rs-danger); }
+
+.rs-banner--warning {
+  background: var(--rs-warning-dim);
+  border-color: var(--rs-warning);
+}
+
+.rs-banner--warning .rs-banner__label { color: var(--rs-warning); }
+
+.rs-banner--info {
+  background: var(--rs-info-dim);
+  border-color: var(--rs-info);
+}
+
+.rs-banner--info .rs-banner__label { color: var(--rs-info); }

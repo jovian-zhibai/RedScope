@@ -46,8 +46,12 @@
       <path d="M12 9.6v4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
       <circle cx="12" cy="16.6" r=".9" fill="currentColor" />
     </svg>
-    <p class="rs-state__title">{{ title || '请求没成功' }}</p>
-    <p v-if="description" class="rs-state__desc">{{ description }}</p>
+    <p class="rs-state__title">{{ errorTitle || '请求没成功' }}</p>
+    <!-- 失败态的说明不能复用空态那句「还没有数据」——
+         用户看到「请求失败：还没有数据」会以为数据被删了 -->
+    <p v-if="errorDescription || detailText" class="rs-state__desc">
+      {{ errorDescription || '后端没有正常返回。下面是它给的原因，修好后点重试。' }}
+    </p>
     <!-- 后端 detail 原文，可选中复制去提单 -->
     <pre v-if="detailText" class="rs-state__detail">{{ detailText }}</pre>
     <div class="rs-state__actions">
@@ -106,6 +110,10 @@ const props = defineProps({
   description: { type: String, default: '' },
   /** 原始错误：Error 实例 / axios error / 字符串 / 后端 detail 对象 都可以 */
   error: { type: [Object, String, Array], default: null },
+  /** 失败态标题。不传就统一说「请求没成功」，避免沿用空态文案 */
+  errorTitle: { type: String, default: '' },
+  /** 失败态说明：写排查方向，不写「这里什么都没有」 */
+  errorDescription: { type: String, default: '' },
   /** 空态引导按钮文案 */
   actionText: { type: String, default: '' },
   /** 加载态标题，默认说明「在等什么」 */

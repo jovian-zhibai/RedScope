@@ -143,6 +143,14 @@
   color: var(--rs-text-tertiary);
 }
 
+// 区段标题右侧的一组操作：贴右边，不被 space-between 拆散
+.rs-section__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-8);
+  margin-left: auto;
+}
+
 // ── 指标卡：没有彩色边条，强调靠数字本身 ──
 .stat-grid,
 .rs-mini-strip {
@@ -426,4 +434,157 @@
   color: var(--rs-text-tertiary);
   font-family: var(--rs-font-mono);
   font-size: var(--rs-fs-meta);
+}
+// ── 行内链接（表格里的「去项目」「查看」这类）──
+// 默认浏览器蓝紫链接在暗色里像没写完的页面，这里统一成强调色 + 下划线可辨。
+.rs-link {
+  color: var(--rs-accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--rs-dur-fast) var(--rs-ease-in),
+    color var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover { color: var(--rs-accent-hover); border-bottom-color: var(--rs-accent-hover); }
+  &:focus-visible { outline: none; border-bottom-color: var(--rs-accent); box-shadow: var(--rs-shadow-glow); }
+}
+
+// ── 工具页两栏骨架（输入常驻左侧，结果占主区）──
+// 工具页的共同形状是「填一个输入 → 看一个结果」。单列上下堆叠时，
+// 结果一长就要来回滚，输入框滚出视野后想改参数得先滚回去。
+// 两栏之后左侧固定、右侧独立滚动，改参数和看结果始终同屏。
+.rs-tool-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
+  gap: var(--rs-space-16);
+  align-items: start;
+}
+
+.rs-tool-pane {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-12);
+  padding: var(--rs-space-16);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-3);
+  box-shadow: var(--rs-card-shadow);
+}
+
+/* 结果栏不吸顶：它比输入栏长，吸顶反而会遮住内容 */
+.rs-tool-pane--result {
+  position: static;
+  gap: var(--rs-space-16);
+}
+
+.rs-tool-pane__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rs-tool-pane__title {
+  margin: 0;
+  font-size: var(--rs-fs-h3);
+  font-weight: 600;
+  color: var(--rs-text-primary);
+}
+
+.rs-tool-pane__hint {
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-tertiary);
+}
+
+@media (max-width: 1100px) {
+  .rs-tool-grid { grid-template-columns: minmax(0, 1fr); }
+  .rs-tool-pane { position: static; }
+}
+
+// ── 极少量排版工具类 ──
+// 「页面里不许写死 px」这条规则，如果只有禁令没有替代品，最后一定会有人写内联样式。
+// 这里只收三类高频、且不可能有语义名字的东西：间距、纯文本块、一行两端对齐。
+// 间距只允许设计刻度上的值，所以写 rs-mt-13 这种是不存在的。
+$rs-spaces: (4, 6, 8, 12, 16, 20, 24);
+@each $s in $rs-spaces {
+  .rs-mt-#{$s} { margin-top: var(--rs-space-#{$s}); }
+  .rs-mb-#{$s} { margin-bottom: var(--rs-space-#{$s}); }
+}
+
+.rs-ml-8 { margin-left: var(--rs-space-8); }
+.rs-w-full { width: 100%; }
+
+.rs-flex-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rs-space-8);
+}
+
+.rs-note {
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+}
+
+.rs-pre-wrap {
+  margin: 0;
+  font-size: var(--rs-fs-body);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.rs-subtitle {
+  margin: 0;
+  font-size: var(--rs-fs-body);
+  font-weight: 600;
+  color: var(--rs-text-primary);
+}
+
+// 控件宽度也走刻度：下拉框、输入框的宽度不该每页写一个数字
+$rs-widths: (96, 120, 130, 140, 160, 180, 200, 240, 280, 320);
+@each $w in $rs-widths {
+  .rs-w-#{$w} { width: #{$w}px; }
+}
+
+.rs-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--rs-space-8);
+}
+
+.rs-note--sm { font-size: var(--rs-fs-label); }
+
+.rs-row--end { justify-content: flex-end; }
+
+.rs-h3 {
+  margin: 0;
+  font-size: var(--rs-fs-h3);
+  font-weight: 600;
+  color: var(--rs-text-primary);
+}
+
+.h-160 { height: 160px; }
+
+.self-center { align-self: center; }
+
+.pager-end { justify-content: flex-end; }
+
+// 内容区块：靠间距分隔，不套框（框只给「一块真正的面板」用）
+.rs-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-bottom: var(--rs-space-20);
+}
+
+.rs-center-note {
+  padding: var(--rs-space-40) var(--rs-space-16);
+  text-align: center;
+  font-size: var(--rs-fs-body);
+  color: var(--rs-text-tertiary);
 }
