@@ -89,7 +89,7 @@
       <el-table-column label="风险" width="98">
         <template #default="{ row }">
           <div class="fv-risk">
-            <span class="rs-sev" :class="row.severity">{{ sevShort[row.severity] || row.severity }}</span>
+            <span class="rs-sev" :class="row.severity">{{ severityLabel(row.severity) }}</span>
             <span
               v-if="row.combined_risk_score || row.cvss_score"
               class="rs-num fv-risk__score"
@@ -137,7 +137,7 @@
     <el-drawer v-model="showDetail" :title="detailFinding?.title" size="600px">
       <div v-if="detailFinding">
         <div class="fv-row rs-mb-16">
-          <span class="severity-badge" :class="detailFinding.severity">{{ detailFinding.severity }}</span>
+          <span class="severity-badge" :class="detailFinding.severity">{{ severityLabel(detailFinding.severity) }}</span>
           <el-tag size="small">{{ detailFinding.vuln_type }}</el-tag>
           <el-tag v-if="detailFinding.cvss_score" size="small" type="warning">CVSS {{ detailFinding.cvss_score }}</el-tag>
         </div>
@@ -338,7 +338,7 @@
       <el-table :data="retestQueue" size="small" class="rs-w-full" max-height="480">
         <el-table-column prop="title" label="漏洞" min-width="240" />
         <el-table-column prop="severity" label="等级" width="80">
-          <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
+          <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ severityLabel(row.severity) }}</span></template>
         </el-table-column>
         <el-table-column prop="host" label="目标" width="170" />
         <el-table-column prop="fix_status" label="状态" width="110">
@@ -363,6 +363,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { severityLabel } from '../constants/labels'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
@@ -389,7 +390,6 @@ const optionalColumns = [
 ]
 
 // 等级用两三个字母，省掉一列宽度；完整级别靠 title 和颜色
-const sevShort = { critical: 'CRIT', high: 'HIGH', medium: 'MED', low: 'LOW', info: 'INFO' }
 const hidden = ref({})
 const toggleColumn = (key) => { hidden.value = { ...hidden.value, [key]: !hidden.value[key] } }
 // 统计条的选中项与筛选器双向绑定：点统计条等于改下拉，改下拉也会点亮统计条

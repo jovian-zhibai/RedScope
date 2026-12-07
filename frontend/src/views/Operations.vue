@@ -90,7 +90,7 @@
           <el-table-column prop="access_level" label="权限" width="120">
             <template #default="{ row }">
               <span class="severity-badge" :class="row.access_level === 'domain_admin' ? 'critical' : row.access_level === 'root' || row.access_level === 'system' ? 'high' : 'medium'">
-                {{ row.access_level }}
+                {{ accessLabel(row.access_level) }}
               </span>
             </template>
           </el-table-column>
@@ -201,7 +201,7 @@
         <el-table v-loading="loading" :data="loots">
           <el-table-column prop="loot_type" label="类型" width="120" />
           <el-table-column prop="title" label="标题" min-width="250" />
-          <el-table-column prop="impact" label="影响" width="80"><template #default="{ row }"><span class="severity-badge" :class="row.impact">{{ row.impact }}</span></template></el-table-column>
+          <el-table-column prop="impact" label="影响" width="80"><template #default="{ row }"><span class="severity-badge" :class="row.impact">{{ impactLabel(row.impact) }}</span></template></el-table-column>
           <el-table-column prop="description" label="描述" min-width="200" />
         </el-table>
       </el-tab-pane>
@@ -283,6 +283,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { accessLabel, impactLabel } from '../constants/labels'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'

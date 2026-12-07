@@ -37,7 +37,7 @@
               </template>
             </el-table-column>
             <el-table-column prop="severity" label="等级" width="80">
-              <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template>
+              <template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ severityLabel(row.severity) }}</span></template>
             </el-table-column>
             <el-table-column label="操作" width="200">
               <template #default="{ row }">
@@ -154,6 +154,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { severityLabel } from '../constants/labels'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../stores/api'

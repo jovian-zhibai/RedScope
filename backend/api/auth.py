@@ -290,6 +290,10 @@ async def get_system_settings(request: Request, db: AsyncSession = Depends(get_d
         "max_concurrent_scans": s.max_concurrent_scans,
         "max_targets_per_scan": s.max_targets_per_scan,
         "environment": s.environment,
+        # 只回「有没有配」，不回 Key 本身。
+        # 情报页要用它决定「NVD 同步」按钮能不能点 —— 没配 Key 时点了必然 400，
+        # 用户只会看到一闪而过的 toast，然后觉得「点了没反应」。
+        "has_nvd_key": bool((db_settings.get("nvd_api_key") or "").strip()),
     }
 
 

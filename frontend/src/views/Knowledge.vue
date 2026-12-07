@@ -7,9 +7,26 @@
       </div>
       <div class="rs-page-head__actions">
         <el-button size="small" type="primary" @click="editingId = null; showAdd = true"><el-icon><Plus /></el-icon> 手动添加</el-button>
-        <el-button size="small" @click="fetchNVD" :loading="fetchingNVD">从 NVD 同步</el-button>
+        <el-tooltip
+          :disabled="nvdReady !== false"
+          content="需要先在系统设置里配置 NVD API Key"
+          placement="bottom"
+        >
+          <span>
+            <el-button size="small" :disabled="nvdReady === false" @click="fetchNVD" :loading="fetchingNVD">
+              从 NVD 同步
+            </el-button>
+          </span>
+        </el-tooltip>
         <el-button size="small" @click="fetchCNVD" :loading="fetchingCNVD">导入 CNVD 样例</el-button>
       </div>
+    </div>
+    <div v-if="nvdReady === false" class="rs-banner rs-banner--warning rs-mb-12">
+      <span class="rs-banner__label">NVD 未配置</span>
+      <span class="rs-banner__text">
+        「从 NVD 同步」需要 NVD API Key，当前没配置，点了会失败。
+      </span>
+      <el-button size="small" @click="$router.push('/v2/settings')">去配置</el-button>
     </div>
     <div class="rs-row rs-mb-16">
       <el-input v-model="keyword" placeholder="搜索漏洞..." class="rs-w-320" @keyup.enter="search" />
@@ -49,7 +66,7 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="severity" label="等级" width="90"><template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ row.severity }}</span></template></el-table-column>
+      <el-table-column prop="severity" label="等级" width="90"><template #default="{ row }"><span class="severity-badge" :class="row.severity">{{ severityLabel(row.severity) }}</span></template></el-table-column>
       <el-table-column prop="affected_software" label="影响软件" width="120" />
       <el-table-column prop="weapon_stage" label="武器化" width="96">
         <template #default="{ row }">
@@ -126,7 +143,7 @@
     <el-drawer v-model="showDetail" :title="detailItem?.title || '漏洞情报'" size="560px">
       <div v-if="detailItem" class="kd">
         <div class="kd__head">
-          <span class="rs-sev" :class="detailItem.severity">{{ detailItem.severity }}</span>
+          <span class="rs-sev" :class="detailItem.severity">{{ severityLabel(detailItem.severity) }}</span>
           <el-tag size="small" :type="sourceMeta(detailItem.source).type">{{ sourceMeta(detailItem.source).label }}</el-tag>
           <span v-if="detailItem.cvss_score" class="rs-mono kd__cve">CVSS {{ detailItem.cvss_score }}</span>
         </div>
@@ -181,6 +198,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { severityLabel } from '../constants/labels'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../stores/api'
 
@@ -207,6 +225,7 @@ const role = computed(() => {
 })
 const canEdit = computed(() => ['admin', 'leader'].includes(role.value))
 const totalCount = ref(0)
+const nvdReady = ref(null)
 
 const weaponLabel = { disclosed: '已披露', poc_available: '有 PoC', exp_available: '有 EXP', in_the_wild: '在野利用', mass_exploitation: '大规模利用' }
 
@@ -336,6 +355,9 @@ const fetchNVD = async () => {
   try {
     const res = await api.post('/knowledge/fetch-nvd')
     ElMessage.success(res.message || 'NVD 同步任务已提交，稍后刷新查看')
+    // 点完把列表切到 NVD：否则页面看起来没反应（任务在后台跑，当前列表可能还停在别的来源）
+    sourceFilter.value = 'nvd'
+    await search()
     await search()
   } catch (e) { ElMessage.error(e.response?.data?.detail || 'NVD 抓取失败') }
   finally { fetchingNVD.value = false }
@@ -355,7 +377,14 @@ const fetchCNVD = async () => {
   finally { fetchingCNVD.value = false }
 }
 
-onMounted(search)
+onMounted(async () => {
+  await search()
+  // 管理员能读到系统配置就用它判断 NVD 按钮是否可用；非管理员保持未知，失败时再提示
+  try {
+    const cfg = await api.get('/auth/settings/system')
+    nvdReady.value = !!cfg.has_nvd_key
+  } catch { /* 403：没有权限读配置，保持未知 */ }
+})
 </script>
 
 

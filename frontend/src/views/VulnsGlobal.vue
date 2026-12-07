@@ -78,7 +78,7 @@
       </template>
 
       <el-table-column v-if="!hidden.severity" label="等级" width="90">
-        <template #default="{ row }"><span class="rs-sev" :class="row.severity">{{ sevLabel[row.severity] || row.severity }}</span></template>
+        <template #default="{ row }"><span class="rs-sev" :class="row.severity">{{ severityLabel(row.severity) }}</span></template>
       </el-table-column>
 
       <el-table-column label="漏洞" min-width="280">
@@ -117,6 +117,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { severityLabel } from '../constants/labels'
 import { useRouter } from 'vue-router'
 import api from '../stores/api'
 import { useVersionPrefix } from '../composables/useVersionPrefix'
@@ -132,7 +133,6 @@ const filterSev = ref('')
 const filterStatus = ref('')
 const activeChip = ref('all')
 
-const sevLabel = { critical: 'CRIT', high: 'HIGH', medium: 'MED', low: 'LOW', info: 'INFO' }
 const fixLabel = { unfixed: '未修复', fixing: '修复中', fixed: '已修复', reopen: '复发' }
 const fixClass = { unfixed: 'failed', fixing: 'pending', fixed: 'done', reopen: 'failed' }
 
