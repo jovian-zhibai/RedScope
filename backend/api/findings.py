@@ -57,6 +57,19 @@ async def list_findings(
 
     paged = await paginate(db, query, page, page_size)
     findings = paged["items"]
+
+    # 批量取资产 host，避免逐条查（N+1）。
+    # 前端表格「目标」列要显示是哪台机器的漏洞；只返回 asset_id 的话
+    # 它得自己去查，实际上前端没查 —— 列里就一直是 '-'。
+    _asset_ids = list({f.asset_id for f in findings if f.asset_id})
+    _host_map: dict[int, str] = {}
+    if _asset_ids:
+        _rows = await db.execute(
+            select(Asset.id, Asset.host, Asset.port).where(Asset.id.in_(_asset_ids))
+        )
+        for _id, _h, _p in _rows.all():
+            _host_map[_id] = f"{_h}:{_p}" if _p else _h
+
     return {
         "total": paged["total"], "page": paged["page"],
         "page_size": paged["page_size"], "total_pages": paged["total_pages"],
@@ -65,7 +78,13 @@ async def list_findings(
             "id": f.id, "title": f.title, "vuln_type": f.vuln_type,
             "severity": f.severity, "cvss_score": float(f.cvss_score) if f.cvss_score else None,
             "combined_risk_score": float(f.combined_risk_score) if f.combined_risk_score else None,
-            "asset_id": f.asset_id, "fix_status": f.fix_status,
+            "asset_id": f.asset_id,
+            # 界面上「目标」列直接用这个；没有资产时从 evidence 兜底，
+            # 否则老数据那批永远显示 '-'
+            "host": _host_map.get(f.asset_id)
+                    or (f.evidence or {}).get("url")
+                    or (f.evidence or {}).get("host") or "",
+            "fix_status": f.fix_status,
             "is_verified": f.is_verified, "is_false_positive": f.is_false_positive,
             "found_by": f.found_by,
             # 详情和置信度：前端列表要看置信度标签，详情抽屉要看问题说明和修复建议
