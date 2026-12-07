@@ -5,7 +5,7 @@
       <el-input v-model="searchText" placeholder="搜索主机/IP..." size="small" style="width: 240px;" @input="onSearch" />
     </div>
 
-    <el-table v-if="assets.length" :data="assets" style="width: 100%;" @row-click="goToAsset">
+    <el-table v-if="assets.length || loading" v-loading="loading" :data="assets" style="width: 100%;" @row-click="goToAsset">
       <el-table-column prop="project_name" label="项目" width="140" />
       <el-table-column prop="host" label="主机" min-width="180" />
       <el-table-column prop="port" label="端口" width="80" />
@@ -21,13 +21,10 @@
       <el-table-column prop="is_alive" label="存活" width="70">
         <template #default="{ row }">{{ row.is_alive ? '🟢' : '🔴' }}</template>
       </el-table-column>
-      <template #empty>
-        <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">暂无资产</div>
-      </template>
     </el-table>
-    <el-empty v-if="!assets.length" description="暂无资产">
+    <el-empty v-if="!loading && !assets.length" description="暂无资产">
       <template #description>
-        <p style="margin-bottom: 8px;">暂无资产</p>
+        <p style="margin-bottom: 8px;">{{ loadError || '暂无资产' }}</p>
         <p style="font-size: 12px; opacity: 0.65;">
           资产由 httpx / whatweb / nmap 扫描后自动入库
         </p>
@@ -45,6 +42,7 @@ import { useVersionPrefix } from '../composables/useVersionPrefix'
 const router = useRouter()
 const { p } = useVersionPrefix()
 const assets = ref([])
+const loadError = ref('')   // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const total = ref(0)
 const loading = ref(false)
 const searchText = ref('')
@@ -52,13 +50,17 @@ let searchTimer = null
 
 const load = async () => {
   loading.value = true
+  loadError.value = ''
   try {
     const params = {}
     if (searchText.value) params.search = searchText.value
     const r = await api.get('/global/assets', { params })
     assets.value = r.items || []
     total.value = r.total || 0
-  } catch { assets.value = [] }
+  } catch (e) {
+    assets.value = []
+    loadError.value = e?.friendlyMessage || e?.response?.data?.detail || e?.message || '请求失败，请检查后端服务'
+  }
   finally { loading.value = false }
 }
 

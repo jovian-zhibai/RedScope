@@ -10,11 +10,15 @@
       </div>
     </div>
 
-    <el-table :data="pagedProjects" style="width: 100%;" row-class-name="dark-row" @row-click="goToProject">
+    <el-table v-loading="loading" :data="pagedProjects" style="width: 100%;" row-class-name="dark-row" @row-click="goToProject">
       <!-- 空状态分两种：请求失败 vs 确实没有项目。
            以前都显示「暂无数据」，客户看到红字报错配「暂无数据」会以为数据被删了。 -->
       <template #empty>
-        <div class="empty-state">
+        <!-- 加载中不要显示空状态：请求还没回来就说「还没有项目」，
+             用户会以为数据真的没了。表格的 loading 遮罩盖在上面也不够 ——
+             遮罩是半透明的，下面的字还是能看见。 -->
+        <div v-if="loading" class="empty-state" style="visibility:hidden"></div>
+        <div v-else class="empty-state">
           <template v-if="loadError">
             <div class="empty-title" style="color:#f56c6c">{{ loadError }}</div>
             <el-button size="small" style="margin-top:12px" @click="loadProjects">重试</el-button>
@@ -135,6 +139,7 @@ import { useVersionPrefix } from '../composables/useVersionPrefix'
 const router = useRouter()
 const route = useRoute()
 const { p } = useVersionPrefix()
+const loading = ref(true)   // 初始 true：首屏就是加载态，不然会闪一下空状态
 const projects = ref([])
 const showCreate = ref(false)
 const creating = ref(false)
@@ -174,6 +179,7 @@ const pagedProjects = computed(() => {
 const loadError = ref('')
 
 const loadProjects = async () => {
+  loading.value = true
   loadError.value = ''
   try {
     const res = await api.get('/projects')
@@ -181,13 +187,15 @@ const loadProjects = async () => {
   } catch (e) {
     // 把真实原因带出来：401 是登录过期，500 是服务端，超时是网络
     const status = e?.response?.status
+    // 优先用拦截器翻译好的中文提示（超时 / 断网 / 422 都能说清楚）
     const detail = e?.response?.data?.detail
-    let msg = '加载项目失败'
-    if (status === 401) msg = '登录已过期，请重新登录'
-    else if (status === 403) msg = '没有权限查看项目列表'
-    else if (status >= 500) msg = `服务端错误（${status}），请查看后端日志`
-    else if (!status) msg = '连不上后端服务，请确认服务已启动'
-    else if (detail) msg = `加载项目失败：${detail}`
+    let msg = e?.friendlyMessage || '加载项目失败'
+    if (!e?.friendlyMessage) {
+      if (status === 401) msg = '登录已过期，请重新登录'
+      else if (status === 403) msg = '没有权限查看项目列表'
+      else if (status >= 500) msg = `服务端错误（${status}），请查看后端日志`
+      else if (detail) msg = `加载项目失败：${detail}`
+    }
     loadError.value = msg
     ElMessage.error(msg)
   }

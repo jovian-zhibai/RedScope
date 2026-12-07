@@ -5,7 +5,7 @@
       <el-button size="small" @click="load" :loading="loading">刷新</el-button>
     </div>
 
-    <el-table v-if="tasks.length" :data="tasks" style="width: 100%;" @row-click="goToScan">
+    <el-table v-if="tasks.length || loading" v-loading="loading" :data="tasks" style="width: 100%;" @row-click="goToScan">
       <el-table-column prop="project_name" label="项目" width="160" />
       <el-table-column prop="task_name" label="任务" min-width="200" />
       <el-table-column prop="scan_strategy" label="策略" width="80">
@@ -39,13 +39,10 @@
       <el-table-column prop="created_at" label="创建时间" width="120">
         <template #default="{ row }">{{ row.created_at?.split('T')[0] }}</template>
       </el-table-column>
-      <template #empty>
-        <div style="padding:24px 0;color:var(--el-text-color-secondary,#909399);font-size:13px">还没有扫描任务</div>
-      </template>
     </el-table>
     <el-empty v-if="!tasks.length && !loading" description="还没有扫描任务">
       <template #description>
-        <p style="margin-bottom: 8px;">还没有扫描任务</p>
+        <p style="margin-bottom: 8px;">{{ loadError || '还没有扫描任务' }}</p>
         <p style="font-size: 12px; opacity: 0.65;">
           扫描要在项目里发起：先建项目 → 配授权范围 → 选引擎
         </p>
@@ -63,12 +60,17 @@ import { useVersionPrefix } from '../composables/useVersionPrefix'
 const router = useRouter()
 const { p } = useVersionPrefix()
 const tasks = ref([])
+const loadError = ref('')   // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const loading = ref(false)
 
 const load = async () => {
   loading.value = true
+  loadError.value = ''
   try { const r = await api.get('/global/scans'); tasks.value = r.items || [] }
-  catch { tasks.value = [] }
+  catch (e) {
+    tasks.value = []
+    loadError.value = e?.friendlyMessage || e?.response?.data?.detail || e?.message || '请求失败，请检查后端服务'
+  }
   finally { loading.value = false }
 }
 

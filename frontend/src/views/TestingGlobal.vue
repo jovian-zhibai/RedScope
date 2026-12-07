@@ -15,7 +15,7 @@
 
     <div v-if="playbooks.length" style="margin-top: 24px;">
       <h3 style="margin-bottom: 12px;">Playbook 库（跨项目）</h3>
-      <el-table :data="playbooks" style="width: 100%;">
+      <el-table v-loading="loading" :data="playbooks" style="width: 100%;">
         <el-table-column prop="title" label="名称" min-width="200" />
         <el-table-column prop="commands_count" label="命令数" width="100" />
         <el-table-column prop="project_id" label="来源项目" width="100" />

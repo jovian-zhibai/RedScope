@@ -20,7 +20,7 @@
       <div class="stat-card info"><div class="stat-label">总计</div><div class="stat-value">{{ stats.total || 0 }}</div></div>
     </div>
 
-    <el-table :data="findings" style="width: 100%;" @row-click="goToFinding">
+    <el-table v-loading="loading" :data="findings" style="width: 100%;" @row-click="goToFinding">
       <el-table-column prop="project_name" label="项目" width="140" />
       <el-table-column prop="title" label="漏洞名称" min-width="250" />
       <el-table-column prop="severity" label="等级" width="80">
@@ -42,8 +42,9 @@
            原来在表格后面又放了一个 el-empty，空数据时「暂无数据」（表格内置）
            和「暂无漏洞」（外面这个）同时出现，看起来像两个错误。 -->
       <template #empty>
-        <div class="empty-state">
-          <div class="empty-title">还没有漏洞记录</div>
+        <div v-if="loading" style="height:80px"></div>
+        <div v-else class="empty-state">
+          <div class="empty-title">{{ loadError || '还没有漏洞记录' }}</div>
           <div class="empty-desc">跑一次扫描，或者在项目里手动录入测试结果</div>
         </div>
       </template>
@@ -59,6 +60,7 @@ import { useVersionPrefix } from '../composables/useVersionPrefix'
 const router = useRouter()
 const { p } = useVersionPrefix()
 const findings = ref([])
+const loadError = ref('')   // 请求失败的原因。这个不顺带修的话，网络一挂就显示「还没有xx」，用户以为数据丢了
 const stats = ref({})
 const loading = ref(false)
 const filterSev = ref('')
@@ -66,6 +68,7 @@ const filterStatus = ref('')
 
 const load = async () => {
   loading.value = true
+  loadError.value = ''
   try {
     const params = {}
     if (filterSev.value) params.severity = filterSev.value
@@ -73,7 +76,10 @@ const load = async () => {
     const r = await api.get('/global/findings', { params })
     findings.value = r.items || []
     stats.value = r.stats || {}
-  } catch { findings.value = [] }
+  } catch (e) {
+    findings.value = []
+    loadError.value = e?.friendlyMessage || e?.response?.data?.detail || e?.message || '请求失败，请检查后端服务'
+  }
   finally { loading.value = false }
 }
 
