@@ -1,0 +1,241 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 组件 5/8 — 表单 / 字段
+//
+// 字段三段式：标签（含必填标记）→ 控件 → 错误位。
+// 错误位**预留高度**，出错时整块不跳动 —— 表单布局抖动会让人
+// 点错按钮，这是成本最低的修法。
+// ═══════════════════════════════════════════════════════════════
+
+.el-form-item {
+  margin-bottom: var(--rs-space-16);
+}
+
+.el-form-item__label {
+  color: var(--rs-text-secondary) !important;
+  font-size: var(--rs-fs-body);
+  font-weight: 500;
+  line-height: var(--rs-lh-body);
+  padding-right: var(--rs-space-12) !important;
+
+  &::before {
+    color: var(--rs-danger) !important;
+  }
+}
+
+.el-form-item__error {
+  color: var(--rs-danger) !important;
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-tight);
+  padding-top: var(--rs-space-4);
+  min-height: 18px;
+}
+
+.el-form-item__help {
+  color: var(--rs-text-tertiary);
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-tight);
+  padding-top: var(--rs-space-4);
+}
+
+// ── 输入框 ──
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  background: var(--rs-bg-card) !important;
+  box-shadow: inset 0 0 0 1px var(--rs-border-subtle) !important;
+  border-radius: var(--rs-r-1) !important;
+  transition: box-shadow var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover {
+    box-shadow: inset 0 0 0 1px var(--rs-border-strong) !important;
+  }
+
+  &.is-focus,
+  &:focus-within {
+    box-shadow: inset 0 0 0 1px var(--rs-accent),
+      0 0 0 3px var(--rs-accent-dim) !important;
+  }
+}
+
+.el-input__inner,
+.el-textarea__inner {
+  color: var(--rs-text-primary) !important;
+  font-family: var(--rs-font-sans);
+  font-size: var(--rs-fs-body);
+  background: transparent !important;
+
+  &::placeholder {
+    color: var(--rs-text-placeholder) !important;
+  }
+}
+
+.el-textarea__inner {
+  background: var(--rs-bg-card) !important;
+  padding: var(--rs-space-8) var(--rs-space-12);
+  line-height: var(--rs-lh-body);
+  box-shadow: inset 0 0 0 1px var(--rs-border-subtle) !important;
+
+  // 粘贴日志/配置的多行框用等宽
+  &.rs-textarea--code {
+    font-family: var(--rs-font-mono);
+    font-size: var(--rs-fs-meta);
+  }
+}
+
+.el-input.is-disabled .el-input__wrapper,
+.el-textarea.is-disabled .el-textarea__inner {
+  background: var(--rs-bg-inset) !important;
+  box-shadow: inset 0 0 0 1px var(--rs-border-subtle) !important;
+
+  .el-input__inner {
+    color: var(--rs-text-placeholder) !important;
+  }
+}
+
+// ── 单选按钮组（项目模式 实战/靶场/研究、限速四档）──
+.el-radio-button__inner {
+  background: var(--rs-bg-card) !important;
+  border-color: var(--rs-border-subtle) !important;
+  color: var(--rs-text-secondary) !important;
+  font-size: var(--rs-fs-body);
+  padding: var(--rs-space-6) var(--rs-space-12);
+  transition: all var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover {
+    color: var(--rs-accent) !important;
+  }
+}
+
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: var(--rs-accent) !important;
+  border-color: var(--rs-accent) !important;
+  color: var(--rs-on-accent) !important;
+  box-shadow: none !important;
+  font-weight: 600;
+}
+
+// ── 复选 / 开关 ──
+.el-checkbox__label,
+.el-radio__label {
+  color: var(--rs-text-primary) !important;
+  font-size: var(--rs-fs-body);
+}
+
+.el-checkbox__inner,
+.el-radio__inner {
+  border-color: var(--rs-border-strong) !important;
+  background: var(--rs-bg-card) !important;
+}
+
+.el-switch__core {
+  border-color: var(--rs-border-strong) !important;
+  background: var(--rs-bg-inset) !important;
+}
+
+.el-switch.is-checked .el-switch__core {
+  background: var(--rs-accent) !important;
+  border-color: var(--rs-accent) !important;
+}
+
+// ── 下拉 / 选择器浮层 ──
+.el-select-dropdown {
+  background: var(--rs-bg-elevated) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  border-radius: var(--rs-r-1) !important;
+  box-shadow: var(--rs-shadow-2) !important;
+}
+
+.el-select-dropdown__item {
+  color: var(--rs-text-primary) !important;
+  font-size: var(--rs-fs-body);
+
+  &.is-hovering,
+  &.hover {
+    background: var(--rs-bg-hover) !important;
+  }
+
+  &.is-selected {
+    color: var(--rs-accent) !important;
+    font-weight: 600;
+  }
+}
+
+.el-popper.is-light {
+  background: var(--rs-bg-elevated) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-text-primary) !important;
+  box-shadow: var(--rs-shadow-2) !important;
+}
+
+.el-popover {
+  background: var(--rs-bg-elevated) !important;
+  border-color: var(--rs-border-strong) !important;
+  color: var(--rs-text-primary) !important;
+  box-shadow: var(--rs-shadow-2) !important;
+}
+
+// ── 字段壳：给 RsField.vue 用（也支持纯 CSS 用法）──
+.rs-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-4);
+  min-width: 0;
+}
+
+.rs-field__label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rs-space-4);
+  font-size: var(--rs-fs-body);
+  font-weight: 500;
+  color: var(--rs-text-secondary);
+}
+
+.rs-field__required {
+  color: var(--rs-danger);
+  font-family: var(--rs-font-mono);
+  line-height: 1;
+}
+
+.rs-field__help {
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-text-tertiary);
+  line-height: var(--rs-lh-tight);
+}
+
+// 错误位预留 18px：没错误时占位，出错时只换文字不换布局
+.rs-field__error {
+  min-height: 18px;
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-tight);
+  color: var(--rs-danger);
+  overflow-wrap: anywhere;
+}
+
+// 两栏栅格：默认 2 栏，窄屏 1 栏
+.rs-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rs-space-16);
+
+  &--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  &--full {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+
+    &--3 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+// 跨满整行
+.rs-span-all {
+  grid-column: 1 / -1;
+}

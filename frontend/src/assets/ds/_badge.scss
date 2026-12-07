@@ -1,0 +1,199 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 组件 3/8 — 标签 / 徽标
+//
+// 两种，不要混用：
+//   · 严重度（critical/high/medium/low/info）—— 静态分类
+//   · 运行状态（idle/running/done/failed/skipped/pending）—— 有生命周期
+//
+// 固定 min-width + 等宽：同一列里徽标宽度一致，行不会左右抖。
+// ═══════════════════════════════════════════════════════════════
+
+@mixin sev-surface($fg, $bg, $br) {
+  color: $fg;
+  background: $bg;
+  border-color: $br;
+}
+
+// ── 严重度 ──
+.rs-sev,
+.v2-sev,
+.severity-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  padding: 1px var(--rs-space-8);
+  border: 1px solid transparent;
+  border-radius: var(--rs-r-1);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: middle;
+
+  &.critical {
+    @include sev-surface(var(--rs-danger), var(--rs-danger-dim), var(--rs-danger-glow));
+  }
+
+  &.high {
+    @include sev-surface(var(--rs-warning), var(--rs-warning-dim), var(--rs-warning-glow));
+  }
+
+  &.medium {
+    @include sev-surface(var(--rs-accent), var(--rs-accent-dim), var(--rs-accent-glow));
+  }
+
+  &.low {
+    @include sev-surface(var(--rs-success), var(--rs-success-dim), var(--rs-success-glow));
+  }
+
+  &.info,
+  &.unknown {
+    @include sev-surface(var(--rs-text-tertiary), var(--rs-bg-card), var(--rs-border-subtle));
+  }
+}
+
+// ── 运行状态：圆点 + 文字，不靠单独颜色传达 ──
+.rs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rs-space-6);
+  padding: 1px var(--rs-space-8);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-pill);
+  background: var(--rs-bg-card);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  letter-spacing: 0.02em;
+  color: var(--rs-text-secondary);
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--rs-text-tertiary);
+  }
+
+  &.running {
+    color: var(--rs-warning);
+    border-color: var(--rs-warning-glow);
+
+    &::before {
+      background: var(--rs-warning);
+      animation: rs-status-pulse 1.4s var(--rs-ease-in) infinite;
+    }
+  }
+
+  &.done,
+  &.success {
+    color: var(--rs-success);
+    border-color: var(--rs-success-glow);
+
+    &::before { background: var(--rs-success); }
+  }
+
+  &.failed,
+  &.error {
+    color: var(--rs-danger);
+    border-color: var(--rs-danger-glow);
+
+    &::before { background: var(--rs-danger); }
+  }
+
+  &.pending,
+  &.queued {
+    color: var(--rs-accent);
+    border-color: var(--rs-accent-glow);
+
+    &::before { background: var(--rs-accent); }
+  }
+
+  &.skipped,
+  &.idle {
+    color: var(--rs-text-tertiary);
+
+    &::before { background: var(--rs-text-tertiary); }
+  }
+}
+
+@keyframes rs-status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+// ── 计数徽标（10 tab 导航、工具栏上的数字）──
+.rs-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 var(--rs-space-4);
+  border-radius: var(--rs-r-pill);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  color: var(--rs-text-tertiary);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+
+  &.active {
+    background: var(--rs-accent-dim);
+    border-color: var(--rs-accent);
+    color: var(--rs-accent);
+  }
+
+  &.alert {
+    background: var(--rs-danger-dim);
+    border-color: var(--rs-danger-glow);
+    color: var(--rs-danger);
+  }
+}
+
+// ── Element Plus tag 对齐 DS ──
+.el-tag {
+  border-radius: var(--rs-r-1);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  font-weight: 600;
+  border-color: var(--rs-border-subtle);
+  background: var(--rs-bg-card);
+  color: var(--rs-text-secondary);
+
+  &--info {
+    background: var(--rs-bg-card) !important;
+    color: var(--rs-text-secondary) !important;
+    border-color: var(--rs-border-subtle) !important;
+  }
+
+  &--primary {
+    background: var(--rs-accent-dim) !important;
+    color: var(--rs-accent) !important;
+    border-color: var(--rs-accent-glow) !important;
+  }
+
+  &--success {
+    background: var(--rs-success-dim) !important;
+    color: var(--rs-success) !important;
+    border-color: var(--rs-success-glow) !important;
+  }
+
+  &--warning {
+    background: var(--rs-warning-dim) !important;
+    color: var(--rs-warning) !important;
+    border-color: var(--rs-warning-glow) !important;
+  }
+
+  &--danger {
+    background: var(--rs-danger-dim) !important;
+    color: var(--rs-danger) !important;
+    border-color: var(--rs-danger-glow) !important;
+  }
+}

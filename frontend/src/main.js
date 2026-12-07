@@ -14,6 +14,10 @@ import {
 
 import App from './App.vue'
 import router from './router'
+// 样式分两层，顺序不能换：
+//   1. main.scss      → 只剩 @use ./ds/index，里面是 tokens + reset + 8 个组件
+//   2. steel-intel    → 外壳布局（侧栏/顶栏/主区/终端/登录），只引用 token
+// 组件样式必须先于布局落地，否则布局里的 var() 在同层会拿到未定义值。
 import './assets/main.scss'
 import './assets/steel-intel.scss'
 

@@ -1,0 +1,182 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 组件 4/8 — 按钮
+//
+// 一处必须修的洞：原皮肤给所有主按钮写死白字，
+// 而暗色主色是亮蓝 —— 白字对比度只有 **2.3:1**，不达标。
+// 现在改用 --rs-on-accent（暗色=深字 8.0:1，亮色=白字 5.8:1）。
+//
+// 层级只有三档，别加第四档：
+//   primary   一屏只有一个，主操作
+//   default   次要操作
+//   text/link 行内操作（表格里的「检查复用」「复测」）
+// ═══════════════════════════════════════════════════════════════
+
+.el-button {
+  --el-button-bg-color: var(--rs-bg-card);
+  --el-button-text-color: var(--rs-text-primary);
+  --el-button-border-color: var(--rs-border-subtle);
+  --el-button-hover-bg-color: var(--rs-accent-dim);
+  --el-button-hover-text-color: var(--rs-accent);
+  --el-button-hover-border-color: var(--rs-accent);
+  --el-button-active-bg-color: var(--rs-accent-dim);
+  --el-button-active-border-color: var(--rs-accent);
+
+  height: 32px;
+  padding: 0 var(--rs-space-12);
+  border-radius: var(--rs-r-2);
+  font-family: var(--rs-font-sans);
+  font-size: var(--rs-fs-body);
+  font-weight: 500;
+  transition: background-color var(--rs-dur-fast) var(--rs-ease-in),
+    border-color var(--rs-dur-fast) var(--rs-ease-in),
+    color var(--rs-dur-fast) var(--rs-ease-in);
+
+  // 键盘焦点环：鼠标点击不闪
+  &:focus-visible {
+    outline: 2px solid var(--rs-border-focus);
+    outline-offset: 2px;
+  }
+
+  // 加载中：文字已经说明在做什么，不要只剩一个转圈
+  &.is-loading {
+    cursor: progress;
+    pointer-events: none;
+  }
+}
+
+// ── 尺寸 ──
+.el-button--small {
+  height: 26px;
+  padding: 0 var(--rs-space-8);
+  font-size: var(--rs-fs-meta);
+  border-radius: var(--rs-r-1);
+}
+
+.el-button--large {
+  height: 40px;
+  padding: 0 var(--rs-space-20);
+  font-size: var(--rs-fs-h3);
+}
+
+// 纯图标按钮：必须有 aria-label，方形不留多余额度
+.el-button.is-circle {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+// ── 主按钮 ──
+.el-button--primary {
+  --el-button-bg-color: var(--rs-accent);
+  --el-button-text-color: var(--rs-on-accent);
+  --el-button-border-color: var(--rs-accent);
+  --el-button-hover-bg-color: var(--rs-accent-hover);
+  --el-button-hover-text-color: var(--rs-on-accent);
+  --el-button-hover-border-color: var(--rs-accent-hover);
+  --el-button-active-bg-color: var(--rs-accent);
+  --el-button-disabled-bg-color: var(--rs-accent);
+
+  background: var(--rs-accent) !important;
+  border-color: var(--rs-accent) !important;
+  color: var(--rs-on-accent) !important;
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    background: var(--rs-accent-hover) !important;
+    border-color: var(--rs-accent-hover) !important;
+    color: var(--rs-on-accent) !important;
+  }
+
+  &.is-plain {
+    background: var(--rs-accent-dim) !important;
+    color: var(--rs-accent) !important;
+    border-color: var(--rs-accent) !important;
+  }
+}
+
+// ── 危险按钮 ──
+.el-button--danger {
+  background: var(--rs-danger) !important;
+  border-color: var(--rs-danger) !important;
+  color: var(--rs-on-danger) !important;
+  font-weight: 600;
+
+  &:hover,
+  &:focus {
+    opacity: 0.9;
+    background: var(--rs-danger) !important;
+    color: var(--rs-on-danger) !important;
+  }
+
+  &.is-plain {
+    background: var(--rs-danger-dim) !important;
+    color: var(--rs-danger) !important;
+    border-color: var(--rs-danger) !important;
+
+    &:hover {
+      background: var(--rs-danger-dim) !important;
+      opacity: 1;
+      box-shadow: inset 0 0 0 1px var(--rs-danger);
+    }
+  }
+}
+
+// ── 其它语义色 ──
+.el-button--success {
+  background: var(--rs-success) !important;
+  border-color: var(--rs-success) !important;
+  color: var(--rs-on-success) !important;
+}
+
+.el-button--warning {
+  background: var(--rs-warning) !important;
+  border-color: var(--rs-warning) !important;
+  color: var(--rs-on-warning) !important;
+}
+
+.el-button--info {
+  background: var(--rs-bg-card) !important;
+  border-color: var(--rs-border-subtle) !important;
+  color: var(--rs-text-secondary) !important;
+}
+
+// ── 文本按钮：表格行内操作用这一档 ──
+.el-button.is-text,
+.el-button.is-link {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--rs-text-secondary) !important;
+  padding: 0 var(--rs-space-4);
+
+  &:hover {
+    color: var(--rs-accent) !important;
+    background: transparent !important;
+  }
+}
+
+.el-button.is-disabled,
+.el-button.is-disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+// ── 按钮组：工具栏里成组出现时收紧间距 ──
+.rs-btn-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-8);
+  flex-wrap: wrap;
+}
+
+.rs-btn-row--end {
+  justify-content: flex-end;
+}
+
+// 危险区隔：删除类操作和普通操作用一条竖线分开
+.rs-btn-row__sep {
+  width: 1px;
+  height: 18px;
+  background: var(--rs-border-subtle);
+  margin: 0 var(--rs-space-4);
+}

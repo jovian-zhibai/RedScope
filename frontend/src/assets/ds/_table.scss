@@ -1,0 +1,178 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 组件 2/8 — 表格
+//
+// 三条硬规则：
+//   1. hover 只变底色，**不变文字颜色**（原 steel-intel 的
+//      `.el-table__row:hover > td { color: primary }` 让整行文字在
+//      鼠标扫过时闪一下，扫读时很吵）
+//   2. 表头用 tertiary（4.84:1）而不是 muted（2.35:1）
+//   3. 空状态契约：**用了 el-table 就只用它的 #empty 插槽**，
+//      不允许外面再挂一个 el-empty（重复空态就是这么来的）
+// ═══════════════════════════════════════════════════════════════
+
+.el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: var(--rs-bg-card);
+  --el-table-row-hover-bg-color: var(--rs-bg-hover);
+  --el-table-border-color: var(--rs-border-subtle);
+  --el-table-text-color: var(--rs-text-primary);
+  --el-table-header-text-color: var(--rs-text-tertiary);
+  --el-table-current-row-bg-color: var(--rs-accent-dim);
+
+  background: transparent;
+  border-radius: var(--rs-r-1);
+  font-size: var(--rs-fs-body);
+  color: var(--rs-text-primary);
+
+  // 单元格：竖线去掉，只留横向分隔
+  td.el-table__cell,
+  th.el-table__cell {
+    border-bottom: 1px solid var(--rs-border-subtle);
+  }
+
+  th.el-table__cell {
+    font-family: var(--rs-font-mono);
+    font-size: var(--rs-fs-label);
+    font-weight: 700;
+    letter-spacing: var(--rs-ls-label);
+    text-transform: uppercase;
+    color: var(--rs-text-tertiary);
+    white-space: nowrap;
+    padding: var(--rs-space-8) var(--rs-space-12);
+  }
+
+  td.el-table__cell {
+    padding: var(--rs-space-8) var(--rs-space-12);
+    line-height: var(--rs-lh-tight);
+    color: var(--rs-text-primary);
+    vertical-align: middle;
+  }
+
+  // 次要列（时间、来源、ID）走二级色
+  .el-table__cell .rs-cell-meta {
+    color: var(--rs-text-secondary);
+    font-size: var(--rs-fs-meta);
+  }
+
+  // hover：只换底色，文字保持原色
+  .el-table__body tr:hover > td.el-table__cell {
+    background: var(--rs-bg-hover) !important;
+    color: inherit;
+  }
+
+  // 行可点（大部分表格整行跳详情），原皮肤也是这么给的
+  .el-table__row {
+    cursor: pointer;
+    transition: background-color var(--rs-dur-fast) var(--rs-ease-in);
+  }
+
+  .el-table__body tr.current-row > td.el-table__cell {
+    background: var(--rs-accent-dim) !important;
+  }
+
+  // 斑马行（默认不使用，需要时加 .rs-table--zebra）
+  &.rs-table--zebra .el-table__body tr:nth-child(even) > td.el-table__cell {
+    background: var(--rs-bg-zebra);
+  }
+
+  .el-table__empty-block {
+    min-height: 220px;
+    background: transparent;
+  }
+
+  // 空提示文字：和「加载中」「失败」明显区分开靠的是 RsState 组件，
+  // 这里只保证字色不透到背景里
+  .el-table__empty-text {
+    color: var(--rs-text-secondary);
+    line-height: var(--rs-lh-body);
+  }
+
+  // 固定列不要额外投影，用边框
+  .el-table-fixed-column--left,
+  .el-table-fixed-column--right {
+    background: var(--rs-bg-panel);
+  }
+}
+
+// 密度：默认就是紧凑的，需要更松/更紧时显式声明
+.el-table.rs-table--compact td.el-table__cell,
+.el-table.rs-table--compact th.el-table__cell {
+  padding: var(--rs-space-4) var(--rs-space-8);
+}
+
+.el-table.rs-table--roomy td.el-table__cell {
+  padding: var(--rs-space-12) var(--rs-space-16);
+}
+
+// 表格外层：给横向滚动一个干净的容器，别让滚动条压住最后一行
+.rs-table-wrap {
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  overflow: hidden;
+  background: var(--rs-bg-panel);
+
+  .el-table {
+    border-radius: 0;
+  }
+}
+
+// ── 原生 <table>（历史页面 .v2-data-table，2 处在用）──
+.v2-data-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th {
+    padding: var(--rs-space-8) var(--rs-space-12);
+    text-align: left;
+    font-family: var(--rs-font-mono);
+    font-size: var(--rs-fs-label);
+    font-weight: 700;
+    letter-spacing: var(--rs-ls-label);
+    text-transform: uppercase;
+    color: var(--rs-text-tertiary);
+    border-bottom: 1px solid var(--rs-border-subtle);
+  }
+
+  td {
+    padding: var(--rs-space-8) var(--rs-space-12);
+    font-family: var(--rs-font-mono);
+    font-size: var(--rs-fs-meta);
+    color: var(--rs-text-secondary);
+    border-bottom: 1px solid var(--rs-border-subtle);
+  }
+
+  tr {
+    cursor: pointer;
+    transition: background-color var(--rs-dur-fast) var(--rs-ease-in);
+
+    &:hover td {
+      background: var(--rs-bg-hover);
+      color: var(--rs-text-primary);
+    }
+  }
+}
+
+// ── 分页：和表格同边距 ──
+.el-pagination {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-button-bg-color: transparent;
+  --el-pagination-text-color: var(--rs-text-secondary);
+  --el-pagination-hover-color: var(--rs-accent);
+  padding: var(--rs-space-12) 0;
+  justify-content: flex-end;
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+
+  button,
+  .el-pager li {
+    background: transparent !important;
+    color: var(--rs-text-secondary);
+    border-radius: var(--rs-r-1);
+  }
+
+  .el-pager li.is-active {
+    color: var(--rs-accent);
+    border: 1px solid var(--rs-accent);
+  }
+}

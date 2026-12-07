@@ -1,0 +1,198 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 组件 6/8 — 弹窗 / 抽屉
+//
+// 三段式：标题（对象名）→ 主体（可滚动）→ 底部（主操作在右）。
+// 宽度只有三档 480 / 720 / 960，不写任意值。
+// 危险操作走 .rs-dialog--danger：红边 + 必须放「影响说明」。
+// ═══════════════════════════════════════════════════════════════
+
+.el-overlay {
+  background: var(--rs-overlay);
+  backdrop-filter: blur(2px);
+}
+
+.el-dialog {
+  --el-dialog-bg-color: var(--rs-bg-elevated);
+  --el-dialog-border-radius: var(--rs-r-3);
+
+  background: var(--rs-bg-elevated) !important;
+  border: 1px solid var(--rs-border-strong);
+  border-radius: var(--rs-r-3) !important;
+  box-shadow: var(--rs-shadow-3);
+  padding: 0;
+  overflow: hidden;
+
+  // 宽度三档
+  &.rs-dialog--sm { width: 480px !important; }
+  &.rs-dialog--md { width: 720px !important; }
+  &.rs-dialog--lg { width: 960px !important; }
+
+  @media (max-width: 1000px) {
+    width: 92vw !important;
+  }
+}
+
+.el-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-8);
+  padding: var(--rs-space-16) var(--rs-space-20);
+  margin: 0;
+  background: var(--rs-bg-panel);
+  border-bottom: 1px solid var(--rs-border-subtle);
+
+  // 标题：正文用无衬线，不套大写字距（那是标签的做法）
+  .el-dialog__title {
+    color: var(--rs-text-primary) !important;
+    font-size: var(--rs-fs-h3);
+    font-weight: 600;
+    line-height: var(--rs-lh-tight);
+  }
+}
+
+.el-dialog__headerbtn {
+  top: var(--rs-space-12);
+  right: var(--rs-space-16);
+  width: 24px;
+  height: 24px;
+
+  .el-dialog__close {
+    color: var(--rs-text-tertiary);
+  }
+
+  &:hover .el-dialog__close {
+    color: var(--rs-text-primary);
+  }
+}
+
+.el-dialog__body {
+  padding: var(--rs-space-20);
+  max-height: min(64vh, 720px);
+  overflow-y: auto;
+  color: var(--rs-text-primary);
+  font-size: var(--rs-fs-body);
+  line-height: var(--rs-lh-body);
+}
+
+.el-dialog__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--rs-space-8);
+  padding: var(--rs-space-12) var(--rs-space-20);
+  background: var(--rs-bg-panel);
+  border-top: 1px solid var(--rs-border-subtle);
+}
+
+// 危险操作：红边 + 顶部影响说明条
+.el-dialog.rs-dialog--danger {
+  border-color: var(--rs-danger-glow);
+
+  .el-dialog__header {
+    border-bottom-color: var(--rs-danger-glow);
+  }
+}
+
+.rs-dialog__impact {
+  display: flex;
+  gap: var(--rs-space-8);
+  padding: var(--rs-space-8) var(--rs-space-12);
+  margin-bottom: var(--rs-space-16);
+  background: var(--rs-danger-dim);
+  border: 1px solid var(--rs-danger-glow);
+  border-radius: var(--rs-r-1);
+  color: var(--rs-danger);
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+}
+
+// ── 抽屉 ──
+.el-drawer {
+  background: var(--rs-bg-elevated) !important;
+
+  .el-drawer__header {
+    padding: var(--rs-space-16) var(--rs-space-20);
+    margin: 0;
+    background: var(--rs-bg-panel);
+    border-bottom: 1px solid var(--rs-border-subtle);
+    color: var(--rs-text-primary);
+    font-size: var(--rs-fs-h3);
+    font-weight: 600;
+  }
+
+  .el-drawer__body {
+    padding: var(--rs-space-20);
+    overflow-y: auto;
+  }
+
+  .el-drawer__footer {
+    padding: var(--rs-space-12) var(--rs-space-20);
+    border-top: 1px solid var(--rs-border-subtle);
+  }
+}
+
+// ── 二次确认框 ──
+.el-message-box {
+  background: var(--rs-bg-elevated) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  border-radius: var(--rs-r-3) !important;
+  box-shadow: var(--rs-shadow-3) !important;
+  padding: var(--rs-space-20);
+
+  .el-message-box__title {
+    color: var(--rs-text-primary) !important;
+    font-size: var(--rs-fs-h3);
+    font-weight: 600;
+  }
+
+  .el-message-box__content,
+  .el-message-box__message {
+    color: var(--rs-text-secondary) !important;
+    font-size: var(--rs-fs-body);
+    line-height: var(--rs-lh-body);
+  }
+
+  .el-message-box__btns {
+    gap: var(--rs-space-8);
+  }
+}
+
+// ── Toast：带对象名，不带「操作成功」这种空话 ──
+.el-message {
+  background: var(--rs-bg-elevated) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  border-radius: var(--rs-r-2) !important;
+  box-shadow: var(--rs-shadow-2) !important;
+  padding: var(--rs-space-8) var(--rs-space-16);
+
+  .el-message__content {
+    color: var(--rs-text-primary) !important;
+    font-size: var(--rs-fs-body);
+  }
+
+  &--success { border-color: var(--rs-success-glow) !important; }
+  &--warning { border-color: var(--rs-warning-glow) !important; }
+  &--error { border-color: var(--rs-danger-glow) !important; }
+}
+
+// ── 消息通知（右上角下拉、用户菜单）──
+.el-dropdown-menu {
+  background: var(--rs-bg-elevated) !important;
+  border: 1px solid var(--rs-border-strong) !important;
+  border-radius: var(--rs-r-1) !important;
+  box-shadow: var(--rs-shadow-2) !important;
+  padding: var(--rs-space-4);
+}
+
+.el-dropdown-menu__item {
+  color: var(--rs-text-primary) !important;
+  font-size: var(--rs-fs-body);
+  border-radius: var(--rs-r-1);
+  padding: var(--rs-space-6) var(--rs-space-12);
+
+  &:hover,
+  &:focus {
+    background: var(--rs-bg-hover) !important;
+    color: var(--rs-text-primary) !important;
+  }
+}

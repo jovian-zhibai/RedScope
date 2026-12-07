@@ -1,0 +1,178 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 基础层 — reset + 排版基线 + 滚动条 + 焦点环
+// 替代原 main.scss 的前 40 行。
+// ═══════════════════════════════════════════════════════════════
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  background: var(--rs-bg-void);
+  color: var(--rs-text-primary);
+  font-family: var(--rs-font-sans);
+  font-size: var(--rs-fs-body);
+  line-height: var(--rs-lh-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+code,
+pre,
+kbd,
+samp,
+.code-font {
+  font-family: var(--rs-font-mono);
+  font-size: 0.94em;
+}
+
+a {
+  color: var(--rs-accent);
+  text-decoration: none;
+  transition: color var(--rs-dur-fast) var(--rs-ease-in);
+
+  &:hover {
+    color: var(--rs-accent-hover);
+  }
+}
+
+// 标题：正文用无衬线，不加字距；只有「区块标签」才用 mono 大写 + 字距
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--rs-font-sans);
+  font-weight: 600;
+  line-height: var(--rs-lh-tight);
+  color: var(--rs-text-primary);
+}
+
+h2 { font-size: var(--rs-fs-h2); }
+h3 { font-size: var(--rs-fs-h3); }
+
+// 可选中的原始数据（报错原文、指纹、命令）用等宽
+pre,
+code {
+  background: var(--rs-bg-inset);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+}
+
+pre {
+  padding: var(--rs-space-12);
+  overflow: auto;
+  line-height: var(--rs-lh-tight);
+}
+
+code {
+  padding: 1px var(--rs-space-4);
+}
+
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+// ── 焦点环：键盘可见，鼠标不闪 ──
+:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rs-border-focus);
+  outline-offset: 2px;
+  border-radius: var(--rs-r-1);
+}
+
+::selection {
+  background: var(--rs-overlay-selection);
+  color: var(--rs-text-primary);
+}
+
+// ── 滚动条：3px，滑到才显形 ──
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--rs-border-strong);
+  border-radius: var(--rs-r-pill);
+  transition: background var(--rs-dur-fast);
+
+  &:hover {
+    background: var(--rs-text-placeholder);
+  }
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+// ── 工具类 ──
+.rs-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// 数值：等宽 + 等宽数字，保证列不跳位
+.rs-num {
+  font-family: var(--rs-font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rs-mono {
+  font-family: var(--rs-font-mono);
+}
+
+// 单行截断（长文本三选一：截断 / 换行夹紧 / 折叠展开）
+.rs-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+// ── 尊重系统的「减少动态效果」 ──
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

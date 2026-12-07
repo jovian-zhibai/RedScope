@@ -1,0 +1,311 @@
+// ═══════════════════════════════════════════════════════════════
+// DS · 组件 7/8 — 四态（空 / 加载 / 失败）+ 进度
+//
+// 这是全站最容易糊在一起的四个状态。规则：
+//   · 四态**互斥**：一个数据区块同一时刻只能处在一种状态
+//   · 容器、尺寸可以共用，但**视觉必须一眼可分**：
+//       空   → 虚线框 + 灰图标 + 引导按钮
+//       加载 → 骨架行 + 转圈 + 「在等什么」文字
+//       失败 → 实线红框 + 红图标 + 后端 detail 原文（等宽可选）+ 重试
+//   · 加载遮罩**不透明**，否则底下的空态文案会透出来
+//     （「加载中显示『还没有项目』」就是这么来的）
+// ═══════════════════════════════════════════════════════════════
+
+.rs-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rs-space-12);
+  padding: var(--rs-space-40) var(--rs-space-24);
+  text-align: center;
+  min-height: 220px;
+  border: 1px dashed var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  background: transparent;
+
+  &--inline {
+    min-height: 140px;
+    padding: var(--rs-space-24) var(--rs-space-16);
+    border: 0;
+  }
+
+  // 文档流里贴着表格下方时不留虚线框
+  &--bare {
+    border: 0;
+  }
+}
+
+.rs-state__icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  color: var(--rs-text-placeholder);
+}
+
+.rs-state__title {
+  font-size: var(--rs-fs-h3);
+  font-weight: 600;
+  line-height: var(--rs-lh-tight);
+  color: var(--rs-text-primary);
+}
+
+// 「为什么空」和「下一步做什么」——两句都必须在
+.rs-state__desc {
+  max-width: 46ch;
+  font-size: var(--rs-fs-body);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+}
+
+.rs-state__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-8);
+  margin-top: var(--rs-space-4);
+}
+
+// 失败时的原始报错：可选中、等宽、换行不溢出
+.rs-state__detail {
+  width: 100%;
+  max-width: 640px;
+  margin-top: var(--rs-space-4);
+  padding: var(--rs-space-8) var(--rs-space-12);
+  background: var(--rs-bg-inset);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-secondary);
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+// ── 失败态：和空态必须一眼分开 ──
+.rs-state--error {
+  border-style: solid;
+  border-color: var(--rs-danger-glow);
+  background: var(--rs-danger-dim);
+
+  .rs-state__icon {
+    color: var(--rs-danger);
+  }
+
+  .rs-state__title {
+    color: var(--rs-danger);
+  }
+
+  // 错误态保留等宽原文，但对危险色做降级，只让标题抢眼
+  .rs-state__detail {
+    border-color: var(--rs-danger-glow);
+    color: var(--rs-text-secondary);
+  }
+}
+
+// ── 加载态 ──
+.rs-state--loading {
+  border-style: solid;
+  border-color: var(--rs-border-subtle);
+  background: var(--rs-bg-panel);
+
+  .rs-state__icon {
+    color: var(--rs-accent);
+    animation: rs-spin 900ms linear infinite;
+  }
+
+  .rs-state__title {
+    color: var(--rs-text-secondary);
+    font-weight: 500;
+  }
+}
+
+@keyframes rs-spin {
+  to { transform: rotate(360deg); }
+}
+
+// ── 骨架行：首屏用这个，比转圈更能表达「内容马上来」──
+.rs-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-8);
+  width: 100%;
+  padding: var(--rs-space-16);
+}
+
+.rs-skeleton__row {
+  height: 14px;
+  border-radius: var(--rs-r-1);
+  background: linear-gradient(
+    90deg,
+    var(--rs-skeleton-base) 0%,
+    var(--rs-skeleton-sheen) 50%,
+    var(--rs-skeleton-base) 100%
+  );
+  background-size: 200% 100%;
+  animation: rs-shimmer 1.4s var(--rs-ease-in) infinite;
+
+  // 宽度用 nth-child 造出自然的不齐
+  &:nth-child(3n) { width: 82%; }
+  &:nth-child(3n + 2) { width: 66%; }
+  &:nth-child(4n) { width: 92%; }
+}
+
+@keyframes rs-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -100% 0; }
+}
+
+// 表格加载遮罩：不透明，不再让底下文案透出来
+.el-loading-mask {
+  background: var(--rs-bg-panel) !important;
+  opacity: 0.92;
+  backdrop-filter: none;
+
+  .el-loading-spinner .circular {
+    width: 28px;
+    height: 28px;
+  }
+
+  .el-loading-spinner .path {
+    stroke: var(--rs-accent);
+  }
+
+  .el-loading-text {
+    color: var(--rs-text-secondary) !important;
+    font-size: var(--rs-fs-meta);
+    margin-top: var(--rs-space-8);
+  }
+}
+
+// ── 长操作进度 ──
+.rs-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rs-space-8);
+  padding: var(--rs-space-12) var(--rs-space-16);
+  background: var(--rs-bg-card);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+}
+
+.rs-progress__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rs-space-12);
+}
+
+.rs-progress__phase {
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  font-weight: 700;
+  letter-spacing: var(--rs-ls-label);
+  text-transform: uppercase;
+  color: var(--rs-warning);
+}
+
+.rs-progress__time {
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--rs-text-tertiary);
+  white-space: nowrap;
+}
+
+.rs-progress__note {
+  font-size: var(--rs-fs-meta);
+  line-height: var(--rs-lh-body);
+  color: var(--rs-text-tertiary);
+}
+
+// 超过 30 秒后的提示：告诉用户可以走开
+.rs-progress__detached {
+  display: flex;
+  align-items: center;
+  gap: var(--rs-space-6);
+  font-size: var(--rs-fs-meta);
+  color: var(--rs-accent);
+}
+
+.rs-progress__log {
+  max-height: 120px;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--rs-space-8);
+  background: var(--rs-bg-inset);
+  border: 1px solid var(--rs-border-subtle);
+  border-radius: var(--rs-r-1);
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-label);
+  line-height: 1.6;
+  color: var(--rs-text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// ── 进度条 ──
+.rs-bar,
+.v2-progress-bar {
+  height: 4px;
+  border-radius: var(--rs-r-pill);
+  background: var(--rs-bg-inset);
+  overflow: hidden;
+}
+
+.rs-bar__fill,
+.v2-progress-fill {
+  height: 100%;
+  border-radius: var(--rs-r-pill);
+  background: var(--rs-accent);
+  transition: width var(--rs-dur-slow) var(--rs-ease-in);
+
+  &.warning { background: var(--rs-warning); }
+  &.danger { background: var(--rs-danger); }
+  &.success { background: var(--rs-success); }
+}
+
+// 不确定进度：来回扫，而不是假装知道百分比
+.rs-bar--indeterminate .rs-bar__fill {
+  width: 30% !important;
+  animation: rs-bar-sweep 1.4s var(--rs-ease-in) infinite;
+}
+
+@keyframes rs-bar-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(340%); }
+}
+
+// ── Element Plus 进度条对齐 ──
+.el-progress-bar__outer {
+  background: var(--rs-bg-inset) !important;
+  border-radius: var(--rs-r-pill);
+}
+
+.el-progress-bar__inner {
+  border-radius: var(--rs-r-pill);
+  background: var(--rs-accent);
+  transition: width var(--rs-dur-slow) var(--rs-ease-in);
+}
+
+.el-progress__text {
+  color: var(--rs-text-secondary) !important;
+  font-family: var(--rs-font-mono);
+  font-size: var(--rs-fs-meta) !important;
+}
+
+// ── 空状态：Element Plus 自带的 el-empty 与 rs-state 对齐 ──
+.el-empty {
+  padding: var(--rs-space-32) var(--rs-space-16);
+
+  .el-empty__description p {
+    color: var(--rs-text-secondary) !important;
+    font-size: var(--rs-fs-body);
+  }
+
+  .el-empty__image {
+    opacity: 0.5;
+  }
+}
